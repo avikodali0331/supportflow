@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Policies | SupportFlow mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#35D3D0}a:hover{color:#7FE6E3}:root{color-scheme:dark}input,textarea,select{background:#0A1220;color:#F7FAFE}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="min-height: 100vh; background: #0D1728; font-family: Aptos, 'Segoe UI', system-ui, -apple-system, sans-serif; color: #F7FAFE">
+<header style="background: #12233B; border-top: 4px solid #35D3D0; border-bottom: 1px solid #344B66">
+<div style="max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.html" style="font-weight: 700; font-size: 18px; color: #F7FAFE; text-decoration: none">SupportFlow</a>
+<span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #223A1E; color: #B4F177">Manager</span>
+<nav style="display: flex; gap: 22px; flex-wrap: wrap; font-size: 15px">
+<a href="Policies.html" style="color: #F7FAFE; font-weight: 600; text-decoration: none; border-bottom: 2px solid #35D3D0; padding-bottom: 2px">Policies</a>
+<a href="Audit.html" style="text-decoration: none">Audit log</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 14px; color: #AABDD0">
+<span>Ana Costa</span>
+<a href="Main.html">Sign out</a>
+</div>
+</div>
+</header>
+<main style="max-width: 1240px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">Policies</h1>
+<p style="margin: 6px 0 0; color: #AABDD0; font-size: 15px">The rules engine decides from these. Saving a change creates a new version and re-indexes it for search.</p>
+</div>
+<button type="button" style="font: inherit; font-size: 15px; font-weight: 600; padding: 11px 16px; min-height: 44px; border-radius: 8px; border: 1px solid #35D3D0; background: #12233B; color: #35D3D0; cursor: pointer">New policy</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<nav aria-label="Policy list" style="flex: 1 1 320px; min-width: 0; background: #12233B; border: 1px solid #344B66; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column">
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-01</span> Standard return window</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-02</span> Damaged or defective</span><span style="font-size: 13px; color: #AABDD0">v2</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-03</span> Lost shipments</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-04</span> Refund frequency limits</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-05</span> Identity and verification</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-06</span> Non-returnable items</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-07</span> Order status questions</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F; background: #183947; border-left: 4px solid #35D3D0"><span><span style="font-weight: 600">POL-08</span> Holiday extension</span><span style="font-size: 13px; font-weight: 600; color: #FFC773">Conflict</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE; border-bottom: 1px solid #22364F"><span><span style="font-weight: 600">POL-09</span> Electronics returns</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 10px; padding: 13px 16px; text-decoration: none; color: #F7FAFE"><span><span style="font-weight: 600">POL-10</span> Disputed delivery</span><span style="font-size: 13px; color: #AABDD0">v1</span></a>
+</nav>
+
+<section style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: baseline">
+<h2 style="margin: 0; font-size: 24px; font-weight: 600">POL-08 Holiday extension</h2>
+<span style="font-size: 14px; color: #AABDD0">Version 1, indexed for search</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="poltext" style="font-size: 14px; font-weight: 600">Policy text</label>
+<textarea id="poltext" rows="4" style="font: inherit; font-size: 15px; line-height: 1.55; padding: 12px; border: 1px solid #49617A; border-radius: 8px; resize: vertical">Orders placed from Thanksgiving Day through December 31 get a 45-day return window instead of 30 days. Applies to non-damage returns only; damage claims follow POL-02.</textarea>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><label for="pstart" style="font-size: 14px; font-weight: 600">Period starts</label><input id="pstart" value="2026-11-26" style="font: inherit; font-size: 15px; padding: 11px 12px; border: 1px solid #49617A; border-radius: 8px"></div>
+<div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><label for="pend" style="font-size: 14px; font-weight: 600">Period ends</label><input id="pend" value="2026-12-31" style="font: inherit; font-size: 15px; padding: 11px 12px; border: 1px solid #49617A; border-radius: 8px"></div>
+<div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 6px"><label for="pwin" style="font-size: 14px; font-weight: 600">Return window (days)</label><input id="pwin" value="45" style="font: inherit; font-size: 15px; padding: 11px 12px; border: 1px solid #49617A; border-radius: 8px"></div>
+</div>
+</div>
+
+<div style="background: #12233B; border: 2px solid #FFC773; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Unresolved conflict with POL-01</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.55">For holiday-period orders, POL-01 allows returns until day 30 and POL-08 until day 45. With no precedence rule, every return on days 31 to 45 goes to an agent. One ticket is waiting now (T-58210).</p>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 8px">When both apply, decide by</legend>
+<label style="display: flex; gap: 12px; align-items: flex-start; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; cursor: pointer"><input type="radio" name="prec" checked="{{isP08}}" onChange="{{pickP08}}" style="margin-top: 3px; width: 18px; height: 18px; accent-color: #35D3D0"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">POL-08 wins: 45-day window</span><span style="font-size: 14px; color: #AABDD0">Days 31 to 45 are approved automatically if the other checks pass.</span></span></label>
+<label style="display: flex; gap: 12px; align-items: flex-start; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; cursor: pointer"><input type="radio" name="prec" checked="{{isP01}}" onChange="{{pickP01}}" style="margin-top: 3px; width: 18px; height: 18px; accent-color: #35D3D0"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">POL-01 wins: 30-day window</span><span style="font-size: 14px; color: #AABDD0">Days 31 to 45 are denied.</span></span></label>
+<label style="display: flex; gap: 12px; align-items: flex-start; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; cursor: pointer"><input type="radio" name="prec" checked="{{isKeep}}" onChange="{{pickKeep}}" style="margin-top: 3px; width: 18px; height: 18px; accent-color: #35D3D0"><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Keep sending these to agents</span><span style="font-size: 14px; color: #AABDD0">Current behavior.</span></span></label>
+</fieldset>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<button type="button" style="font: inherit; font-size: 15px; font-weight: 600; padding: 12px 18px; min-height: 44px; border-radius: 8px; border: 0; background: #35D3D0; color: #0D1728; cursor: pointer">Save as version 2</button>
+<span style="font-size: 14px; color: #AABDD0">Open tickets are re-checked under the new version.</span>
+</div>
+</div>
+
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 600">Precedence rules in effect</h2>
+<div style="font-size: 15px; line-height: 1.5; padding: 10px 0; border-bottom: 1px solid #22364F"><strong style="font-weight: 600">POL-09 over POL-02</strong> for electronics: 14-day damage window instead of 7.</div>
+<div style="font-size: 15px; line-height: 1.5; padding: 10px 0; border-bottom: 1px solid #22364F"><strong style="font-weight: 600">POL-02 over POL-01</strong> for damage claims: a late damage claim is not treated as a return.</div>
+<div style="font-size: 15px; line-height: 1.5; padding: 10px 0"><strong style="font-weight: 600">POL-03 only</strong> when an order has no delivery date.</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+</template>
+<script>
+/* Minimal runtime for the SupportFlow mockups: {{holes}}, sc-if, sc-for, onClick/onChange, setState. */
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(patch) { Object.assign(this.state, patch); window.__render(); }
+}
+(function () {
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const ONLY = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;
+  function lookup(path, scope) {
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    const parts = path.split('.');
+    let v = scope[parts[0]];
+    for (let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+    return v;
+  }
+  function evalAttr(str, scope) {
+    const m = str.match(ONLY);
+    if (m) return lookup(m[1], scope);
+    return str.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  }
+  function processChildren(parent, scope, out) {
+    parent.childNodes.forEach((n) => processNode(n, scope).forEach((x) => out.appendChild(x)));
+  }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) {
+      const t = node.textContent;
+      if (t.indexOf('{{') === -1) return [node.cloneNode()];
+      return [document.createTextNode(t.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); }))];
+    }
+    if (node.nodeType !== 1) return [node.cloneNode()];
+    const tag = node.localName;
+    if (tag === 'sc-if') {
+      if (!evalAttr(node.getAttribute('value') || '', scope)) return [];
+      const f = document.createDocumentFragment(); processChildren(node, scope, f); return [f];
+    }
+    if (tag === 'sc-for') {
+      const list = evalAttr(node.getAttribute('list') || '', scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const f = document.createDocumentFragment();
+      list.forEach((item, i) => { const s = Object.assign({}, scope, { [as]: item, $index: i }); processChildren(node, s, f); });
+      return [f];
+    }
+    const el = node.cloneNode(false);
+    Array.from(el.attributes).forEach((a) => {
+      const name = a.name, val = a.value;
+      if (name.indexOf('hint-') === 0) { el.removeAttribute(name); return; }
+      if (name.indexOf('on') === 0 && val.indexOf('{{') !== -1) {
+        el.removeAttribute(name);
+        const fn = evalAttr(val, scope);
+        if (typeof fn === 'function') el.addEventListener(name.slice(2), fn);
+        return;
+      }
+      if (val.indexOf('{{') === -1) return;
+      const v = evalAttr(val, scope);
+      if (name === 'checked') { el.removeAttribute(name); el.checked = !!v; if (v) el.setAttribute('checked', ''); return; }
+      if (name === 'value') { el.setAttribute('value', v == null ? '' : String(v)); el.value = v == null ? '' : String(v); return; }
+      el.setAttribute(name, v == null ? '' : String(v));
+    });
+    processChildren(node, scope, el);
+    return [el];
+  }
+  window.mount = function (Component) {
+    const comp = new Component({});
+    const tpl = document.getElementById('tpl');
+    const app = document.getElementById('app');
+    window.__render = function () {
+      const f = document.createDocumentFragment();
+      processChildren(tpl.content, comp.renderVals(), f);
+      app.replaceChildren(f);
+    };
+    window.__render();
+  };
+})();
+
+</script>
+<script>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { prec: 'keep' };
+}
+renderVals() {
+const p = this.state.prec;
+return {
+isP08: p === 'p08',
+isP01: p === 'p01',
+isKeep: p === 'keep',
+pickP08: () => this.setState({ prec: 'p08' }),
+pickP01: () => this.setState({ prec: 'p01' }),
+pickKeep: () => this.setState({ prec: 'keep' })
+};
+}
+}
+mount(Component);
+</script>
+</body>
+</html>

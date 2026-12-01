@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision trace T-58219 | SupportFlow mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#35D3D0}a:hover{color:#7FE6E3}:root{color-scheme:dark}input,textarea,select{background:#0A1220;color:#F7FAFE}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="min-height: 100vh; background: #0D1728; font-family: Aptos, 'Segoe UI', system-ui, -apple-system, sans-serif; color: #F7FAFE">
+<header style="background: #12233B; border-top: 4px solid #35D3D0; border-bottom: 1px solid #344B66">
+<div style="max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.html" style="font-weight: 700; font-size: 18px; color: #F7FAFE; text-decoration: none">SupportFlow</a>
+<span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #223A1E; color: #B4F177">Manager</span>
+<nav style="display: flex; gap: 22px; flex-wrap: wrap; font-size: 15px">
+<a href="Policies.html" style="text-decoration: none">Policies</a>
+<a href="Audit.html" style="color: #F7FAFE; font-weight: 600; text-decoration: none; border-bottom: 2px solid #35D3D0; padding-bottom: 2px">Audit log</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 14px; color: #AABDD0">
+<span>Ana Costa</span>
+<a href="Main.html">Sign out</a>
+</div>
+</div>
+</header>
+<main style="max-width: 1240px; margin: 0 auto; padding: 32px 24px 72px; display: flex; flex-direction: column; gap: 28px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<a href="Audit.html" style="font-size: 14px; text-decoration: none">Back to audit log</a>
+<div style="font-size: 15px; color: #AABDD0">Ticket T-58219, order #104287, damaged wireless headphones</div>
+<h1 style="margin: 0; font-size: 36px; font-weight: 600; letter-spacing: -0.02em">How this decision was made</h1>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; background: #17322A; border-radius: 10px; padding: 12px 16px">
+<span style="font-size: 14px; font-weight: 700; color: #0D1728; background: #B4F177; padding: 5px 12px; border-radius: 999px">Approved</span>
+<span style="font-size: 15px; font-weight: 600; color: #E6F6D4">Refund R$ 389.90, decided by rules</span>
+</div>
+</div>
+
+<section style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; gap: 20px 32px">
+<div style="flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #35D3D0; color: #0D1728; display: flex; align-items: center; justify-content: center; font-weight: 700">1</div>
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 600">Request received and saved</h2>
+<p style="margin: 0; font-size: 15px; color: #D3DFE9; line-height: 1.55">The signed-in customer's message is stored as a ticket before anything else happens, so nothing is lost if a later step fails.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 14px">
+<span style="background: #0D1728; border-radius: 6px; padding: 6px 10px">Requester: Mariana Souza, signed in</span>
+<span style="background: #0D1728; border-radius: 6px; padding: 6px 10px">Ticket status: open</span>
+</div>
+</div>
+</section>
+
+<section style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; gap: 20px 32px">
+<div style="flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #35D3D0; color: #0D1728; display: flex; align-items: center; justify-content: center; font-weight: 700">2</div>
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 600">Language model reads the request</h2>
+<p style="margin: 0; font-size: 15px; color: #D3DFE9; line-height: 1.55">The model turns free text into a labelled request. It cannot approve, deny or move money.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 320px; min-width: 0; background: #0D1728; border-radius: 8px; padding: 14px 16px; font-size: 15px; line-height: 1.5">My headphones arrived damaged. The left ear cup is cracked and the box was crushed. Can I get a refund?</div>
+<pre style="flex: 1 1 320px; min-width: 0; margin: 0; background: #0A1220; color: #D3DFE9; border-radius: 8px; padding: 14px 16px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre">{
+  "intent": "damage",
+  "item_mentioned": "headphones",
+  "remedy_requested": "refund",
+  "confidence": 0.94
+}</pre>
+</div>
+</div>
+</section>
+
+<section style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; gap: 20px 32px">
+<div style="flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #35D3D0; color: #0D1728; display: flex; align-items: center; justify-content: center; font-weight: 700">3</div>
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 600">Evidence pulled from PostgreSQL</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 20px">
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 16px; font-weight: 600">Order facts (SQL)</div>
+<pre style="margin: 0; background: #0A1220; color: #D3DFE9; border-radius: 8px; padding: 14px 16px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre">SELECT o.order_id, o.customer_id,
+       o.order_delivered_customer_date,
+       o.item_value_total, c.category_name_english,
+       c.policy_class
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.order_id
+JOIN products p ON p.product_id = oi.product_id
+JOIN categories c ON c.category_name = p.category_name
+WHERE o.order_id = $1 AND o.customer_id = $2;</pre>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+<div style="display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Delivered</span><span style="font-weight: 500">2027-01-06, 14 days ago</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Category</span><span style="font-weight: 500">eletronicos (electronics)</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Item value, freight excluded</span><span style="font-weight: 500">R$ 389.90</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #AABDD0">Rows in refunds for this order</span><span style="font-weight: 500">0</span></div>
+</div>
+</div>
+<div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 16px; font-weight: 600">Matching policies (pgvector)</div>
+<pre style="margin: 0; background: #0A1220; color: #D3DFE9; border-radius: 8px; padding: 14px 16px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre">SELECT p.policy_code,
+       1 - (e.embedding &lt;=&gt; $1) AS similarity
+FROM policy_embeddings e
+JOIN policies p USING (policy_version_id)
+WHERE p.is_active
+ORDER BY e.embedding &lt;=&gt; $1
+LIMIT 3;</pre>
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><span style="font-weight: 600">POL-09 Electronics returns</span><span>0.87</span></div><div style="height: 6px; background: #22364F; border-radius: 3px"><div style="width: 87%; height: 6px; background: #35D3D0; border-radius: 3px"></div></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><span style="font-weight: 600">POL-02 Damaged or defective</span><span>0.84</span></div><div style="height: 6px; background: #22364F; border-radius: 3px"><div style="width: 84%; height: 6px; background: #35D3D0; border-radius: 3px"></div></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between"><span style="font-weight: 500; color: #AABDD0">POL-01 Standard return window</span><span style="color: #AABDD0">0.58</span></div><div style="height: 6px; background: #22364F; border-radius: 3px"><div style="width: 58%; height: 6px; background: #49617A; border-radius: 3px"></div></div></div>
+</div>
+<p style="margin: 0; font-size: 13px; color: #AABDD0; line-height: 1.5">Policy embeddings are built when a manager saves a policy, not on each request.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section style="background: #12233B; border: 2px solid #35D3D0; border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; gap: 20px 32px">
+<div style="flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #35D3D0; color: #0D1728; display: flex; align-items: center; justify-content: center; font-weight: 700">4</div>
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 600">Business rules decide</h2>
+<div style="overflow-x: auto; border: 1px solid #344B66; border-radius: 8px">
+<table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px">
+<thead>
+<tr style="background: #0D1728; text-align: left">
+<th style="padding: 11px 14px; font-weight: 600">Rule</th>
+<th style="padding: 11px 14px; font-weight: 600">Check</th>
+<th style="padding: 11px 14px; font-weight: 600">Policy</th>
+<th style="padding: 11px 14px; font-weight: 600">Value found</th>
+<th style="padding: 11px 14px; font-weight: 600">Result</th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R0</td><td style="padding: 11px 14px">Route by request type</td><td style="padding: 11px 14px">None</td><td style="padding: 11px 14px">intent = damage</td><td style="padding: 11px 14px; font-weight: 600">Damage path</td></tr>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R1</td><td style="padding: 11px 14px">Requester owns the order</td><td style="padding: 11px 14px">POL-05</td><td style="padding: 11px 14px">same customer_id</td><td style="padding: 11px 14px; font-weight: 600; color: #B4F177">Pass</td></tr>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">Cat</td><td style="padding: 11px 14px">Category rules</td><td style="padding: 11px 14px">POL-06, POL-09</td><td style="padding: 11px 14px">electronics, not perishable or custom</td><td style="padding: 11px 14px; font-weight: 600">POL-09 applies</td></tr>
+<tr style="border-top: 1px solid #22364F; background: #3A2F1C"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R6</td><td style="padding: 11px 14px">Damage claim window</td><td style="padding: 11px 14px">POL-09 over POL-02</td><td style="padding: 11px 14px">day 14 of 14</td><td style="padding: 11px 14px; font-weight: 600; color: #B4F177">Pass</td></tr>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R6</td><td style="padding: 11px 14px">Photo evidence</td><td style="padding: 11px 14px">POL-02</td><td style="padding: 11px 14px">2 photos, packaging included</td><td style="padding: 11px 14px; font-weight: 600; color: #B4F177">Pass</td></tr>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R6</td><td style="padding: 11px 14px">Automatic approval limit</td><td style="padding: 11px 14px">POL-02</td><td style="padding: 11px 14px">R$ 389.90 of R$ 500</td><td style="padding: 11px 14px; font-weight: 600; color: #B4F177">Pass</td></tr>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R6</td><td style="padding: 11px 14px">No earlier damage claim</td><td style="padding: 11px 14px">POL-02</td><td style="padding: 11px 14px">0 on this order</td><td style="padding: 11px 14px; font-weight: 600; color: #B4F177">Pass</td></tr>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R8</td><td style="padding: 11px 14px">Refund cap, one full refund</td><td style="padding: 11px 14px">POL-04</td><td style="padding: 11px 14px">R$ 389.90 of R$ 389.90, none before</td><td style="padding: 11px 14px; font-weight: 600; color: #B4F177">Pass</td></tr>
+<tr style="border-top: 1px solid #22364F"><td style="padding: 11px 14px; font-family: 'JetBrains Mono', monospace">R9</td><td style="padding: 11px 14px">Extra verification</td><td style="padding: 11px 14px">POL-05</td><td style="padding: 11px 14px">under R$ 1,000</td><td style="padding: 11px 14px; font-weight: 600; color: #AABDD0">Not required</td></tr>
+</tbody>
+</table>
+</div>
+<div style="background: #3A2F1C; border-radius: 8px; padding: 14px 16px; font-size: 15px; line-height: 1.55; color: #FFE2B0">
+<strong style="font-weight: 700">Precedence recorded.</strong> POL-02 allows 7 days and POL-09 allows 14 days for electronics. POL-09 is the more specific policy, so it sets the window. Both policy IDs are written to the audit event.
+</div>
+</div>
+</section>
+
+<section style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 24px; display: flex; flex-wrap: wrap; gap: 20px 32px">
+<div style="flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; background: #35D3D0; color: #0D1728; display: flex; align-items: center; justify-content: center; font-weight: 700">5</div>
+<div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 21px; font-weight: 600">Decision written in one transaction</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<pre style="flex: 1 1 520px; min-width: 0; margin: 0; background: #0A1220; color: #D3DFE9; border-radius: 8px; padding: 14px 16px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre">BEGIN;
+SELECT order_id FROM orders WHERE order_id = $1 FOR UPDATE;
+INSERT INTO refunds (order_id, ticket_id, reason, refund_type, approved_amount)
+  VALUES ($1, 58219, 'damage', 'full', 389.90);
+UPDATE support_tickets SET status = 'resolved', outcome = 'approve',
+  decided_at = now() WHERE ticket_id = 58219;
+-- actor_id NULL = rules engine; $2 = versions of POL-09, POL-02, POL-04
+INSERT INTO audit_events (ticket_id, actor_id, action, policy_versions, rule_trace)
+  VALUES (58219, NULL, 'auto_approve', $2, $3);
+COMMIT;</pre>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.55; color: #D3DFE9">
+<p style="margin: 0">If any statement fails, the whole decision rolls back: no refund without a resolved ticket and an audit entry.</p>
+<p style="margin: 0">A unique index on full refunds per order stops a second full refund, even when two requests arrive at the same moment.</p>
+<a href="Audit.html" style="font-weight: 600; font-size: 15px">Open in the audit log</a>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</template>
+<script>
+/* Minimal runtime for the SupportFlow mockups: {{holes}}, sc-if, sc-for, onClick/onChange, setState. */
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(patch) { Object.assign(this.state, patch); window.__render(); }
+}
+(function () {
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const ONLY = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;
+  function lookup(path, scope) {
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    const parts = path.split('.');
+    let v = scope[parts[0]];
+    for (let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+    return v;
+  }
+  function evalAttr(str, scope) {
+    const m = str.match(ONLY);
+    if (m) return lookup(m[1], scope);
+    return str.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  }
+  function processChildren(parent, scope, out) {
+    parent.childNodes.forEach((n) => processNode(n, scope).forEach((x) => out.appendChild(x)));
+  }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) {
+      const t = node.textContent;
+      if (t.indexOf('{{') === -1) return [node.cloneNode()];
+      return [document.createTextNode(t.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); }))];
+    }
+    if (node.nodeType !== 1) return [node.cloneNode()];
+    const tag = node.localName;
+    if (tag === 'sc-if') {
+      if (!evalAttr(node.getAttribute('value') || '', scope)) return [];
+      const f = document.createDocumentFragment(); processChildren(node, scope, f); return [f];
+    }
+    if (tag === 'sc-for') {
+      const list = evalAttr(node.getAttribute('list') || '', scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const f = document.createDocumentFragment();
+      list.forEach((item, i) => { const s = Object.assign({}, scope, { [as]: item, $index: i }); processChildren(node, s, f); });
+      return [f];
+    }
+    const el = node.cloneNode(false);
+    Array.from(el.attributes).forEach((a) => {
+      const name = a.name, val = a.value;
+      if (name.indexOf('hint-') === 0) { el.removeAttribute(name); return; }
+      if (name.indexOf('on') === 0 && val.indexOf('{{') !== -1) {
+        el.removeAttribute(name);
+        const fn = evalAttr(val, scope);
+        if (typeof fn === 'function') el.addEventListener(name.slice(2), fn);
+        return;
+      }
+      if (val.indexOf('{{') === -1) return;
+      const v = evalAttr(val, scope);
+      if (name === 'checked') { el.removeAttribute(name); el.checked = !!v; if (v) el.setAttribute('checked', ''); return; }
+      if (name === 'value') { el.setAttribute('value', v == null ? '' : String(v)); el.value = v == null ? '' : String(v); return; }
+      el.setAttribute(name, v == null ? '' : String(v));
+    });
+    processChildren(node, scope, el);
+    return [el];
+  }
+  window.mount = function (Component) {
+    const comp = new Component({});
+    const tpl = document.getElementById('tpl');
+    const app = document.getElementById('app');
+    window.__render = function () {
+      const f = document.createDocumentFragment();
+      processChildren(tpl.content, comp.renderVals(), f);
+      app.replaceChildren(f);
+    };
+    window.__render();
+  };
+})();
+
+</script>
+<script>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+mount(Component);
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SupportFlow sign in | SupportFlow mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#35D3D0}a:hover{color:#7FE6E3}:root{color-scheme:dark}input,textarea,select{background:#0A1220;color:#F7FAFE}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="min-height: 100vh; background: #0D1728; font-family: Aptos, 'Segoe UI', system-ui, -apple-system, sans-serif; color: #F7FAFE; display: flex; align-items: center; justify-content: center; padding: 48px 24px; box-sizing: border-box">
+<div style="width: 100%; max-width: 1120px; display: flex; flex-wrap: wrap; gap: 56px; align-items: center">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+<div style="font-size: 20px; font-weight: 700; letter-spacing: -0.01em">SupportFlow</div>
+<h1 style="margin: 0; font-size: 52px; line-height: 1.05; font-weight: 600; letter-spacing: -0.025em; max-width: 14ch">Every support answer shows its evidence.</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.55; color: #AABDD0; max-width: 46ch">Customers describe a problem in their own words. SupportFlow finds the order, checks the refund policy, and approves, denies or hands the case to an agent, with the reasoning written down.</p>
+<div style="display: flex; flex-direction: column; gap: 10px; padding-top: 8px; font-size: 15px; color: #D3DFE9">
+<div>Customers get a decision tied to their actual order.</div>
+<div>Agents get escalations with the facts already gathered.</div>
+<div>Managers control the policies the rules run on.</div>
+</div>
+</div>
+<div style="flex: 1 1 380px; min-width: 0; background: #12233B; border: 1px solid #344B66; border-radius: 14px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600">Sign in</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="email" style="font-size: 14px; font-weight: 500">Email</label>
+<input id="email" type="email" value="mariana.souza@demo.supportflow" style="font: inherit; font-size: 15px; padding: 12px 14px; border: 1px solid #49617A; border-radius: 8px; color: #F7FAFE">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="password" style="font-size: 14px; font-weight: 500">Password</label>
+<input id="password" type="password" value="demo-password" style="font: inherit; font-size: 15px; padding: 12px 14px; border: 1px solid #49617A; border-radius: 8px">
+</div>
+<a href="Orders.html" style="display: block; text-align: center; background: #35D3D0; color: #0D1728; text-decoration: none; font-weight: 600; font-size: 15px; padding: 14px; border-radius: 8px">Sign in</a>
+<div style="border-top: 1px solid #22364F; padding-top: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 14px; font-weight: 600">Demo accounts for the class</div>
+<a href="Orders.html" style="display: flex; justify-content: space-between; gap: 12px; align-items: center; text-decoration: none; color: #F7FAFE; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; min-height: 44px; box-sizing: border-box">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Customer</span><span style="font-size: 13px; color: #AABDD0">Mariana Souza, sees only her own orders</span></span>
+<span style="font-size: 13px; font-weight: 600; color: #35D3D0">Use</span>
+</a>
+<a href="Queue.html" style="display: flex; justify-content: space-between; gap: 12px; align-items: center; text-decoration: none; color: #F7FAFE; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; min-height: 44px; box-sizing: border-box">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Support agent</span><span style="font-size: 13px; color: #AABDD0">Rafael Lima, works the escalation queue</span></span>
+<span style="font-size: 13px; font-weight: 600; color: #35D3D0">Use</span>
+</a>
+<a href="Policies.html" style="display: flex; justify-content: space-between; gap: 12px; align-items: center; text-decoration: none; color: #F7FAFE; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; min-height: 44px; box-sizing: border-box">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 15px">Manager</span><span style="font-size: 13px; color: #AABDD0">Ana Costa, edits policies and reviews decisions</span></span>
+<span style="font-size: 13px; font-weight: 600; color: #35D3D0">Use</span>
+</a>
+</div>
+</div>
+</div>
+</div>
+</template>
+<script>
+/* Minimal runtime for the SupportFlow mockups: {{holes}}, sc-if, sc-for, onClick/onChange, setState. */
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(patch) { Object.assign(this.state, patch); window.__render(); }
+}
+(function () {
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const ONLY = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;
+  function lookup(path, scope) {
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    const parts = path.split('.');
+    let v = scope[parts[0]];
+    for (let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+    return v;
+  }
+  function evalAttr(str, scope) {
+    const m = str.match(ONLY);
+    if (m) return lookup(m[1], scope);
+    return str.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  }
+  function processChildren(parent, scope, out) {
+    parent.childNodes.forEach((n) => processNode(n, scope).forEach((x) => out.appendChild(x)));
+  }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) {
+      const t = node.textContent;
+      if (t.indexOf('{{') === -1) return [node.cloneNode()];
+      return [document.createTextNode(t.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); }))];
+    }
+    if (node.nodeType !== 1) return [node.cloneNode()];
+    const tag = node.localName;
+    if (tag === 'sc-if') {
+      if (!evalAttr(node.getAttribute('value') || '', scope)) return [];
+      const f = document.createDocumentFragment(); processChildren(node, scope, f); return [f];
+    }
+    if (tag === 'sc-for') {
+      const list = evalAttr(node.getAttribute('list') || '', scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const f = document.createDocumentFragment();
+      list.forEach((item, i) => { const s = Object.assign({}, scope, { [as]: item, $index: i }); processChildren(node, s, f); });
+      return [f];
+    }
+    const el = node.cloneNode(false);
+    Array.from(el.attributes).forEach((a) => {
+      const name = a.name, val = a.value;
+      if (name.indexOf('hint-') === 0) { el.removeAttribute(name); return; }
+      if (name.indexOf('on') === 0 && val.indexOf('{{') !== -1) {
+        el.removeAttribute(name);
+        const fn = evalAttr(val, scope);
+        if (typeof fn === 'function') el.addEventListener(name.slice(2), fn);
+        return;
+      }
+      if (val.indexOf('{{') === -1) return;
+      const v = evalAttr(val, scope);
+      if (name === 'checked') { el.removeAttribute(name); el.checked = !!v; if (v) el.setAttribute('checked', ''); return; }
+      if (name === 'value') { el.setAttribute('value', v == null ? '' : String(v)); el.value = v == null ? '' : String(v); return; }
+      el.setAttribute(name, v == null ? '' : String(v));
+    });
+    processChildren(node, scope, el);
+    return [el];
+  }
+  window.mount = function (Component) {
+    const comp = new Component({});
+    const tpl = document.getElementById('tpl');
+    const app = document.getElementById('app');
+    window.__render = function () {
+      const f = document.createDocumentFragment();
+      processChildren(tpl.content, comp.renderVals(), f);
+      app.replaceChildren(f);
+    };
+    window.__render();
+  };
+})();
+
+</script>
+<script>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+mount(Component);
+</script>
+</body>
+</html>

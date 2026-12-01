@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Support chat | SupportFlow mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#35D3D0}a:hover{color:#7FE6E3}:root{color-scheme:dark}input,textarea,select{background:#0A1220;color:#F7FAFE}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="min-height: 100vh; background: #0D1728; font-family: Aptos, 'Segoe UI', system-ui, -apple-system, sans-serif; color: #F7FAFE">
+<header style="background: #12233B; border-top: 4px solid #35D3D0; border-bottom: 1px solid #344B66">
+<div style="max-width: 1320px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.html" style="font-weight: 700; font-size: 18px; color: #F7FAFE; text-decoration: none">SupportFlow</a>
+<span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #183947; color: #35D3D0">Customer</span>
+<nav style="display: flex; gap: 22px; flex-wrap: wrap; font-size: 15px">
+<a href="Orders.html" style="text-decoration: none">My orders</a>
+<a href="Result.html" style="text-decoration: none">Support tickets</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 14px; color: #AABDD0">
+<span>Mariana Souza</span>
+<a href="Main.html">Sign out</a>
+</div>
+</div>
+</header>
+<main style="max-width: 1320px; margin: 0 auto; padding: 24px 24px 64px; display: flex; flex-direction: column; gap: 18px">
+<a href="Orders.html" style="font-size: 14px; text-decoration: none">Back to my orders</a>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<section aria-label="Customer chat" style="flex: 999 1 640px; min-width: 0; background: #12233B; border: 1px solid #344B66; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 16px 20px; border-bottom: 1px solid #344B66; background: #182B44">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 40px; height: 40px; border-radius: 50%; background: #183947; display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#35D3D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10h8"></path><path d="M8 13h5"></path></svg>
+</div>
+<div style="display: flex; flex-direction: column">
+<span style="font-weight: 700; font-size: 16px">SupportFlow assistant</span>
+<span style="font-size: 13px; color: #AABDD0">Tracking, returns, refunds, policy questions and handing you to a person</span>
+</div>
+</div>
+<button type="button" onClick="{{reset}}" style="font: inherit; font-size: 14px; font-weight: 600; color: #35D3D0; background: transparent; border: 1px solid #35D3D0; border-radius: 8px; padding: 10px 14px; min-height: 44px; cursor: pointer">New conversation</button>
+</div>
+
+<div style="padding: 22px 20px; display: flex; flex-direction: column; gap: 18px; min-height: 460px">
+<sc-for list="{{messages}}" as="m" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column">
+<sc-if value="{{m.isUser}}" hint-placeholder-val="{{ false }}">
+<div style="align-self: flex-end; max-width: 76%; background: #35D3D0; color: #0D1728; border-radius: 14px 14px 4px 14px; padding: 12px 16px; font-size: 15px; line-height: 1.5; font-weight: 500">{{m.text}}</div>
+</sc-if>
+<sc-if value="{{m.isBot}}" hint-placeholder-val="{{ true }}">
+<div style="align-self: flex-start; max-width: 86%; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 8px; align-items: center">
+<sc-if value="{{m.stInfo}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 5px; background: #183947; color: #35D3D0; border: 1px solid #35D3D0">Answered</span></sc-if>
+<sc-if value="{{m.stApprove}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 5px; background: #17322A; color: #B4F177; border: 1px solid #B4F177">Approved</span></sc-if>
+<sc-if value="{{m.stDeny}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 5px; background: #3A1E2A; color: #FF8C94; border: 1px solid #FF8C94">Denied</span></sc-if>
+<sc-if value="{{m.stEscalate}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 5px; background: #3A2F1C; color: #FFC773; border: 1px solid #FFC773">Escalated</span></sc-if>
+</div>
+<div style="background: #182B44; border: 1px solid #344B66; border-radius: 14px 14px 14px 4px; padding: 12px 16px; font-size: 15px; line-height: 1.55; white-space: pre-line">{{m.text}}</div>
+<sc-if value="{{m.blockRefund}}" hint-placeholder-val="{{ false }}">
+<div style="background: #17322A; border: 1px solid #B4F177; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
+<div style="font-weight: 700; font-size: 15px; color: #B4F177">{{m.blockTitle}}</div>
+<div><span style="color: #AABDD0">Ticket</span> <span style="font-family: 'JetBrains Mono', ui-monospace, monospace">T-58222</span></div>
+<div><span style="color: #AABDD0">Product</span> Desk lamp, order #208114</div>
+<div>{{m.blockLine}}</div>
+<div style="color: #D3DFE9">{{m.blockNext}}</div>
+</div>
+</sc-if>
+<sc-if value="{{m.blockTicket}}" hint-placeholder-val="{{ false }}">
+<div style="background: #3A2F1C; border: 1px solid #FFC773; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.5">
+<div style="font-weight: 700; font-size: 15px; color: #FFC773">Ticket sent to a person</div>
+<div><span style="color: #AABDD0">Ticket</span> <span style="font-family: 'JetBrains Mono', ui-monospace, monospace">T-58223</span></div>
+<div><span style="color: #AABDD0">Priority</span> Normal</div>
+<div style="color: #D3DFE9">A support agent will reply here within 2 hours. They can see this whole chat.</div>
+</div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; color: #AABDD0">
+<span>{{m.caption}}</span>
+<sc-if value="{{m.canShow}}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{m.select}}" style="font: inherit; font-size: 13px; font-weight: 600; color: #35D3D0; background: transparent; border: 0; padding: 4px 0; cursor: pointer; text-decoration: underline">Show activity</button>
+</sc-if>
+<sc-if value="{{m.isSelected}}" hint-placeholder-val="{{ false }}">
+<span style="color: #35D3D0; font-weight: 600">Showing in activity</span>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+
+<div style="border-top: 1px solid #344B66; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; background: #182B44">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="1">
+<button type="button" onClick="{{c.pick}}" style="font: inherit; font-size: 14px; font-weight: 600; color: #35D3D0; background: #183947; border: 1px solid #35D3D0; border-radius: 999px; padding: 10px 14px; min-height: 44px; cursor: pointer; text-align: left">{{c.label}}</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 10px; align-items: center">
+<label for="msg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+<input id="msg" value="{{draft}}" onChange="{{noop}}" placeholder="Type your message" style="flex: 1 1 auto; min-width: 0; font: inherit; font-size: 15px; padding: 13px 14px; border: 1px solid #49617A; border-radius: 10px">
+<button type="button" onClick="{{send}}" style="font: inherit; font-size: 15px; font-weight: 700; color: #0D1728; background: #35D3D0; border: 0; border-radius: 10px; padding: 13px 20px; min-height: 44px; cursor: pointer">Send</button>
+</div>
+</div>
+</section>
+
+<aside aria-label="Agent activity" style="flex: 1 1 340px; min-width: 0; background: #12233B; border: 1px solid #344B66; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid #344B66">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">Agent activity</h2>
+<span style="font-size: 13px; color: #AABDD0">{{activityCaption}}</span>
+</div>
+<sc-if value="{{noActivity}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 14px; color: #AABDD0; line-height: 1.5">{{noActivityText}}</p>
+</sc-if>
+<sc-for list="{{activity}}" as="t" hint-placeholder-count="2">
+<div style="background: #0D1728; border: 1px solid #344B66; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 10px; align-items: baseline">
+<span style="font-weight: 700; font-size: 14px; color: {{t.color}}">{{t.name}}</span>
+<span style="font-size: 12px; color: #AABDD0">step {{t.step}}</span>
+</div>
+<div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #AABDD0; word-break: break-word">{{t.args}}</div>
+<div style="background: #12233B; border: 1px solid #22364F; border-radius: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.5; color: #D3DFE9; white-space: pre-line">{{t.result}}</div>
+</div>
+</sc-for>
+<p style="margin: 4px 0 0; font-size: 13px; color: #AABDD0; line-height: 1.5">The assistant chooses which tool to call. Refund decisions come from the store's policy rules, not the assistant.</p>
+</aside>
+</div>
+</main>
+</div>
+</template>
+<script>
+/* Minimal runtime for the SupportFlow mockups: {{holes}}, sc-if, sc-for, onClick/onChange, setState. */
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(patch) { Object.assign(this.state, patch); window.__render(); }
+}
+(function () {
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const ONLY = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;
+  function lookup(path, scope) {
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    const parts = path.split('.');
+    let v = scope[parts[0]];
+    for (let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+    return v;
+  }
+  function evalAttr(str, scope) {
+    const m = str.match(ONLY);
+    if (m) return lookup(m[1], scope);
+    return str.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  }
+  function processChildren(parent, scope, out) {
+    parent.childNodes.forEach((n) => processNode(n, scope).forEach((x) => out.appendChild(x)));
+  }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) {
+      const t = node.textContent;
+      if (t.indexOf('{{') === -1) return [node.cloneNode()];
+      return [document.createTextNode(t.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); }))];
+    }
+    if (node.nodeType !== 1) return [node.cloneNode()];
+    const tag = node.localName;
+    if (tag === 'sc-if') {
+      if (!evalAttr(node.getAttribute('value') || '', scope)) return [];
+      const f = document.createDocumentFragment(); processChildren(node, scope, f); return [f];
+    }
+    if (tag === 'sc-for') {
+      const list = evalAttr(node.getAttribute('list') || '', scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const f = document.createDocumentFragment();
+      list.forEach((item, i) => { const s = Object.assign({}, scope, { [as]: item, $index: i }); processChildren(node, s, f); });
+      return [f];
+    }
+    const el = node.cloneNode(false);
+    Array.from(el.attributes).forEach((a) => {
+      const name = a.name, val = a.value;
+      if (name.indexOf('hint-') === 0) { el.removeAttribute(name); return; }
+      if (name.indexOf('on') === 0 && val.indexOf('{{') !== -1) {
+        el.removeAttribute(name);
+        const fn = evalAttr(val, scope);
+        if (typeof fn === 'function') el.addEventListener(name.slice(2), fn);
+        return;
+      }
+      if (val.indexOf('{{') === -1) return;
+      const v = evalAttr(val, scope);
+      if (name === 'checked') { el.removeAttribute(name); el.checked = !!v; if (v) el.setAttribute('checked', ''); return; }
+      if (name === 'value') { el.setAttribute('value', v == null ? '' : String(v)); el.value = v == null ? '' : String(v); return; }
+      el.setAttribute(name, v == null ? '' : String(v));
+    });
+    processChildren(node, scope, el);
+    return [el];
+  }
+  window.mount = function (Component) {
+    const comp = new Component({});
+    const tpl = document.getElementById('tpl');
+    const app = document.getElementById('app');
+    window.__render = function () {
+      const f = document.createDocumentFragment();
+      processChildren(tpl.content, comp.renderVals(), f);
+      app.replaceChildren(f);
+    };
+    window.__render();
+  };
+})();
+
+</script>
+<script>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { step: 0, remedy: 'refund', sel: null };
+}
+renderVals() {
+const st = this.state;
+const step = st.step;
+const refund = st.remedy === 'refund';
+const C = { find: '#62A3FF', look: '#62A3FF', pol: '#35D3D0', ref: '#B4F177', deny: '#FF8C94', esc: '#FFC773' };
+const turns = [
+{ user: null, status: 'info',
+text: 'Hi Mariana! I\u2019m the SupportFlow assistant. I can help with order tracking, returns, refunds, policy questions, and connecting you with a person. What can I help you with today?',
+tools: [] },
+{ user: 'Hi! Where\u2019s my order? It should have been here by now.', status: 'info',
+text: 'Hi Mariana! Most of your recent orders have arrived, but your desk lamp (order #208114) hasn\u2019t been delivered yet. Is that the one you mean?',
+tools: [
+{ name: 'Find customer\u2019s orders', color: C.find, args: 'customer = signed-in account (Mariana Souza)', result: '5 orders found\nHeadphones #104287: delivered Jan 6\nBath towel set #311902: delivered Jan 17\nDesk lamp #208114: no delivery recorded\nRunning shoes #097455: refunded Dec 15\nPlant pot set #183056: delivered Nov 28' }
+] },
+{ user: 'Yes, the desk lamp.', status: 'info',
+text: 'I\u2019m sorry it\u2019s taking so long. Your desk lamp was handed to the carrier on December 23, and the last tracking update was December 27, in transit. It was due January 4.\n\nIt\u2019s now 16 days past that date, so it counts as lost. I can refund you R$ 129.00 or send a new lamp. Which would you prefer?',
+tools: [
+{ name: 'Look up order', color: C.look, args: 'order_id = 208114', result: 'Desk lamp, R$ 129.00\nShipped Dec 23, last update Dec 27 (in transit)\nExpected Jan 4, no delivery recorded\n16 days past the estimate' },
+{ name: 'Search policies', color: C.pol, args: 'query = "package never arrived"', result: 'POL-03 Lost shipments: no delivery 15 days after the expected date means a full refund or reshipment, at the customer\u2019s choice.' }
+] },
+{ user: refund ? 'A refund, please.' : 'Please send a new one.', status: 'approve',
+text: refund ? 'All set! Your refund is approved.' : 'Done! A new desk lamp is on its way.',
+block: 'refund',
+blockTitle: refund ? 'Refund confirmed' : 'Reshipment confirmed',
+blockLine: refund ? 'Amount: R$ 129.00' : 'Ships to: your address on file',
+blockNext: refund ? 'Back on your original payment method within 3 to 5 business days.' : 'New tracking details will arrive by email.',
+tools: [
+{ name: 'Request refund', color: C.ref, args: refund ? 'order_id = 208114, remedy = refund, reason = lost shipment' : 'order_id = 208114, remedy = reshipment, reason = lost shipment', result: 'Approved by policy rules\nPOL-03: 16 days past the estimate (claims open on day 15)\nPOL-04: first refund or claim on this order\nTicket T-58222 resolved' }
+] },
+{ user: 'Can I also return the plant pot set I bought in November? I never used it.', status: 'deny',
+text: 'I\u2019m sorry, I can\u2019t refund this one. Your plant pot set was delivered on November 28, 53 days ago, and unused items can only be returned within 30 days of delivery (POL-01).\n\nIf you\u2019d like, I can connect you with a person who can take a closer look.',
+tools: [
+{ name: 'Look up order', color: C.look, args: 'order_id = 183056', result: 'Ceramic plant pot set, R$ 64.90\nPlaced Nov 18, delivered Nov 28\n53 days since delivery' },
+{ name: 'Request refund', color: C.deny, args: 'order_id = 183056, reason = unused, changed mind', result: 'Denied by policy rules\nPOL-01: return window is 30 days, this is day 53\nPOL-08 holiday extension does not apply (placed before Nov 26)\nTicket T-58223 closed as denied' }
+] },
+{ user: 'Could you make an exception? It\u2019s still in the box.', status: 'deny',
+text: 'I really wish I could, but the 30-day window is firm and I can\u2019t make exceptions myself. A person on our support team can review it, though. Want me to connect you?',
+tools: [], noToolsText: 'No tools for this turn. The policy already answered, so the assistant doesn\u2019t search for a different answer.' },
+{ user: 'Yes, please connect me with a person.', status: 'escalate',
+text: 'Of course. I\u2019ve passed your case to our support team with everything from this chat, so you won\u2019t need to repeat yourself.',
+block: 'ticket',
+tools: [
+{ name: 'Escalate to human', color: C.esc, args: 'order_id = 183056, summary = "Unused plant pots, day 53 of 30, asks for an exception"', result: 'Ticket T-58223 reopened and added to the agent queue\nPriority: normal' }
+] },
+{ user: 'Thanks!', status: 'info',
+text: 'You\u2019re welcome, Mariana! Take care.',
+tools: [], noToolsText: 'No tools for this turn.' }
+];
+const shown = turns.slice(0, step + 1);
+const lastBot = step;
+const sel = st.sel === null || st.sel > step ? lastBot : st.sel;
+const M = [];
+shown.forEach((t, i) => {
+if (t.user) M.push({ isUser: true, isBot: false, text: t.user });
+const n = t.tools.length;
+M.push({
+isUser: false, isBot: true, text: t.text,
+stInfo: t.status === 'info', stApprove: t.status === 'approve', stDeny: t.status === 'deny', stEscalate: t.status === 'escalate',
+blockRefund: t.block === 'refund', blockTicket: t.block === 'ticket',
+blockTitle: t.blockTitle || '', blockLine: t.blockLine || '', blockNext: t.blockNext || '',
+caption: n === 0 ? 'No tool calls' : n + (n === 1 ? ' tool call' : ' tool calls'),
+canShow: i !== sel, isSelected: i === sel,
+select: () => this.setState({ sel: i })
+});
+});
+const cur = turns[sel];
+const activity = cur.tools.map((t, k) => ({ name: t.name, color: t.color, args: t.args, result: t.result, step: k + 1 }));
+const go = (remedy) => () => this.setState({ step: step + 1, sel: null, remedy: remedy || st.remedy });
+const reset = () => this.setState({ step: 0, sel: null, remedy: 'refund' });
+const chipSets = [
+[{ label: turns[1].user, pick: go() }],
+[{ label: 'Yes, the desk lamp.', pick: go() }],
+[{ label: 'A refund, please.', pick: go('refund') }, { label: 'Please send a new one.', pick: go('reship') }],
+[{ label: turns[4].user, pick: go() }],
+[{ label: turns[5].user, pick: go() }],
+[{ label: turns[6].user, pick: go() }],
+[{ label: 'Thanks!', pick: go() }],
+[{ label: 'New conversation', pick: reset }]
+];
+const drafts = [turns[1].user, 'Yes, the desk lamp.', 'A refund, please.', turns[4].user, turns[5].user, turns[6].user, 'Thanks!', ''];
+return {
+messages: M,
+chips: chipSets[step],
+draft: drafts[step],
+noop: () => {},
+send: step < 7 ? go() : () => {},
+reset: reset,
+activity: activity,
+noActivity: activity.length === 0,
+noActivityText: cur.noToolsText || 'Tool calls appear here as the assistant works. Send a message to start.',
+activityCaption: 'Reply ' + (sel + 1) + ' of ' + (step + 1) + ', ' + (activity.length === 1 ? '1 tool call' : activity.length + ' tool calls')
+};
+}
+}
+mount(Component);
+</script>
+</body>
+</html>

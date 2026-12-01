@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket T-58231 | SupportFlow mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#35D3D0}a:hover{color:#7FE6E3}:root{color-scheme:dark}input,textarea,select{background:#0A1220;color:#F7FAFE}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="min-height: 100vh; background: #0D1728; font-family: Aptos, 'Segoe UI', system-ui, -apple-system, sans-serif; color: #F7FAFE">
+<header style="background: #12233B; border-top: 4px solid #35D3D0; border-bottom: 1px solid #344B66">
+<div style="max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.html" style="font-weight: 700; font-size: 18px; color: #F7FAFE; text-decoration: none">SupportFlow</a>
+<span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #1D2C55; color: #62A3FF">Support agent</span>
+<nav style="display: flex; gap: 22px; flex-wrap: wrap; font-size: 15px">
+<a href="Queue.html" style="color: #F7FAFE; font-weight: 600; text-decoration: none; border-bottom: 2px solid #35D3D0; padding-bottom: 2px">Escalation queue</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 14px; color: #AABDD0">
+<span>Rafael Lima</span>
+<a href="Main.html">Sign out</a>
+</div>
+</div>
+</header>
+<main style="max-width: 1240px; margin: 0 auto; padding: 28px 24px 64px; display: flex; flex-direction: column; gap: 18px">
+<a href="Queue.html" style="font-size: 14px; text-decoration: none">Back to queue</a>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 15px; color: #AABDD0">Ticket T-58231, Lucas Pereira, order #412776</div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">Package marked delivered, customer says it never arrived</h1>
+</div>
+<span style="font-size: 14px; font-weight: 700; color: #0D1728; background: #FFC773; padding: 6px 12px; border-radius: 999px">Escalated under POL-10</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section style="flex: 999 1 620px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Assistant's summary</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.6">The carrier recorded delivery on January 15, but Lucas says the coffee grinder never arrived and the building's front desk has no record of it. He has placed 7 orders and has never disputed a delivery before. Under POL-10 the system cannot refund this automatically.</p>
+<div style="background: #0D1728; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+<div style="font-size: 13px; font-weight: 600; color: #AABDD0">Customer's message</div>
+<div style="font-size: 15px; line-height: 1.55">Tracking says delivered on the 15th but nothing came. I asked at the front desk of my building and they don't have it either. Can you send it again or refund me?</div>
+</div>
+</div>
+
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 22px; display: flex; flex-wrap: wrap; gap: 24px">
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 600">Order evidence</h2>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Placed</span><span style="font-weight: 500">Jan 8</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Handed to carrier</span><span style="font-weight: 500">Jan 9</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Estimated delivery</span><span style="font-weight: 500">Jan 18</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Carrier delivery event</span><span style="font-weight: 600">Jan 15, 14:32</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Item value, freight excluded</span><span style="font-weight: 500">R$ 214.50</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="color: #AABDD0">Delivery address</span><span style="font-weight: 500">Belo Horizonte, MG</span></div>
+</div>
+<div style="flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 600">Customer history</h2>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Orders</span><span style="font-weight: 500">7</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Earlier refunds</span><span style="font-weight: 500">1</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px; border-bottom: 1px solid #22364F; padding-bottom: 6px"><span style="color: #AABDD0">Earlier delivery disputes</span><span style="font-weight: 500">0</span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px"><span style="color: #AABDD0">Email and phone</span><span style="font-weight: 500">Verified</span></div>
+</div>
+</div>
+
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Why the rules escalated this</h2>
+</div>
+<div style="display: flex; flex-direction: column; gap: 0; font-size: 14px; border: 1px solid #22364F; border-radius: 8px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 11px 14px"><span style="font-family: 'JetBrains Mono', monospace; width: 36px">R0</span><span style="flex: 1 1 260px">Request type: delivery dispute</span><span style="font-weight: 600">Dispute path</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 11px 14px; border-top: 1px solid #22364F"><span style="font-family: 'JetBrains Mono', monospace; width: 36px">R1</span><span style="flex: 1 1 260px">Requester owns the order (POL-05)</span><span style="font-weight: 600; color: #B4F177">Pass</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 11px 14px; border-top: 1px solid #22364F"><span style="font-family: 'JetBrains Mono', monospace; width: 36px">R5</span><span style="flex: 1 1 260px">Lost-shipment rule needs no delivery event (POL-03)</span><span style="font-weight: 600; color: #AABDD0">Does not apply</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 11px 14px; border-top: 1px solid #22364F; background: #3A2F1C"><span style="font-family: 'JetBrains Mono', monospace; width: 36px">R5</span><span style="flex: 1 1 260px">Delivered but disputed: no automatic refund (POL-10)</span><span style="font-weight: 700; color: #FFC773">Escalate</span></div>
+</div>
+</div>
+
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600">Similar past tickets</h2>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid #22364F; border-radius: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px"><span style="font-weight: 600">T-55012, disputed delivery</span><span style="color: #AABDD0; font-size: 14px">similarity 0.91</span></div>
+<div style="font-size: 14px; color: #D3DFE9">Carrier trace found the parcel at the wrong building. Reshipped by agent.</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid #22364F; border-radius: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px"><span style="font-weight: 600">T-54388, disputed delivery</span><span style="color: #AABDD0; font-size: 14px">similarity 0.88</span></div>
+<div style="font-size: 14px; color: #D3DFE9">Carrier provided a signed proof of delivery. Denied by agent.</div>
+</div>
+</div>
+
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline"><h2 style="margin: 0; font-size: 18px; font-weight: 600">POL-10 Disputed delivery</h2><span style="font-size: 13px; color: #AABDD0">Version 1, read-only</span></div>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #D3DFE9">When tracking shows delivered and the customer disputes receipt, ask for supporting evidence such as a description and a photo of the outer packaging, then send the case to an agent. No automatic refund is issued.</p>
+</div>
+</section>
+
+<aside style="flex: 1 1 340px; min-width: 0; background: #12233B; border: 2px solid #35D3D0; border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Your decision</h2>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; color: #AABDD0; padding: 0; margin-bottom: 8px">Choose one</legend>
+<label style="display: flex; gap: 12px; align-items: center; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; cursor: pointer"><input type="radio" name="decision" checked="{{isInfo}}" onChange="{{pickInfo}}" style="width: 18px; height: 18px; accent-color: #35D3D0"><span style="font-weight: 500">Ask customer for more information</span></label>
+<label style="display: flex; gap: 12px; align-items: center; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; cursor: pointer"><input type="radio" name="decision" checked="{{isReship}}" onChange="{{pickReship}}" style="width: 18px; height: 18px; accent-color: #35D3D0"><span style="font-weight: 500">Reship the order</span></label>
+<label style="display: flex; gap: 12px; align-items: center; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; cursor: pointer"><input type="radio" name="decision" checked="{{isRefund}}" onChange="{{pickRefund}}" style="width: 18px; height: 18px; accent-color: #35D3D0"><span style="font-weight: 500">Refund R$ 214.50</span></label>
+<label style="display: flex; gap: 12px; align-items: center; border: 1px solid #344B66; border-radius: 8px; padding: 12px 14px; min-height: 44px; box-sizing: border-box; cursor: pointer"><input type="radio" name="decision" checked="{{isDeny}}" onChange="{{pickDeny}}" style="width: 18px; height: 18px; accent-color: #35D3D0"><span style="font-weight: 500">Deny</span></label>
+</fieldset>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="reason" style="font-size: 14px; font-weight: 600">Reason shown to the customer</label>
+<textarea id="reason" rows="4" style="font: inherit; font-size: 15px; line-height: 1.5; padding: 12px; border: 1px solid #49617A; border-radius: 8px; resize: vertical">We've opened a trace with the carrier. Please send a short description of where you checked so we can include it.</textarea>
+<span style="font-size: 13px; color: #AABDD0">Required. Saved with the decision.</span>
+</div>
+<a href="Queue.html" style="display: block; text-align: center; background: #35D3D0; color: #0D1728; text-decoration: none; font-weight: 600; font-size: 16px; padding: 14px; border-radius: 8px">Record decision</a>
+<p style="margin: 0; font-size: 13px; color: #AABDD0; line-height: 1.5">Saves the ticket outcome, any refund and an audit entry with your name in one transaction.</p>
+</aside>
+</div>
+</main>
+</div>
+</template>
+<script>
+/* Minimal runtime for the SupportFlow mockups: {{holes}}, sc-if, sc-for, onClick/onChange, setState. */
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(patch) { Object.assign(this.state, patch); window.__render(); }
+}
+(function () {
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const ONLY = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;
+  function lookup(path, scope) {
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    const parts = path.split('.');
+    let v = scope[parts[0]];
+    for (let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+    return v;
+  }
+  function evalAttr(str, scope) {
+    const m = str.match(ONLY);
+    if (m) return lookup(m[1], scope);
+    return str.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  }
+  function processChildren(parent, scope, out) {
+    parent.childNodes.forEach((n) => processNode(n, scope).forEach((x) => out.appendChild(x)));
+  }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) {
+      const t = node.textContent;
+      if (t.indexOf('{{') === -1) return [node.cloneNode()];
+      return [document.createTextNode(t.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); }))];
+    }
+    if (node.nodeType !== 1) return [node.cloneNode()];
+    const tag = node.localName;
+    if (tag === 'sc-if') {
+      if (!evalAttr(node.getAttribute('value') || '', scope)) return [];
+      const f = document.createDocumentFragment(); processChildren(node, scope, f); return [f];
+    }
+    if (tag === 'sc-for') {
+      const list = evalAttr(node.getAttribute('list') || '', scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const f = document.createDocumentFragment();
+      list.forEach((item, i) => { const s = Object.assign({}, scope, { [as]: item, $index: i }); processChildren(node, s, f); });
+      return [f];
+    }
+    const el = node.cloneNode(false);
+    Array.from(el.attributes).forEach((a) => {
+      const name = a.name, val = a.value;
+      if (name.indexOf('hint-') === 0) { el.removeAttribute(name); return; }
+      if (name.indexOf('on') === 0 && val.indexOf('{{') !== -1) {
+        el.removeAttribute(name);
+        const fn = evalAttr(val, scope);
+        if (typeof fn === 'function') el.addEventListener(name.slice(2), fn);
+        return;
+      }
+      if (val.indexOf('{{') === -1) return;
+      const v = evalAttr(val, scope);
+      if (name === 'checked') { el.removeAttribute(name); el.checked = !!v; if (v) el.setAttribute('checked', ''); return; }
+      if (name === 'value') { el.setAttribute('value', v == null ? '' : String(v)); el.value = v == null ? '' : String(v); return; }
+      el.setAttribute(name, v == null ? '' : String(v));
+    });
+    processChildren(node, scope, el);
+    return [el];
+  }
+  window.mount = function (Component) {
+    const comp = new Component({});
+    const tpl = document.getElementById('tpl');
+    const app = document.getElementById('app');
+    window.__render = function () {
+      const f = document.createDocumentFragment();
+      processChildren(tpl.content, comp.renderVals(), f);
+      app.replaceChildren(f);
+    };
+    window.__render();
+  };
+})();
+
+</script>
+<script>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { decision: 'info' };
+}
+renderVals() {
+const d = this.state.decision;
+return {
+isInfo: d === 'info',
+isReship: d === 'reship',
+isRefund: d === 'refund',
+isDeny: d === 'deny',
+pickInfo: () => this.setState({ decision: 'info' }),
+pickReship: () => this.setState({ decision: 'reship' }),
+pickRefund: () => this.setState({ decision: 'refund' }),
+pickDeny: () => this.setState({ decision: 'deny' })
+};
+}
+}
+mount(Component);
+</script>
+</body>
+</html>

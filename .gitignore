@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Data: raw Kaggle files and generated loads are rebuilt by scripts, never committed
+data/raw/
+data/generated/
+*.csv
+*.zip
+*.dump
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

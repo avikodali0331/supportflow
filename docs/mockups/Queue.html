@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escalation queue | SupportFlow mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#35D3D0}a:hover{color:#7FE6E3}:root{color-scheme:dark}input,textarea,select{background:#0A1220;color:#F7FAFE}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div style="min-height: 100vh; background: #0D1728; font-family: Aptos, 'Segoe UI', system-ui, -apple-system, sans-serif; color: #F7FAFE">
+<header style="background: #12233B; border-top: 4px solid #35D3D0; border-bottom: 1px solid #344B66">
+<div style="max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px">
+<a href="Main.html" style="font-weight: 700; font-size: 18px; color: #F7FAFE; text-decoration: none">SupportFlow</a>
+<span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #1D2C55; color: #62A3FF">Support agent</span>
+<nav style="display: flex; gap: 22px; flex-wrap: wrap; font-size: 15px">
+<a href="Queue.html" style="color: #F7FAFE; font-weight: 600; text-decoration: none; border-bottom: 2px solid #35D3D0; padding-bottom: 2px">Escalation queue</a>
+</nav>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 14px; color: #AABDD0">
+<span>Rafael Lima</span>
+<a href="Main.html">Sign out</a>
+</div>
+</div>
+</header>
+<main style="max-width: 1240px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+<div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 600; letter-spacing: -0.02em">Escalation queue</h1>
+<p style="margin: 6px 0 0; color: #AABDD0; font-size: 15px">Tickets the rules could not settle. Oldest first. Each one lists the rule that sent it here.</p>
+</div>
+<div style="font-size: 15px; font-weight: 600">6 open</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="font: inherit; font-size: 14px; font-weight: 600; padding: 10px 14px; min-height: 44px; border-radius: 999px; border: 1px solid #35D3D0; background: #35D3D0; color: #0D1728; cursor: pointer">All reasons</button>
+<button type="button" style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 999px; border: 1px solid #49617A; background: #12233B; color: #F7FAFE; cursor: pointer">Disputed delivery</button>
+<button type="button" style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 999px; border: 1px solid #49617A; background: #12233B; color: #F7FAFE; cursor: pointer">Damage needs review</button>
+<button type="button" style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 999px; border: 1px solid #49617A; background: #12233B; color: #F7FAFE; cursor: pointer">Policy conflict</button>
+<button type="button" style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 999px; border: 1px solid #49617A; background: #12233B; color: #F7FAFE; cursor: pointer">Repeat refund</button>
+<button type="button" style="font: inherit; font-size: 14px; font-weight: 500; padding: 10px 14px; min-height: 44px; border-radius: 999px; border: 1px solid #49617A; background: #12233B; color: #F7FAFE; cursor: pointer">Verification</button>
+</div>
+<div style="background: #12233B; border: 1px solid #344B66; border-radius: 12px; overflow-x: auto">
+<table style="width: 100%; min-width: 980px; border-collapse: collapse; font-size: 15px">
+<thead>
+<tr style="text-align: left; background: #0D1728">
+<th style="padding: 13px 16px; font-size: 14px; font-weight: 600">Ticket</th>
+<th style="padding: 13px 16px; font-size: 14px; font-weight: 600">Customer and order</th>
+<th style="padding: 13px 16px; font-size: 14px; font-weight: 600">Why it needs a person</th>
+<th style="padding: 13px 16px; font-size: 14px; font-weight: 600">Policy</th>
+<th style="padding: 13px 16px; font-size: 14px; font-weight: 600; text-align: right">Amount</th>
+<th style="padding: 13px 16px; font-size: 14px; font-weight: 600">Waiting</th>
+</tr>
+</thead>
+<tbody>
+<tr style="border-top: 1px solid #22364F; background: #183947">
+<td style="padding: 15px 16px"><a href="Workspace.html" style="font-weight: 600">T-58231</a></td>
+<td style="padding: 15px 16px"><div style="font-weight: 500">Lucas Pereira</div><div style="font-size: 14px; color: #AABDD0">#412776, coffee grinder</div></td>
+<td style="padding: 15px 16px">Tracking says delivered; customer says it never arrived</td>
+<td style="padding: 15px 16px; font-weight: 600">POL-10</td>
+<td style="padding: 15px 16px; text-align: right">R$ 214.50</td>
+<td style="padding: 15px 16px">35 min</td>
+</tr>
+<tr style="border-top: 1px solid #22364F">
+<td style="padding: 15px 16px"><span style="font-weight: 600">T-58227</span></td>
+<td style="padding: 15px 16px"><div style="font-weight: 500">Juliana Alves</div><div style="font-size: 14px; color: #AABDD0">#388410, office chair</div></td>
+<td style="padding: 15px 16px">Damage claim with photos, above the R$ 500 automatic limit</td>
+<td style="padding: 15px 16px; font-weight: 600">POL-02</td>
+<td style="padding: 15px 16px; text-align: right">R$ 612.40</td>
+<td style="padding: 15px 16px">1 h 10 min</td>
+</tr>
+<tr style="border-top: 1px solid #22364F">
+<td style="padding: 15px 16px"><span style="font-weight: 600">T-58224</span></td>
+<td style="padding: 15px 16px"><div style="font-weight: 500">Bruno Carvalho</div><div style="font-size: 14px; color: #AABDD0">#355021, ceramic vase</div></td>
+<td style="padding: 15px 16px">Damage claim on day 2 with no photos</td>
+<td style="padding: 15px 16px; font-weight: 600">POL-02</td>
+<td style="padding: 15px 16px; text-align: right">R$ 148.00</td>
+<td style="padding: 15px 16px">2 h</td>
+</tr>
+<tr style="border-top: 1px solid #22364F">
+<td style="padding: 15px 16px"><span style="font-weight: 600">T-58210</span></td>
+<td style="padding: 15px 16px"><div style="font-weight: 500">Fernanda Rocha</div><div style="font-size: 14px; color: #AABDD0">#290633, toy kitchen set</div></td>
+<td style="padding: 15px 16px">Return on day 38 of a holiday-period order; no precedence rule between the two windows</td>
+<td style="padding: 15px 16px; font-weight: 600">POL-01, POL-08</td>
+<td style="padding: 15px 16px; text-align: right">R$ 236.80</td>
+<td style="padding: 15px 16px">4 h</td>
+</tr>
+<tr style="border-top: 1px solid #22364F">
+<td style="padding: 15px 16px"><span style="font-weight: 600">T-58204</span></td>
+<td style="padding: 15px 16px"><div style="font-weight: 500">Thiago Martins</div><div style="font-size: 14px; color: #AABDD0">#274118, phone case and charger</div></td>
+<td style="padding: 15px 16px">Second partial refund request 12 days after the first</td>
+<td style="padding: 15px 16px; font-weight: 600">POL-04</td>
+<td style="padding: 15px 16px; text-align: right">R$ 95.00</td>
+<td style="padding: 15px 16px">6 h</td>
+</tr>
+<tr style="border-top: 1px solid #22364F">
+<td style="padding: 15px 16px"><span style="font-weight: 600">T-58197</span></td>
+<td style="padding: 15px 16px"><div style="font-weight: 500">Camila Ribeiro</div><div style="font-size: 14px; color: #AABDD0">#251907, espresso machine</div></td>
+<td style="padding: 15px 16px">Refund over R$ 1,000; phone not confirmed within 7 days</td>
+<td style="padding: 15px 16px; font-weight: 600">POL-05</td>
+<td style="padding: 15px 16px; text-align: right">R$ 1,240.00</td>
+<td style="padding: 15px 16px">1 day</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 14px; color: #AABDD0">Agents decide escalated tickets and can ask customers for more information. Policies are read-only here; managers change them.</p>
+</main>
+</div>
+</template>
+<script>
+/* Minimal runtime for the SupportFlow mockups: {{holes}}, sc-if, sc-for, onClick/onChange, setState. */
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(patch) { Object.assign(this.state, patch); window.__render(); }
+}
+(function () {
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  const ONLY = /^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/;
+  function lookup(path, scope) {
+    if (path === 'true') return true;
+    if (path === 'false') return false;
+    const parts = path.split('.');
+    let v = scope[parts[0]];
+    for (let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+    return v;
+  }
+  function evalAttr(str, scope) {
+    const m = str.match(ONLY);
+    if (m) return lookup(m[1], scope);
+    return str.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+  }
+  function processChildren(parent, scope, out) {
+    parent.childNodes.forEach((n) => processNode(n, scope).forEach((x) => out.appendChild(x)));
+  }
+  function processNode(node, scope) {
+    if (node.nodeType === 3) {
+      const t = node.textContent;
+      if (t.indexOf('{{') === -1) return [node.cloneNode()];
+      return [document.createTextNode(t.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); }))];
+    }
+    if (node.nodeType !== 1) return [node.cloneNode()];
+    const tag = node.localName;
+    if (tag === 'sc-if') {
+      if (!evalAttr(node.getAttribute('value') || '', scope)) return [];
+      const f = document.createDocumentFragment(); processChildren(node, scope, f); return [f];
+    }
+    if (tag === 'sc-for') {
+      const list = evalAttr(node.getAttribute('list') || '', scope) || [];
+      const as = node.getAttribute('as') || 'item';
+      const f = document.createDocumentFragment();
+      list.forEach((item, i) => { const s = Object.assign({}, scope, { [as]: item, $index: i }); processChildren(node, s, f); });
+      return [f];
+    }
+    const el = node.cloneNode(false);
+    Array.from(el.attributes).forEach((a) => {
+      const name = a.name, val = a.value;
+      if (name.indexOf('hint-') === 0) { el.removeAttribute(name); return; }
+      if (name.indexOf('on') === 0 && val.indexOf('{{') !== -1) {
+        el.removeAttribute(name);
+        const fn = evalAttr(val, scope);
+        if (typeof fn === 'function') el.addEventListener(name.slice(2), fn);
+        return;
+      }
+      if (val.indexOf('{{') === -1) return;
+      const v = evalAttr(val, scope);
+      if (name === 'checked') { el.removeAttribute(name); el.checked = !!v; if (v) el.setAttribute('checked', ''); return; }
+      if (name === 'value') { el.setAttribute('value', v == null ? '' : String(v)); el.value = v == null ? '' : String(v); return; }
+      el.setAttribute(name, v == null ? '' : String(v));
+    });
+    processChildren(node, scope, el);
+    return [el];
+  }
+  window.mount = function (Component) {
+    const comp = new Component({});
+    const tpl = document.getElementById('tpl');
+    const app = document.getElementById('app');
+    window.__render = function () {
+      const f = document.createDocumentFragment();
+      processChildren(tpl.content, comp.renderVals(), f);
+      app.replaceChildren(f);
+    };
+    window.__render();
+  };
+})();
+
+</script>
+<script>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+mount(Component);
+</script>
+</body>
+</html>
