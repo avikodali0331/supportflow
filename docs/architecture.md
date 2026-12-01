@@ -1,0 +1,122 @@
+# SupportFlow architecture
+
+SupportFlow answers e-commerce support requests (order status, returns, damage claims,
+lost shipments, disputed deliveries) and shows the evidence behind every outcome.
+Customers talk to an assistant; a deterministic rules engine decides; PostgreSQL records
+everything in one transaction; agents handle what the rules cannot settle; managers own
+the policies.
+
+```
+                ┌────────────── Browser (customer / agent / manager) ───────────────┐
+                │  Jinja pages ported from the mockups · chat.js · shared app.css   │
+                └───────────────────────────────┬───────────────────────────────────┘
+                                                │ HTTPS
+┌─────────────────────────── FastAPI app (Render) ──────────────────────────────────┐
+│  Auth + roles │ Page routes │ Chat API │ Decision service │ Policy admin           │
+│        ┌──────┴───────────────────┐          │         │                         │
+│        │   AI layer (Gemini)      │◄─────────┘         ▼                         │
+│        │  intent · agent · RAG ·  │──calls──►  Rules engine (pure Python)        │
+│        │  summaries · embeddings  │                                              │
+└────────┴───────────┬──────────────┴──────────────────────┬────────────────────────┘
+                     │ google-genai                        │ psycopg 3 (plain SQL)
+                Gemini API                        Neon Postgres + pgvector
+                                                       ▲
+           Data pipeline (local): Olist → clean → generate → embed → COPY → index
+           Benchmark harness: 10K / 100K / 1M · EXPLAIN ANALYZE · concurrency tests
+```
+
+## Hosting
+
+| Piece | Where | Why |
+|---|---|---|
+| Database | Neon free plan (PostgreSQL + pgvector) | Room for the full 1M-row database, pgvector included, sub-second wake from idle. Render's free Postgres expires after 30 days; Supabase's free tier is 500 MB. |
+| Web app | Render free web service | Free, named in the course handout. 512 MB RAM / 0.1 CPU, sleeps after 15 idle minutes, so nothing heavy runs in-process (embeddings come from the Gemini API). |
+| LLM | Gemini API (`google-genai`) | Chat agent, intent extraction, summaries and `gemini-embedding-001` embeddings. |
+
+Neon uses two branches: `main` (production) and `dev` (testing). Benchmarks run with the
+compute size pinned so autoscaling does not distort timings.
+
+## 1. Database (PostgreSQL + pgvector)
+
+| Group | Tables | Notes |
+|---|---|---|
+| Commerce | `customers`, `orders` (primary, 1M+), `order_items`, `products`, `categories` | Integer surrogate keys, narrow rows. Olist hex IDs kept only for the real rows. `categories.policy_class` drives POL-06 / POL-09. |
+| Identity | `app_users`, `customer_verification` | Customers and staff (agent, manager) with roles; seeded demo logins. |
+| Support | `conversations`, `messages`, `support_tickets`, `ticket_evidence` | Long text lives in its own tables so large tables stay narrow; evidence is metadata only. |
+| Refunds | `refund_items`, `refund_transactions` | Approval is separate from execution; unique idempotency key stops duplicate retries. |
+| Policy | `policies`, `policy_versions`, `policy_precedence` | Windows and limits are data, so a manager's edit changes engine behavior. |
+| Vectors | `policy_embeddings`, `ticket_embeddings` | `vector(768)` with HNSW indexes. |
+| Audit | `audit_events` | Append-only: policy versions, reason codes, rule trace (JSONB), actor. |
+| AI telemetry | `llm_calls` | Model, purpose, latency and tokens per call. |
+
+Integrity is enforced in the database: one full refund per order (unique partial index),
+amount CHECK constraints, row locks (`FOR UPDATE`) during decisions, append-only audit.
+
+## 2. Data pipeline
+
+`python -m supportflow.data build --scale 10k|100k|full --seed 42` rebuilds everything from an empty database:
+
+1. **Ingest Olist**: clean, map hex IDs to integers, translate categories, shift dates so the data ends near the present.
+2. **Category mapping**: hand-curated CSV assigning each Olist category a policy class (standard, electronics, perishable, custom, digital, gift_card, unknown).
+3. **Synthetic commerce**: customers with power-law repeat ordering, Zipf product popularity, hour/weekday/holiday purchase timing, empirical delivery lags, late and lost shipments.
+4. **Support history**: generated requests are decided by the real rules engine, so the audit log is consistent with policy.
+5. **Demo seeder**: ~20 demo customers, each with every scenario order dated relative to load time, plus "reset my demo".
+6. **Embeddings**: Gemini embeddings for unique texts, cached on disk by text hash.
+7. **Load**: `COPY`, build indexes after loading, `ANALYZE`; logs load time and per-table data/index size.
+
+## 3. Rules engine
+
+Pure Python, no database or LLM access. Input: a facts object (order, items, categories,
+prior refunds, verification, evidence, request) plus the active policy versions. Output:
+outcome (approve / deny / escalate / evidence_pending / verification_pending), reason codes,
+governing and cited policies, a per-rule trace and the approved amount. Implements POL-01
+to POL-10 and their precedence, with Thanksgiving computed for any year.
+
+## 4. Decision service
+
+Gathers facts with one SQL query (the SQL and its timing are kept for the trace page), runs
+the engine, then writes ticket status, refund rows, refund transaction and audit event in a
+single transaction. Re-evaluates tickets when verification completes, evidence arrives or a
+policy version changes.
+
+## 5. AI layer (Gemini)
+
+- **Intent classifier**: structured output validated by a Pydantic schema (intent, item, remedy, confidence).
+- **Conversational agent**: typed tools (`find_my_orders`, `get_order`, `search_policies`, `submit_request`, `escalate`), parallel calls, conversation stored in Postgres.
+- **Identity** always comes from the server session, never from model output.
+- **Explanations**: "why" bullets are rendered from reason codes; Gemini only writes the conversational framing. IDs and amounts appear in UI cards, not model text.
+- **Retrieval**: pgvector similarity for policies and similar past tickets.
+- **Escalation summaries** for the agent workspace.
+- **Fallback**: the structured request form works end to end without Gemini.
+
+## 6. Web app (FastAPI + Jinja)
+
+Signed-cookie sessions, role-gated routes, raw SQL via psycopg 3 (no ORM, so every page
+query is exactly what we EXPLAIN).
+
+- Customer: sign in, my orders, chat, request form, decision, ticket.
+- Agent: escalation queue, ticket workspace (decision in one transaction with a named audit entry).
+- Manager: policies (versions, precedence), audit log (filters, keyset pagination), decision trace.
+
+## 7. Scale and benchmark harness
+
+Runs each page query at 10K / 100K / 1M, saves `EXPLAIN (ANALYZE, BUFFERS)` output and
+timings to CSV, compares index variants (including ones that did not help), runs a
+concurrent duplicate-refund test, and compares pgvector HNSW against exact search.
+
+## 8. Testing
+
+- Rules engine: table-driven pytest cases, including every scenario in the audit-log mockup.
+- Integration tests against the Neon `dev` branch.
+- AI evaluation: labelled messages scoring intent accuracy and tool choice.
+
+## 9. Deployment and operations
+
+`render.yaml`, environment variables (`DATABASE_URL`, `GOOGLE_API_KEY`, `SESSION_SECRET`),
+a `/health` endpoint that does not touch the database, numbered SQL migrations, an uptime
+pinger during class testing, and a timed full load into Neon.
+
+## 10. Deliverables
+
+Project page, final report, three user guides (customer, agent, manager) with screenshots,
+README with setup instructions, presentation.
