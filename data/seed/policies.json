@@ -1,0 +1,79 @@
+{
+  "_comment": "Policy corpus v1 (from the proposal). 'params' are the numbers the rules engine reads; editing a policy in the app creates a new version with new params.",
+  "policies": [
+    {
+      "code": "POL-01",
+      "title": "Standard return window",
+      "body": "Items that are not damaged can be returned for a refund up to 30 days after delivery, counting the delivery day as day 0. The item must be unused and in its original packaging, and the customer must confirm both. Requests without that confirmation go to an agent. Damage claims and items covered by POL-06 or POL-09 follow those policies instead. If the order has no recorded delivery date, the window cannot be calculated and the request goes to an agent unless it is a lost-shipment claim under POL-03.",
+      "params": {"window_days": 30, "requires_attestation": true}
+    },
+    {
+      "code": "POL-02",
+      "title": "Damaged or defective items",
+      "body": "Customers can claim a refund or replacement for items that arrive damaged or defective, up to 7 days after delivery (14 days for electronics under POL-09). The claim needs at least one photo of the damage and one photo of the outer packaging; until both arrive the claim waits for evidence and is not approved. Claims of R$ 500 or less can be approved automatically when every other rule passes; larger claims go to an agent. A second damage claim on the same order goes to an agent. The customer chooses refund or replacement.",
+      "params": {"window_days": 7, "auto_approve_limit": 500, "required_evidence": ["damage_photo", "packaging_photo"]}
+    },
+    {
+      "code": "POL-03",
+      "title": "Lost shipments",
+      "body": "A shipment counts as lost when there is no delivery 15 days after the estimated delivery date. From then on the customer can choose a full refund or a reshipment. Claims filed earlier are declined with the date the customer can file. Orders with no delivery date are handled only under this policy. If tracking shows the order as delivered and the customer says it never arrived, POL-10 applies instead.",
+      "params": {"lost_after_days": 15}
+    },
+    {
+      "code": "POL-04",
+      "title": "Refund frequency limits",
+      "body": "An order can receive at most one full refund. Partial refunds for individual items are allowed, but the total refunded on an order can never exceed the price of its items (shipping excluded). A second refund request within 30 days of the first goes to an agent; after 30 days it is evaluated normally, still subject to the cap. Retrying the same request returns the existing result instead of creating a new refund.",
+      "params": {"max_full_refunds": 1, "repeat_review_days": 30}
+    },
+    {
+      "code": "POL-05",
+      "title": "Identity and verification",
+      "body": "Only the signed-in owner of an order can see its details or request a refund; requests from any other account are denied. Refunds above R$ 1,000 need both a verified email and a confirmed phone number. If either is missing the request waits up to 7 days for verification, is re-checked against every policy once verification is complete, and goes to an agent if verification is not finished in time.",
+      "params": {"high_value_threshold": 1000, "verification_deadline_days": 7}
+    },
+    {
+      "code": "POL-06",
+      "title": "Non-returnable items",
+      "body": "Perishable goods, personalized or custom items, digital products and gift cards cannot be returned for a refund unless they arrived damaged or defective, in which case POL-02 or POL-09 applies. If an item's category is missing or ambiguous, the request goes to an agent rather than assuming the item is or is not returnable.",
+      "params": {"non_returnable_classes": ["perishable", "custom", "digital", "gift_card"]}
+    },
+    {
+      "code": "POL-07",
+      "title": "Order status questions",
+      "body": "Order status questions are answered from the order and tracking records, only for the order's owner. Answering a status question never issues a refund or changes the order. If tracking is incomplete, the answer says what is known and what cannot be confirmed.",
+      "params": {}
+    },
+    {
+      "code": "POL-08",
+      "title": "Holiday extension",
+      "body": "Orders placed from Thanksgiving Day through December 31 get a 45-day return window instead of 30 days, measured from delivery. This applies to non-damage returns only; damage claims follow POL-02 or POL-09. Returns on days 0 to 30 are evaluated under POL-01. Returns on days 31 to 45 conflict with POL-01 and go to an agent until a manager sets a precedence rule. From day 46 the return is declined.",
+      "params": {"window_days": 45, "base_window_days": 30, "period_start": "thanksgiving", "period_end": "12-31"}
+    },
+    {
+      "code": "POL-09",
+      "title": "Electronics returns",
+      "body": "Electronics can be returned within 14 days of delivery, and damage claims on electronics can also be made within 14 days. POL-09 takes priority over POL-01 for electronics returns and over POL-02's 7-day limit for electronics damage claims. POL-02's evidence requirements and R$ 500 automatic approval limit still apply. Both policies are recorded on the decision, with POL-09 as the governing policy.",
+      "params": {"return_window_days": 14, "damage_window_days": 14}
+    },
+    {
+      "code": "POL-10",
+      "title": "Disputed delivery",
+      "body": "When tracking shows an order as delivered and the customer says it never arrived, ask for supporting details, such as where they checked and a photo of the delivery area, then send the case to an agent. No refund is issued automatically, and the order's delivery status is not changed unless an agent decides to.",
+      "params": {"required_evidence": ["delivery_description"]}
+    }
+  ],
+  "precedence": [
+    {"policy": "POL-09", "over": "POL-02", "scope": "electronics_damage", "resolution": "prefer",
+     "note": "Electronics damage claims use the 14-day window instead of 7 days."},
+    {"policy": "POL-09", "over": "POL-01", "scope": "electronics_return", "resolution": "prefer",
+     "note": "Electronics returns use the 14-day window instead of 30 days."},
+    {"policy": "POL-02", "over": "POL-01", "scope": "damage", "resolution": "prefer",
+     "note": "A late damage claim is not treated as a return."},
+    {"policy": "POL-06", "over": "POL-01", "scope": "non_returnable", "resolution": "prefer",
+     "note": "Non-returnable categories cannot use the standard return window."},
+    {"policy": "POL-10", "over": "POL-03", "scope": "delivered_disputed", "resolution": "prefer",
+     "note": "If tracking shows delivered, a missing package is a dispute, not a lost shipment."},
+    {"policy": "POL-08", "over": "POL-01", "scope": "holiday_return", "resolution": "escalate",
+     "note": "Unresolved: returns on days 31 to 45 of holiday-period orders go to an agent."}
+  ]
+}

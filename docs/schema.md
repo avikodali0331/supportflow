@@ -242,6 +242,9 @@ placeholder data, built the indexes and measured (PostgreSQL 17.12 + pgvector):
 ~20K 768-dimension embeddings (~60 MB plus the HNSW index) should bring the full database
 to roughly 450 MB, within Neon's 1 GB free plan.
 
+The real full build (see `docs/data-pipeline.md`) measured 308.7 MB for the commerce data:
+orders 136 MB, order_items 90 MB, customers 63 MB.
+
 ## Design decisions
 
 ### 1. Separate the request, its lines and the payout (alternative: one wide refund table)
@@ -282,7 +285,13 @@ index. We use integer keys and keep the Olist ID only on rows that came from Oli
 Chat messages, customer request text and AI summaries live in `messages` and `ticket_notes`.
 `orders` and `order_items` hold only fixed-width columns.
 
-### 5. Indexes built after loading, and only where a page needs one
+### 5. Partial unique indexes for Olist IDs (alternative: UNIQUE constraints)
+
+Only Olist's ~100K rows have an Olist ID; the other 900K are NULL. A UNIQUE constraint's
+B-tree indexes every row, NULLs included: 13.6 MB on `orders`. A partial unique index
+(`WHERE olist_order_id IS NOT NULL`) enforces the same rule in 7.7 MB.
+
+### 6. Indexes built after loading, and only where a page needs one
 
 `indexes.sql` names the page query each index serves and lists what is deliberately left
 unindexed (for example `order_items(product_id)`: no page looks orders up by product).

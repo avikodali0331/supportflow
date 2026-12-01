@@ -8,24 +8,57 @@ Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management
 
 - `docs/architecture.md`: every component, end to end
 - `docs/schema.md`: ER diagram, row estimates, design decisions, data quality findings
+- `docs/data-pipeline.md`: how the 1M-order dataset is generated, with measured results
 - `db/schema.sql`, `db/indexes.sql`: the database
 - `db/tests/`: constraint tests and a size probe
+- `supportflow/data/`: the data pipeline
 - `docs/mockups/`: midterm HTML mockups (open `index.html`)
 
-## Local database
+## Setup
 
-Requires Docker. Starts PostgreSQL 17 with pgvector on port 5433, reachable only from this machine:
+Requires Python 3.12 and Docker.
+
+1. Python environment:
+
+   ```
+   python -m venv .venv
+   .venv/Scripts/python -m pip install -r requirements.txt     # Windows
+   .venv/bin/python -m pip install -r requirements.txt         # macOS / Linux
+   ```
+
+2. Local database: PostgreSQL 17 with pgvector on port 5433, reachable only from this machine.
+
+   ```
+   docker run -d --name supportflow-pg -p 127.0.0.1:5433:5432 \
+     -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=supportflow pgvector/pgvector:pg17
+   ```
+
+   Use `127.0.0.1`, not `localhost`, in connection strings: on Windows `localhost` tries
+   IPv6 first and every connection stalls.
+
+3. Configuration: copy `.env.example` to `.env`, set `DATABASE_URL` to
+   `postgresql://postgres@127.0.0.1:5433/supportflow`, and choose a `SUPPORTFLOW_DEMO_PASSWORD`
+   (the password for every demo account).
+
+4. Data: download the Olist Brazilian E-Commerce dataset from Kaggle
+   (https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) and unzip its nine CSV files
+   into `data/raw/`. Raw and generated data are never committed.
+
+5. Build the database (drops and recreates everything; about 40 seconds at full scale):
+
+   ```
+   .venv/Scripts/python -m supportflow.data build --scale full --as-of 2027-01-20
+   ```
+
+   See `docs/data-pipeline.md` for the options and what each stage does.
+
+## Tests
 
 ```
-docker run -d --name supportflow-pg -p 127.0.0.1:5433:5432 \
-  -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=supportflow pgvector/pgvector:pg17
-psql -h localhost -p 5433 -U postgres -d supportflow -v ON_ERROR_STOP=1 -f db/schema.sql
-psql -h localhost -p 5433 -U postgres -d supportflow -v ON_ERROR_STOP=1 -f db/indexes.sql
-psql -h localhost -p 5433 -U postgres -d supportflow -v ON_ERROR_STOP=1 -f db/tests/constraints.sql
+.venv/Scripts/python -m pytest -q
+psql -h 127.0.0.1 -p 5433 -U postgres -d <empty database> -v ON_ERROR_STOP=1 \
+  -f db/schema.sql -f db/indexes.sql -f db/tests/constraints.sql
 ```
 
-## Data
-
-Download the Olist Brazilian E-Commerce dataset from Kaggle
-(https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) and unzip its nine CSV files into
-`data/raw/`. Raw and generated data are not committed; the pipeline rebuilds everything.
+The constraint tests need an empty database with the schema applied (they insert fixed IDs
+and roll back).

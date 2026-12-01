@@ -1,0 +1,77 @@
+name_source,name_en,policy_class,product_nouns
+beleza_saude,health and beauty,standard,Facial moisturizer;Hair dryer;Body lotion;Electric toothbrush;Makeup brush set;Sunscreen SPF 50
+informatica_acessorios,computer accessories,electronics,Wireless mouse;Mechanical keyboard;USB-C hub;Laptop stand;External SSD;Webcam
+automotivo,automotive,standard,Car phone mount;Seat cover set;Tire pressure gauge;Car vacuum cleaner;Floor mat set;Dash camera
+cama_mesa_banho,"bed, bath and table",standard,Bath towel set;Queen sheet set;Table runner;Duvet cover;Bath mat;Pillow pair
+moveis_decoracao,furniture and decor,standard,Wall mirror;Floor lamp;Decorative cushion;Picture frame set;Wall clock;Bookshelf
+esporte_lazer,sports and leisure,standard,Running shoes;Yoga mat;Adjustable dumbbells;Camping tent;Bicycle helmet;Soccer ball
+perfumaria,perfumery,standard,Eau de parfum;Body splash;Deodorant set;Perfume gift set;Cologne
+utilidades_domesticas,housewares,standard,Desk lamp;Ceramic plant pot set;Storage box set;Kitchen scale;Ironing board;Laundry basket
+telefonia,telephony,electronics,Phone case;Fast charger;Bluetooth earbuds;Power bank;Screen protector;Smartphone
+relogios_presentes,watches and gifts,standard,Wristwatch;Smartwatch strap;Jewelry box;Pocket watch;Watch gift set
+alimentos_bebidas,food and drink,perishable,Gourmet coffee beans;Chocolate gift box;Olive oil set;Tea sampler;Artisanal cheese box
+bebes,baby,standard,Baby stroller;Baby monitor;Crib mobile;Diaper bag;Baby carrier
+papelaria,stationery,standard,Notebook set;Fountain pen;Planner;Marker set;Desk organizer
+tablets_impressao_imagem,tablets and printing,electronics,Tablet;Photo printer;Drawing tablet;Tablet keyboard case
+brinquedos,toys,standard,Toy kitchen set;Building blocks;Plush bear;Jigsaw puzzle;Remote control car;Board game
+telefonia_fixa,landline telephony,electronics,Cordless phone;Desk phone;Phone headset
+ferramentas_jardim,garden tools,standard,Garden hose;Pruning shears;Lawn mower;Watering can;Garden tool set
+fashion_bolsas_e_acessorios,bags and accessories,standard,Leather handbag;Backpack;Sunglasses;Wallet;Belt
+eletroportateis,small appliances,standard,Coffee grinder;Espresso machine;Blender;Air fryer;Electric kettle;Toaster
+consoles_games,consoles and games,electronics,Game controller;Video game console;Gaming headset;Video game
+audio,audio,electronics,Wireless headphones;Bluetooth speaker;Soundbar;Turntable;Microphone
+fashion_calcados,shoes,standard,Leather boots;Sneakers;Sandals;Loafers;High heels
+cool_stuff,cool stuff,unknown,Mystery gift box;Novelty lamp;Gadget kit;Collectible figure
+malas_acessorios,luggage and accessories,standard,Carry-on suitcase;Travel backpack;Luggage set;Packing cubes
+climatizacao,air conditioning,standard,Portable air conditioner;Tower fan;Air humidifier;Space heater
+construcao_ferramentas_construcao,construction tools,standard,Cordless drill;Tool box;Laser level;Ladder;Circular saw
+moveis_cozinha_area_de_servico_jantar_e_jardim,"kitchen, dining and garden furniture",standard,Dining table;Bar stool pair;Garden bench;Kitchen cart
+construcao_ferramentas_jardim,garden construction tools,standard,Wheelbarrow;Shovel;Garden fork;Hedge trimmer
+fashion_roupa_masculina,men's clothing,standard,Men's polo shirt;Men's jeans;Men's jacket;Men's dress shirt
+pet_shop,pet shop,standard,Dog bed;Cat scratching post;Pet carrier;Dog leash;Aquarium kit
+moveis_escritorio,office furniture,standard,Office chair;Standing desk;Filing cabinet;Monitor arm
+market_place,marketplace,unknown,Assorted item;Marketplace bundle;Variety pack
+eletronicos,electronics,electronics,Wireless headphones;Smart TV remote;Digital camera;Smart speaker;Universal charger
+eletrodomesticos,home appliances,standard,Vacuum cleaner;Microwave oven;Washing machine;Refrigerator;Dishwasher
+artigos_de_festas,party supplies,standard,Party balloon kit;Party decorations set;Birthday banner
+casa_conforto,home comfort,standard,Memory foam pillow;Throw blanket;Weighted blanket;Mattress topper
+construcao_ferramentas_ferramentas,hand tools,standard,Screwdriver set;Wrench set;Hammer;Tool belt
+agro_industria_e_comercio,agro-industry and commerce,standard,Irrigation kit;Animal feeder;Greenhouse film
+moveis_colchao_e_estofado,mattresses and upholstery,standard,Queen mattress;Sofa bed;Armchair;Ottoman
+livros_tecnicos,technical books,standard,Programming book;Engineering handbook;Medical textbook
+casa_construcao,home construction,standard,Faucet;Shower head;Door handle set;Ceiling fan
+instrumentos_musicais,musical instruments,standard,Acoustic guitar;Keyboard piano;Drum pad;Ukulele;Violin
+moveis_sala,living room furniture,standard,Coffee table;TV stand;Sofa;Bookcase
+construcao_ferramentas_iluminacao,lighting,standard,LED bulb pack;Ceiling light;Outdoor spotlight;Pendant lamp
+industria_comercio_e_negocios,industry and business,standard,Cash drawer;Label printer;Barcode scanner;Shelving unit
+alimentos,food,perishable,Granola pack;Honey jar set;Spice kit;Pasta gift box
+artes,art,standard,Canvas print;Acrylic paint set;Easel;Sketchbook
+moveis_quarto,bedroom furniture,standard,Nightstand;Dresser;Wardrobe;Bed frame
+livros_interesse_geral,general-interest books,standard,Novel;Cookbook;Biography;Travel guide
+construcao_ferramentas_seguranca,safety equipment,standard,Safety goggles;Work gloves;Hard hat;Smoke detector
+fashion_underwear_e_moda_praia,underwear and beachwear,standard,Swimsuit;Bikini set;Underwear pack;Beach towel
+fashion_esporte,sportswear,standard,Running shorts;Sports bra;Track jacket;Compression leggings
+sinalizacao_e_seguranca,signage and security,standard,Security camera;Safety sign kit;Door alarm;Padlock set
+pcs,computers,electronics,Laptop;Desktop computer;All-in-one PC;Monitor
+artigos_de_natal,Christmas supplies,standard,Christmas tree;String lights;Ornament set;Nativity set
+fashion_roupa_feminina,women's clothing,standard,Summer dress;Women's blouse;Women's jeans;Cardigan
+eletrodomesticos_2,home appliances,standard,Stand mixer;Electric oven;Cooktop;Range hood
+livros_importados,imported books,standard,Imported novel;Art book;Language course book
+bebidas,drinks,perishable,Craft beer pack;Wine bottle set;Sparkling water case;Cold brew pack
+cine_foto,cinema and photo,electronics,Camera lens;Tripod;Ring light;Action camera
+la_cuisine,kitchen,standard,Cast iron pan;Knife set;Cookware set;Dutch oven
+musica,music,standard,Vinyl record;Sheet music book;Guitar strings
+casa_conforto_2,home comfort,standard,Bath robe;Slippers;Scented candle set
+portateis_casa_forno_e_cafe,coffee makers and ovens,standard,Drip coffee maker;Toaster oven;Capsule coffee machine;Milk frother
+cds_dvds_musicais,CDs and music DVDs,standard,Music CD;Concert DVD;Box set
+dvds_blu_ray,DVDs and Blu-ray,standard,Blu-ray movie;DVD box set;Documentary DVD
+flores,flowers,perishable,Rose bouquet;Orchid pot;Flower arrangement
+artes_e_artesanato,arts and crafts,standard,Embroidery kit;Knitting yarn set;Craft supply box
+fraldas_higiene,diapers and hygiene,standard,Diaper pack;Baby wipes;Hygiene kit
+fashion_roupa_infanto_juvenil,children's clothing,standard,Kids' T-shirt;Kids' pajamas;School uniform
+seguros_e_servicos,insurance and services,unknown,Extended warranty;Installation service;Protection plan
+pc_gamer,gaming PCs,electronics,Gaming PC;Gaming laptop;Graphics card
+portateis_cozinha_e_preparadores_de_alimentos,food processors,standard,Food processor;Hand mixer;Juicer;Slow cooker
+vale_presente,gift cards,gift_card,Gift card R$ 50;Gift card R$ 100;Gift card R$ 200
+presentes_personalizados,personalized gifts,custom,Engraved mug;Custom name necklace;Personalized photo book;Monogrammed towel
+produtos_digitais,digital products,digital,E-book;Software license;Online course;Music download

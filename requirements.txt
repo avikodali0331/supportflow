@@ -1,0 +1,8 @@
+# Data pipeline and database access
+psycopg[binary]>=3.2
+numpy>=2.0
+pandas>=2.2
+python-dotenv>=1.0
+
+# Tests
+pytest>=8.0

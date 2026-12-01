@@ -57,8 +57,13 @@ CREATE TABLE products (
     category_id       smallint REFERENCES categories,  -- NULL when Olist left it blank: rules
                                                        -- treat it as unknown and escalate
     name              text NOT NULL,
-    olist_product_id  text UNIQUE
+    olist_product_id  text
 );
+-- Olist IDs exist only on rows that came from Olist. A plain UNIQUE constraint would also index
+-- every NULL; these partial indexes cover only the real IDs (measured: the orders one shrinks
+-- from 13.6 MB to a fraction of that at 1M orders).
+CREATE UNIQUE INDEX products_olist_product_id_key ON products (olist_product_id)
+    WHERE olist_product_id IS NOT NULL;
 
 -- ~200K rows: Olist's unique customers plus generated ones.
 CREATE TABLE customers (
@@ -69,9 +74,11 @@ CREATE TABLE customers (
     phone                     text,
     city                      text,
     state                     char(2),
-    olist_customer_unique_id  text UNIQUE  -- Olist's customer_unique_id (its customer_id is per order)
+    olist_customer_unique_id  text         -- Olist's customer_unique_id (its customer_id is per order)
 );
 CREATE UNIQUE INDEX customers_email_key ON customers (lower(email));
+CREATE UNIQUE INDEX customers_olist_customer_unique_id_key ON customers (olist_customer_unique_id)
+    WHERE olist_customer_unique_id IS NOT NULL;
 
 -- 1:1 and optional: only customers who have verified something have a row (POL-05).
 CREATE TABLE customer_verification (
@@ -92,7 +99,7 @@ CREATE TABLE orders (
     last_tracking_at         timestamptz,            -- latest carrier scan while in transit
     estimated_delivery_date  date NOT NULL,          -- order_estimated_delivery_date
     status                   order_status NOT NULL,
-    olist_order_id           text UNIQUE,
+    olist_order_id           text,
     -- Olist has 166 carrier dates before purchase and 23 deliveries before shipping;
     -- the pipeline cleans them and these checks keep them out.
     CONSTRAINT orders_shipped_after_purchase   CHECK (shipped_at IS NULL OR shipped_at >= purchased_at),
@@ -100,6 +107,8 @@ CREATE TABLE orders (
     CONSTRAINT orders_delivered_after_shipped  CHECK (delivered_at IS NULL OR shipped_at IS NULL
                                                       OR delivered_at >= shipped_at)
 );
+CREATE UNIQUE INDEX orders_olist_order_id_key ON orders (olist_order_id)
+    WHERE olist_order_id IS NOT NULL;
 
 -- ~1.1M rows. One row per unit, as in Olist (quantity 2 = two lines).
 CREATE TABLE order_items (
