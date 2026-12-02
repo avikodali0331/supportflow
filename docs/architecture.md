@@ -31,7 +31,7 @@ the policies.
 |---|---|---|
 | Database | Neon free plan (PostgreSQL + pgvector) | Room for the full 1M-row database, pgvector included, sub-second wake from idle. Render's free Postgres expires after 30 days; Supabase's free tier is 500 MB. |
 | Web app | Render free web service | Free, named in the course handout. 512 MB RAM / 0.1 CPU, sleeps after 15 idle minutes, so nothing heavy runs in-process (embeddings come from the Gemini API). |
-| LLM | Gemini API (`google-genai`) | Chat agent, intent extraction, summaries and `gemini-embedding-001` embeddings. |
+| LLM | Gemini API (`google-genai`) | Chat agent, intent extraction, summaries and `gemini-embedding-2` embeddings (768 dimensions). |
 
 Neon uses two branches: `main` (production) and `dev` (testing). Benchmarks run with the
 compute size pinned so autoscaling does not distort timings.
@@ -61,7 +61,7 @@ amount CHECK constraints, row locks (`FOR UPDATE`) during decisions, append-only
 3. **Synthetic commerce**: customers with power-law repeat ordering, Zipf product popularity, hour/weekday/holiday purchase timing, empirical delivery lags, late and lost shipments.
 4. **Support history**: generated requests are decided by the real rules engine, so the audit log is consistent with policy.
 5. **Demo seeder**: ~20 demo customers, each with every scenario order dated relative to load time, plus "reset my demo".
-6. **Embeddings**: Gemini embeddings for unique texts, cached on disk by text hash.
+6. **Embeddings**: after the build, `python -m supportflow.ai embed` fills the vector tables (resumable; see `docs/ai-layer.md`).
 7. **Load**: `COPY`, build indexes after loading, `ANALYZE`; logs load time and per-table data/index size.
 
 ## 3. Rules engine
@@ -84,10 +84,12 @@ policy version changes.
 
 ## 5. AI layer (Gemini)
 
-- **Intent classifier**: structured output validated by a Pydantic schema (intent, item, remedy, confidence).
-- **Conversational agent**: typed tools (`find_my_orders`, `get_order`, `search_policies`, `submit_request`, `escalate`), parallel calls, conversation stored in Postgres.
-- **Identity** always comes from the server session, never from model output.
-- **Explanations**: "why" bullets are rendered from reason codes; Gemini only writes the conversational framing. IDs and amounts appear in UI cards, not model text.
+Details in `docs/ai-layer.md`.
+
+- **Intent reading**: structured output validated by a Pydantic schema (intent, order, item, remedy, confidence); orders the customer doesn't own are dropped.
+- **Chat assistant**: tools (`find_my_orders`, `get_order`, `search_policies`, `submit_request`, `my_tickets`, `talk_to_agent`) run by the server, conversation stored in Postgres, every call logged in `llm_calls`.
+- **Identity** always comes from the server session; no tool takes a customer ID.
+- **Explanations**: once a request is submitted, the reply is written by the server from the engine's explanations, never by the model.
 - **Retrieval**: pgvector similarity for policies and similar past tickets.
 - **Escalation summaries** for the agent workspace.
 - **Fallback**: the structured request form works end to end without Gemini.

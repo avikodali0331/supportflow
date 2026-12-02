@@ -11,11 +11,13 @@ Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management
 - `docs/data-pipeline.md`: how the 1M-order dataset is generated, with measured results
 - `docs/rules-engine.md`: how POL-01 to POL-10 are decided, and the interpretations we chose
 - `docs/decision-service.md`: transactions, locking, idempotency and payouts around the engine
+- `docs/ai-layer.md`: Gemini chat assistant, intent reading, summaries and pgvector search
 - `db/schema.sql`, `db/indexes.sql`: the database
 - `db/tests/`: constraint tests and a size probe
 - `supportflow/data/`: the data pipeline
 - `supportflow/rules/`: the rules engine
 - `supportflow/decisions/`: the decision service
+- `supportflow/ai/`: the Gemini layer
 - `docs/mockups/`: midterm HTML mockups (open `index.html`)
 
 ## Setup
@@ -42,7 +44,8 @@ Requires Python 3.12 and Docker.
 
 3. Configuration: copy `.env.example` to `.env`, set `DATABASE_URL` to
    `postgresql://postgres@127.0.0.1:5433/supportflow`, and choose a `SUPPORTFLOW_DEMO_PASSWORD`
-   (the password for every demo account).
+   (the password for every demo account). For the chat assistant, add a `GOOGLE_API_KEY`
+   from Google AI Studio; everything else works without one (see `docs/ai-layer.md`).
 
 4. Data: download the Olist Brazilian E-Commerce dataset from Kaggle
    (https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) and unzip its nine CSV files
@@ -67,7 +70,7 @@ psql -h 127.0.0.1 -p 5433 -U postgres -d <empty database> -v ON_ERROR_STOP=1 \
   -f db/schema.sql -f db/indexes.sql -f db/tests/constraints.sql
 ```
 
-The decision service tests create and drop their own `supportflow_test` database next to
+The decision service and AI tests create and drop their own `supportflow_test` database next to
 `DATABASE_URL` (or `TEST_DATABASE_URL`); they are skipped when PostgreSQL isn't running.
 The constraint tests need an empty database with the schema applied (they insert fixed IDs
 and roll back).

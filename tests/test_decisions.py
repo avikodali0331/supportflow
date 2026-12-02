@@ -1,129 +1,30 @@
 """Decision service tests against a real PostgreSQL database.
 
 A throwaway database (`supportflow_test` next to DATABASE_URL's, or TEST_DATABASE_URL) gets
-the real schema, policies and categories. Each test inserts the demo-scenario orders it
+the real schema (see conftest.py). Each test inserts the demo-scenario orders it
 needs for fresh customers, so tests don't share state. Skipped when PostgreSQL isn't running.
 """
 
 from __future__ import annotations
 
-import csv
-import os
 import threading
 from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
-from itertools import count
-from urllib.parse import urlparse, urlunparse
 
 import psycopg
 import pytest
 
-from supportflow import config, db
-from supportflow.data import demo
-from supportflow.data import policies as policy_seed
-from supportflow.decisions import (EvidenceFile, InvalidState, NewRequest, NotAllowed, SimulatedProvider,
+from supportflow import db
+from supportflow.decisions import (EvidenceFile, InvalidState, NotAllowed, SimulatedProvider,
                                    add_evidence, agent_decide, execute_refund, recheck_overdue,
                                    record_verification, retry_refund, submit)
 
-from .test_rules import NOW, scenario_order
+from .helpers import customer, events, order, request, staff
+from .test_rules import NOW
 
 PHOTOS = (EvidenceFile("damage_photo", "cracked_ear_cup.jpg", "image/jpeg", 120_000),
           EvidenceFile("packaging_photo", "crushed_box.jpg", "image/jpeg", 98_000))
-_ids = count(1)
-
-
-def _test_url() -> str:
-    if os.environ.get("TEST_DATABASE_URL"):
-        return os.environ["TEST_DATABASE_URL"]
-    parts = urlparse(config.database_url())
-    # On Windows "localhost" tries IPv6 first and stalls (see README); use IPv4 directly.
-    netloc = parts.netloc.replace("@localhost", "@127.0.0.1")
-    return urlunparse(parts._replace(netloc=netloc, path="/supportflow_test"))
-
-
-@pytest.fixture(scope="module")
-def url():
-    test_url = _test_url()
-    admin_url = urlunparse(urlparse(test_url)._replace(path="/postgres"))
-    try:
-        admin = psycopg.connect(admin_url, autocommit=True, connect_timeout=3)
-    except psycopg.OperationalError as exc:
-        pytest.skip(f"PostgreSQL not reachable: {exc}")
-    name = urlparse(test_url).path.lstrip("/")
-    admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
-    admin.execute(f'CREATE DATABASE "{name}"')
-    with db.connect(test_url) as conn:
-        conn.execute((config.DB_DIR / "schema.sql").read_text(encoding="utf-8"))
-        conn.execute((config.DB_DIR / "indexes.sql").read_text(encoding="utf-8"))
-        with open(config.SEED_DIR / "categories.csv", encoding="utf-8") as fh:
-            for row in csv.DictReader(fh):
-                conn.execute("INSERT INTO categories (name_source, name_en, policy_class) VALUES (%s, %s, %s)",
-                             (row["name_source"], row["name_en"], row["policy_class"]))
-        for table, frame in policy_seed.build(config.SEED_DIR / "policies.json").items():
-            for rec in frame.to_dict("records"):
-                cols = ", ".join(rec)
-                conn.execute(f"INSERT INTO {table} ({cols}) OVERRIDING SYSTEM VALUE VALUES "
-                             f"({', '.join(['%s'] * len(rec))})", list(rec.values()))
-        for name_, role in (("Rafael Lima", "agent"), ("Ana Costa", "manager")):
-            conn.execute("INSERT INTO app_users (email, password_hash, role, display_name) VALUES (%s, 'x', %s, %s)",
-                         (f"{role}@supportflow.test", role, name_))
-    yield test_url
-    admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
-    admin.close()
-
-
-@pytest.fixture
-def conn(url):
-    with db.connect(url) as c:
-        yield c
-
-
-def staff(conn, role: str) -> int:
-    return conn.execute("SELECT user_id FROM app_users WHERE role = %s", (role,)).fetchone()[0]
-
-
-def customer(conn, verified=(True, True)) -> int:
-    n = next(_ids)
-    cid = conn.execute("""INSERT INTO customers (created_at, full_name, email) VALUES (%s, %s, %s)
-                          RETURNING customer_id""",
-                       (NOW - timedelta(days=500), f"Customer {n}", f"c{n}@supportflow.test")).fetchone()[0]
-    conn.execute("INSERT INTO app_users (email, password_hash, role, display_name, customer_id) "
-                 "VALUES (%s, 'x', 'customer', %s, %s)", (f"c{n}@supportflow.test", f"Customer {n}", cid))
-    email, phone = verified
-    long_ago = NOW - timedelta(days=400)
-    conn.execute("INSERT INTO customer_verification VALUES (%s, %s, %s)",
-                 (cid, long_ago if email else None, long_ago if phone else None))
-    return cid
-
-
-def order(conn, code: str, customer_id: int) -> int:
-    """Insert one demo-scenario order (same dates and prices as the demo accounts)."""
-    o = scenario_order(code)
-    oid = conn.execute("""
-        INSERT INTO orders (customer_id, purchased_at, shipped_at, delivered_at, last_tracking_at,
-                            estimated_delivery_date, status)
-        VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING order_id""",
-        (customer_id, o.purchased_at, o.shipped_at, o.delivered_at, o.last_tracking_at,
-         o.estimated_delivery_date, o.status)).fetchone()[0]
-    scenario = next(s for s in demo.SCENARIOS if s.code == code)
-    for line, spec in zip(o.lines, scenario.lines):
-        pid = conn.execute("""INSERT INTO products (category_id, name)
-                              SELECT category_id, %s FROM categories WHERE name_source = %s
-                              RETURNING product_id""", (spec.product, spec.category)).fetchone()[0]
-        conn.execute("INSERT INTO order_items VALUES (%s, %s, %s, %s, %s)",
-                     (oid, line.line_no, pid, line.price, line.freight))
-    return oid
-
-
-def request(cid: int, oid: int | None, intent: str, **kw) -> NewRequest:
-    return NewRequest(requester_customer_id=cid, order_id=oid, intent=intent,
-                      idempotency_key=kw.pop("key", f"k{next(_ids)}"), **kw)
-
-
-def events(conn, ticket_id: int) -> list[tuple]:
-    return conn.execute("""SELECT action, actor_user_id, governing_policy_code, policy_codes, reason_codes
-                           FROM audit_events WHERE ticket_id = %s ORDER BY event_id""", (ticket_id,)).fetchall()
 
 
 RETURN = dict(attested_unused=True, attested_packaging=True)
