@@ -70,6 +70,7 @@ psql -h 127.0.0.1 -p 5433 -U postgres -d <empty database> -v ON_ERROR_STOP=1 \
   -f db/schema.sql -f db/indexes.sql -f db/tests/constraints.sql
 ```
 
+Live Gemini tests run only with `SUPPORTFLOW_LIVE_AI=1` (a few free-tier calls).
 The decision service and AI tests create and drop their own `supportflow_test` database next to
 `DATABASE_URL` (or `TEST_DATABASE_URL`); they are skipped when PostgreSQL isn't running.
 The constraint tests need an empty database with the schema applied (they insert fixed IDs

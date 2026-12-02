@@ -66,6 +66,7 @@ class Turn:
     text: str | None = None
     calls: tuple[ToolCall, ...] = ()      # role='model': the tools it asked for
     results: tuple[tuple[str, dict], ...] = ()   # role='tool': (tool name, result)
+    raw: Any = field(default=None, compare=False, repr=False)   # the provider's own reply, sent back as is
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,9 @@ class Reply:
     calls: tuple[ToolCall, ...] = ()
     input_tokens: int | None = None
     output_tokens: int | None = None
+    # The provider's reply content. Gemini 3 requires tool calls to be sent back with their
+    # thought signatures, so the agent returns this object instead of rebuilding the calls.
+    raw: Any = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -146,7 +150,9 @@ class GeminiLLM:
         from google.genai import types
         contents = []
         for t in turns:
-            if t.role == "tool":
+            if t.role == "model" and t.raw is not None:
+                contents.append(t.raw)
+            elif t.role == "tool":
                 contents.append(types.Content(role="user", parts=[
                     types.Part.from_function_response(name=n, response=r) for n, r in t.results]))
             elif t.calls:
@@ -175,13 +181,13 @@ class GeminiLLM:
             raise
         usage = response.usage_metadata
         calls = tuple(ToolCall(fc.name, dict(fc.args or {})) for fc in (response.function_calls or []))
-        text = ""
-        try:
-            text = response.text or ""
-        except (ValueError, AttributeError):
-            pass
+        # Join the text parts ourselves: response.text warns when the reply also has tool calls.
+        parts = (response.candidates[0].content.parts or []) if response.candidates and \
+            response.candidates[0].content else []
+        text = "".join(p.text for p in parts if getattr(p, "text", None) and not getattr(p, "thought", False))
         reply = Reply(text, calls, getattr(usage, "prompt_token_count", None),
-                      getattr(usage, "candidates_token_count", None))
+                      getattr(usage, "candidates_token_count", None),
+                      raw=response.candidates[0].content if response.candidates else None)
         log_call(ctx, model, started, ok=True, input_tokens=reply.input_tokens, output_tokens=reply.output_tokens)
         return reply
 
@@ -190,14 +196,21 @@ class GeminiLLM:
         model = embed_model()
         started = time.perf_counter()
         try:
+            # One Content per text: gemini-embedding-2 treats a plain list of strings as the
+            # parts of ONE input and returns a single embedding for all of them.
             result = self._with_retries(lambda: self.client.models.embed_content(
-                model=model, contents=texts,
+                model=model, contents=[types.Content(parts=[types.Part.from_text(text=t)]) for t in texts],
                 config=types.EmbedContentConfig(output_dimensionality=EMBED_DIM, task_type=task)))
         except LLMError as exc:
             log_call(ctx, model, started, ok=False, error=str(exc))
             raise
+        vectors = [normalize(list(e.values)) for e in result.embeddings or []]
+        if len(vectors) != len(texts) or any(len(v) != EMBED_DIM for v in vectors):
+            error = f"asked for {len(texts)} embeddings of {EMBED_DIM}, got {len(vectors)}"
+            log_call(ctx, model, started, ok=False, error=error)
+            raise LLMError(error)
         log_call(ctx, model, started, ok=True)
-        return [normalize(list(e.values)) for e in result.embeddings]
+        return vectors
 
 
 # --------------------------------------------------------------------------- fake

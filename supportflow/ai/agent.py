@@ -123,7 +123,8 @@ class ChatAgent:
                     result = self.run_tool(call)
                     log.append({"name": call.name, "args": call.args, "result": result})
                     results.append((call.name, result))
-                turns += [Turn("model", reply.text or None, reply.calls), Turn("tool", results=tuple(results))]
+                turns += [Turn("model", reply.text or None, reply.calls, raw=reply.raw),
+                          Turn("tool", results=tuple(results))]
                 if self.ticket is not None:     # the rules decided: the server words the answer
                     return self._finish(AgentReply(self.conversation_id, decision_message(self.ticket),
                                                    self.ticket), log)
