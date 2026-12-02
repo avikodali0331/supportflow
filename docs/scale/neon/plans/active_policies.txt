@@ -1,0 +1,39 @@
+-- active_policies (Policies)
+-- scale neon, parameters {}
+
+SELECT p.code, p.title, v.policy_version_id, v.version, v.body, v.params, v.created_at, u.display_name AS created_by,
+       EXISTS (SELECT 1 FROM policy_embeddings e WHERE e.policy_version_id = v.policy_version_id) AS indexed
+FROM policies p JOIN policy_versions v ON v.policy_id = p.policy_id AND v.is_active
+LEFT JOIN app_users u ON u.user_id = v.created_by
+ORDER BY p.code
+
+Sort  (cost=23.76..23.78 rows=10 width=529) (actual time=0.057..0.059 rows=10.00 loops=1)
+  Sort Key: p.code
+  Sort Method: quicksort  Memory: 30kB
+  Buffers: shared hit=4
+  ->  Hash Join  (cost=2.45..23.59 rows=10 width=529) (actual time=0.044..0.051 rows=10.00 loops=1)
+        Hash Cond: (v.policy_id = p.policy_id)
+        Buffers: shared hit=4
+        ->  Hash Right Join  (cost=1.23..2.58 rows=10 width=502) (actual time=0.019..0.023 rows=10.00 loops=1)
+              Hash Cond: (u.user_id = v.created_by)
+              Buffers: shared hit=2
+              ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.003..0.004 rows=25.00 loops=1)
+                    Buffers: shared hit=1
+              ->  Hash  (cost=1.10..1.10 rows=10 width=492) (actual time=0.008..0.008 rows=10.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 14kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on policy_versions v  (cost=0.00..1.10 rows=10 width=492) (actual time=0.004..0.005 rows=10.00 loops=1)
+                          Filter: is_active
+                          Buffers: shared hit=1
+        ->  Hash  (cost=1.10..1.10 rows=10 width=30) (actual time=0.013..0.014 rows=10.00 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=1
+              ->  Seq Scan on policies p  (cost=0.00..1.10 rows=10 width=30) (actual time=0.008..0.010 rows=10.00 loops=1)
+                    Buffers: shared hit=1
+        SubPlan 2
+          ->  Seq Scan on policy_embeddings e  (cost=0.00..1.78 rows=78 width=4) (actual time=0.004..0.004 rows=10.00 loops=1)
+                Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.226 ms
+Execution Time: 0.096 ms

@@ -1,0 +1,56 @@
+-- audit_log_deep_offset ((not used)): the same page with OFFSET, for comparison
+-- scale neon, parameters {'actions': ['auto_approve', 'auto_deny', 'auto_answer', 'escalate', 'agent_decision', 'evidence_requested', 'verification_requested'], 'agent_outcome': None, 'policy': None, 'by': None, 'number': None, 'before_ts': None, 'before_id': None, 'limit': 26, 'offset': 24348}
+
+SELECT a.event_id, a.created_at, a.ticket_id, t.order_id, t.intent::text AS intent, a.action,
+       a.governing_policy_code, a.policy_codes, a.reason_codes, a.actor_user_id, u.display_name AS actor,
+       a.rule_trace->>'decision' AS agent_outcome, a.rule_trace->>'refund_amount' AS refund_amount,
+       a.rule_trace->>'remedy' AS agent_remedy, a.rule_trace->>'file_from' AS file_from
+FROM audit_events a
+JOIN support_tickets t USING (ticket_id)
+LEFT JOIN app_users u ON u.user_id = a.actor_user_id
+WHERE a.action = ANY(%(actions)s)
+  AND (%(policy)s::text IS NULL OR a.policy_codes @> ARRAY[%(policy)s::text])
+  AND (%(by)s::text IS NULL OR (%(by)s = 'rules') = (a.actor_user_id IS NULL))
+  AND (%(agent_outcome)s::text IS NULL OR a.action <> 'agent_decision' OR a.rule_trace->>'decision' = %(agent_outcome)s)
+  AND (%(number)s::integer IS NULL OR a.ticket_id = ANY (ARRAY(
+        SELECT ticket_id FROM support_tickets WHERE ticket_id = %(number)s OR order_id = %(number)s)))
+  AND (%(before_ts)s::timestamptz IS NULL OR (a.created_at, a.event_id) < (%(before_ts)s, %(before_id)s))
+ORDER BY a.created_at DESC, a.event_id DESC
+LIMIT %(limit)s OFFSET %(offset)s
+
+Limit  (cost=10200.64..10200.75 rows=1 width=265) (actual time=65.480..67.604 rows=26.00 loops=1)
+  Buffers: shared hit=5299
+  ->  Gather Merge  (cost=7371.32..10200.64 rows=24293 width=265) (actual time=54.257..66.632 rows=24374.00 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=5299
+        ->  Sort  (cost=6371.29..6396.60 rows=10122 width=265) (actual time=47.197..47.595 rows=8127.67 loops=3)
+              Sort Key: a.created_at DESC, a.event_id DESC
+              Sort Method: quicksort  Memory: 3307kB
+              Buffers: shared hit=5299
+              Worker 0:  Sort Method: quicksort  Memory: 1579kB
+              Worker 1:  Sort Method: quicksort  Memory: 1825kB
+              ->  Hash Left Join  (cost=776.69..5697.92 rows=10122 width=265) (actual time=17.505..41.839 rows=8132.67 loops=3)
+                    Hash Cond: (a.actor_user_id = u.user_id)
+                    Buffers: shared hit=5269
+                    ->  Hash Join  (cost=775.13..5517.71 rows=10122 width=488) (actual time=15.413..32.125 rows=8132.67 loops=3)
+                          Hash Cond: (a.ticket_id = t.ticket_id)
+                          Buffers: shared hit=5206
+                          ->  Parallel Seq Scan on audit_events a  (cost=0.00..4716.00 rows=10122 width=480) (actual time=0.009..13.973 rows=8132.67 loops=3)
+                                Filter: (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[]))
+                                Rows Removed by Filter: 12177
+                                Buffers: shared hit=4240
+                          ->  Hash  (cost=523.39..523.39 rows=20139 width=12) (actual time=15.359..15.360 rows=20139.00 loops=3)
+                                Buckets: 32768  Batches: 1  Memory Usage: 1120kB
+                                Buffers: shared hit=966
+                                ->  Seq Scan on support_tickets t  (cost=0.00..523.39 rows=20139 width=12) (actual time=0.009..5.609 rows=20139.00 loops=3)
+                                      Buffers: shared hit=966
+                    ->  Hash  (cost=1.25..1.25 rows=25 width=18) (actual time=0.026..0.027 rows=25.00 loops=3)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          Buffers: shared hit=3
+                          ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.019..0.021 rows=25.00 loops=3)
+                                Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=20
+Planning Time: 0.391 ms
+Execution Time: 67.662 ms

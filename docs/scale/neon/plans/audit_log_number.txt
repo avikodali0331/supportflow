@@ -1,0 +1,65 @@
+-- audit_log_number (Audit log): search by order number
+-- scale neon, parameters {'actions': ['auto_approve', 'auto_deny', 'auto_answer', 'escalate', 'agent_decision', 'evidence_requested', 'verification_requested'], 'agent_outcome': None, 'policy': None, 'by': None, 'number': 117381, 'before_ts': None, 'before_id': None, 'limit': 26}
+
+SELECT a.event_id, a.created_at, a.ticket_id, t.order_id, t.intent::text AS intent, a.action,
+       a.governing_policy_code, a.policy_codes, a.reason_codes, a.actor_user_id, u.display_name AS actor,
+       a.rule_trace->>'decision' AS agent_outcome, a.rule_trace->>'refund_amount' AS refund_amount,
+       a.rule_trace->>'remedy' AS agent_remedy, a.rule_trace->>'file_from' AS file_from
+FROM audit_events a
+JOIN support_tickets t USING (ticket_id)
+LEFT JOIN app_users u ON u.user_id = a.actor_user_id
+WHERE a.action = ANY(%(actions)s)
+  AND (%(policy)s::text IS NULL OR a.policy_codes @> ARRAY[%(policy)s::text])
+  AND (%(by)s::text IS NULL OR (%(by)s = 'rules') = (a.actor_user_id IS NULL))
+  AND (%(agent_outcome)s::text IS NULL OR a.action <> 'agent_decision' OR a.rule_trace->>'decision' = %(agent_outcome)s)
+  AND (%(number)s::integer IS NULL OR a.ticket_id = ANY (ARRAY(
+        SELECT ticket_id FROM support_tickets WHERE ticket_id = %(number)s OR order_id = %(number)s)))
+  AND (%(before_ts)s::timestamptz IS NULL OR (a.created_at, a.event_id) < (%(before_ts)s, %(before_id)s))
+ORDER BY a.created_at DESC, a.event_id DESC
+LIMIT %(limit)s
+
+Limit  (cost=223.86..223.89 rows=12 width=265) (actual time=0.072..0.074 rows=3.00 loops=1)
+  Buffers: shared hit=27
+  InitPlan 1
+    ->  Bitmap Heap Scan on support_tickets  (cost=8.61..23.33 rows=4 width=4) (actual time=0.016..0.019 rows=3.00 loops=1)
+          Recheck Cond: ((ticket_id = 117381) OR (order_id = 117381))
+          Heap Blocks: exact=3
+          Buffers: shared hit=7
+          ->  BitmapOr  (cost=8.61..8.61 rows=4 width=0) (actual time=0.007..0.008 rows=0.00 loops=1)
+                Buffers: shared hit=4
+                ->  Bitmap Index Scan on support_tickets_ticket_id_order_id_key  (cost=0.00..4.29 rows=1 width=0) (actual time=0.002..0.002 rows=0.00 loops=1)
+                      Index Cond: (ticket_id = 117381)
+                      Index Searches: 1
+                      Buffers: shared hit=2
+                ->  Bitmap Index Scan on support_tickets_order  (cost=0.00..4.31 rows=3 width=0) (actual time=0.005..0.005 rows=3.00 loops=1)
+                      Index Cond: (order_id = 117381)
+                      Index Searches: 1
+                      Buffers: shared hit=2
+  ->  Sort  (cost=200.53..200.56 rows=12 width=265) (actual time=0.071..0.072 rows=3.00 loops=1)
+        Sort Key: a.created_at DESC, a.event_id DESC
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=27
+        ->  Hash Left Join  (cost=2.14..200.32 rows=12 width=265) (actual time=0.049..0.066 rows=3.00 loops=1)
+              Hash Cond: (a.actor_user_id = u.user_id)
+              Buffers: shared hit=27
+              ->  Nested Loop  (cost=0.58..198.54 rows=12 width=488) (actual time=0.033..0.048 rows=3.00 loops=1)
+                    Buffers: shared hit=26
+                    ->  Index Scan using audit_events_ticket on audit_events a  (cost=0.29..102.88 rows=12 width=480) (actual time=0.030..0.040 rows=3.00 loops=1)
+                          Index Cond: (ticket_id = ANY ((InitPlan 1).col1))
+                          Filter: (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[]))
+                          Rows Removed by Filter: 7
+                          Index Searches: 3
+                          Buffers: shared hit=17
+                    ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.29..7.97 rows=1 width=12) (actual time=0.002..0.002 rows=1.00 loops=3)
+                          Index Cond: (ticket_id = a.ticket_id)
+                          Index Searches: 3
+                          Buffers: shared hit=9
+              ->  Hash  (cost=1.25..1.25 rows=25 width=18) (actual time=0.012..0.012 rows=25.00 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.004..0.007 rows=25.00 loops=1)
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=20
+Planning Time: 0.399 ms
+Execution Time: 0.115 ms

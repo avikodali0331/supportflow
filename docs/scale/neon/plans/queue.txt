@@ -1,0 +1,109 @@
+-- queue (Agent queue)
+-- scale neon, parameters {'code': None}
+
+SELECT t.ticket_id, t.created_at, t.order_id, t.intent::text AS intent, t.escalation_code,
+       c.full_name AS customer, esc.created_at AS escalated_at, esc.governing_policy_code, esc.policy_codes,
+       (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
+        FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products,
+       (SELECT sum(requested_amount) FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS amount,
+       (SELECT split_part(body, E'\n', 1) FROM ticket_notes n WHERE n.ticket_id = t.ticket_id
+          AND n.kind = 'customer_facing_reason' ORDER BY n.note_id DESC LIMIT 1) AS reason,
+       EXISTS (SELECT 1 FROM ticket_notes n WHERE n.ticket_id = t.ticket_id AND n.kind = 'customer_reply'
+               AND n.created_at > coalesce((SELECT max(created_at) FROM ticket_notes m
+                   WHERE m.ticket_id = t.ticket_id AND m.kind = 'agent_message'), '-infinity')) AS customer_replied
+FROM support_tickets t
+JOIN customers c USING (customer_id)
+LEFT JOIN LATERAL (
+    SELECT created_at, governing_policy_code, policy_codes FROM audit_events a
+    WHERE a.ticket_id = t.ticket_id AND a.action = 'escalate' ORDER BY a.event_id DESC LIMIT 1) esc ON true
+WHERE t.status = 'escalated' AND (%(code)s::text IS NULL OR t.escalation_code = %(code)s)
+ORDER BY coalesce(esc.created_at, t.created_at), t.ticket_id      -- longest waiting first
+LIMIT 200
+
+Limit  (cost=155.36..555.64 rows=7 width=223) (actual time=0.116..0.218 rows=7.00 loops=1)
+  Buffers: shared hit=200
+  ->  Result  (cost=155.36..555.64 rows=7 width=223) (actual time=0.116..0.216 rows=7.00 loops=1)
+        Buffers: shared hit=200
+        ->  Sort  (cost=155.36..155.38 rows=7 width=126) (actual time=0.077..0.078 rows=7.00 loops=1)
+              Sort Key: (COALESCE(a.created_at, t.created_at)), t.ticket_id
+              Sort Method: quicksort  Memory: 26kB
+              Buffers: shared hit=55
+              ->  Nested Loop Left Join  (cost=12.52..155.27 rows=7 width=126) (actual time=0.025..0.072 rows=7.00 loops=1)
+                    Buffers: shared hit=55
+                    ->  Nested Loop  (cost=0.55..71.30 rows=7 width=53) (actual time=0.011..0.036 rows=7.00 loops=1)
+                          Buffers: shared hit=31
+                          ->  Index Scan using support_tickets_escalated_queue on support_tickets t  (cost=0.13..12.24 rows=7 width=40) (actual time=0.004..0.007 rows=7.00 loops=1)
+                                Index Searches: 1
+                                Buffers: shared hit=3
+                          ->  Index Scan using customers_pkey on customers c  (cost=0.42..8.44 rows=1 width=21) (actual time=0.003..0.003 rows=1.00 loops=7)
+                                Index Cond: (customer_id = t.customer_id)
+                                Index Searches: 7
+                                Buffers: shared hit=28
+                    ->  Limit  (cost=11.97..11.97 rows=1 width=45) (actual time=0.004..0.005 rows=1.00 loops=7)
+                          Buffers: shared hit=24
+                          ->  Sort  (cost=11.97..11.97 rows=1 width=45) (actual time=0.004..0.004 rows=1.00 loops=7)
+                                Sort Key: a.event_id DESC
+                                Sort Method: quicksort  Memory: 25kB
+                                Buffers: shared hit=24
+                                ->  Index Scan using audit_events_ticket on audit_events a  (cost=0.29..11.96 rows=1 width=45) (actual time=0.003..0.003 rows=1.00 loops=7)
+                                      Index Cond: (ticket_id = t.ticket_id)
+                                      Filter: (action = 'escalate'::text)
+                                      Rows Removed by Filter: 2
+                                      Index Searches: 7
+                                      Buffers: shared hit=24
+        SubPlan 1
+          ->  Aggregate  (cost=16.76..16.77 rows=1 width=32) (actual time=0.008..0.008 rows=1.00 loops=7)
+                Buffers: shared hit=49
+                ->  Nested Loop  (cost=0.72..16.75 rows=1 width=19) (actual time=0.007..0.007 rows=1.00 loops=7)
+                      Buffers: shared hit=49
+                      ->  Index Scan using order_items_pkey on order_items oi  (cost=0.43..8.45 rows=1 width=6) (actual time=0.004..0.004 rows=1.00 loops=7)
+                            Index Cond: (order_id = t.order_id)
+                            Index Searches: 7
+                            Buffers: shared hit=28
+                      ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=21) (actual time=0.003..0.003 rows=1.00 loops=7)
+                            Index Cond: (product_id = oi.product_id)
+                            Index Searches: 7
+                            Buffers: shared hit=21
+        SubPlan 2
+          ->  Aggregate  (cost=8.31..8.32 rows=1 width=32) (actual time=0.003..0.003 rows=1.00 loops=7)
+                Buffers: shared hit=21
+                ->  Index Scan using ticket_items_pkey on ticket_items ti  (cost=0.29..8.30 rows=1 width=6) (actual time=0.001..0.002 rows=1.00 loops=7)
+                      Index Cond: (ticket_id = t.ticket_id)
+                      Index Searches: 7
+                      Buffers: shared hit=21
+        SubPlan 3
+          ->  Limit  (cost=11.88..11.89 rows=1 width=40) (actual time=0.004..0.004 rows=1.00 loops=7)
+                Buffers: shared hit=25
+                ->  Sort  (cost=11.88..11.89 rows=1 width=40) (actual time=0.004..0.004 rows=1.00 loops=7)
+                      Sort Key: n.note_id DESC
+                      Sort Method: quicksort  Memory: 25kB
+                      Buffers: shared hit=25
+                      ->  Index Scan using ticket_notes_ticket on ticket_notes n  (cost=0.29..11.87 rows=1 width=40) (actual time=0.003..0.003 rows=1.29 loops=7)
+                            Index Cond: (ticket_id = t.ticket_id)
+                            Filter: (kind = 'customer_facing_reason'::text)
+                            Rows Removed by Filter: 2
+                            Index Searches: 7
+                            Buffers: shared hit=25
+        SubPlan 6
+          ->  Index Scan using ticket_notes_ticket on ticket_notes n_1  (cost=12.17..20.19 rows=1 width=0) (actual time=0.002..0.002 rows=0.00 loops=7)
+                Index Cond: ((ticket_id = t.ticket_id) AND (created_at > COALESCE((InitPlan 5).col1, '-infinity'::timestamp with time zone)))
+                Filter: (kind = 'customer_reply'::text)
+                Rows Removed by Filter: 3
+                Index Searches: 7
+                Buffers: shared hit=25
+                InitPlan 5
+                  ->  Result  (cost=11.87..11.88 rows=1 width=8) (actual time=0.002..0.002 rows=1.00 loops=7)
+                        Buffers: shared hit=25
+                        InitPlan 4
+                          ->  Limit  (cost=0.29..11.87 rows=1 width=8) (actual time=0.002..0.002 rows=0.00 loops=7)
+                                Buffers: shared hit=25
+                                ->  Index Scan Backward using ticket_notes_ticket on ticket_notes m  (cost=0.29..11.87 rows=1 width=8) (actual time=0.001..0.001 rows=0.00 loops=7)
+                                      Index Cond: (ticket_id = t.ticket_id)
+                                      Filter: (kind = 'agent_message'::text)
+                                      Rows Removed by Filter: 3
+                                      Index Searches: 7
+                                      Buffers: shared hit=25
+Planning:
+  Buffers: shared hit=26
+Planning Time: 0.516 ms
+Execution Time: 0.281 ms

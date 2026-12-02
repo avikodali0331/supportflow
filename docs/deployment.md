@@ -4,11 +4,13 @@ The live site runs on two free plans:
 
 | Piece | Service | Free plan |
 |---|---|---|
-| Database | Neon (PostgreSQL 17 with pgvector), AWS US East 1 | 1 GB storage per project, 100 compute-hours a month, compute sleeps after 5 idle minutes |
+| Database | Neon (PostgreSQL 18 with pgvector 0.8), AWS US East 1 | 1 GB storage per project, 100 compute-hours a month, compute sleeps after 5 idle minutes |
 | Web app | Render web service (`render.yaml`), Virginia | 512 MB RAM, 0.1 CPU, sleeps after 15 idle minutes and takes about a minute to wake |
 
-The full 1M-order database is 432 MB, well inside Neon's 1 GB. Both services are in the
-same AWS region so each query is a short hop.
+The full 1M-order database is 408 MB on Neon (376 MB of data and indexes, plus 32 MB of
+ticket embeddings), well inside the 1 GB limit. Both services are in the same AWS region, so
+each query is a short hop. The local database is PostgreSQL 17; every page query was checked on
+Neon's PostgreSQL 18 by the hosted benchmark below.
 
 Connection strings and keys never go on a command line or into the repository: commands
 that need the Neon URL take the *name* of an environment variable (`--database-env`,
@@ -16,8 +18,8 @@ that need the Neon URL take the *name* of an environment variable (`--database-e
 
 ## 1. Create the Neon project
 
-1. At https://console.neon.tech create a project: PostgreSQL 17, region **AWS US East 1
-   (N. Virginia)**.
+1. At https://console.neon.tech create a project: PostgreSQL 18 (the default), region
+   **AWS US East 1 (N. Virginia)**.
 2. On the project dashboard, open **Connect**, turn **Connection pooling off** (the direct
    connection: the load uses `COPY` and DDL, and the app keeps its own small pool), and
    copy the connection string. It ends in `?sslmode=require...`.
@@ -38,6 +40,8 @@ that need the Neon URL take the *name* of an environment variable (`--database-e
   on anything that isn't local. The demo accounts get `SUPPORTFLOW_DEMO_PASSWORD` from `.env`.
 - `copy` gives the hosted policies and tickets the vectors their texts already have in the
   local database (same seed, same texts), so no Gemini calls are needed.
+- Measured: the build took 2 min 16 s (116 s of load, indexes and `VACUUM ANALYZE`) and the
+  copy 1 min 32 s, for 10 of 10 policy versions and 20,139 of 20,139 tickets.
 
 ## 3. Create the Render service
 

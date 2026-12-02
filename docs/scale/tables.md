@@ -198,3 +198,64 @@
 | 1m | concurrent decisions | 1 | 48 | 29.9 | 42.5 | 31.9 |  |
 | 1m | concurrent decisions | 4 | 48 | 33.4 | 56.9 | 104.7 |  |
 | 1m | concurrent decisions | 8 | 48 | 49.7 | 68.6 | 140.8 |  |
+
+## Hosted: neon (PostgreSQL 18.7) against local 1m
+
+| query | server 1m | server neon | client 1m | client neon | client p95 neon | plan on neon |
+|---|---|---|---|---|---|---|
+| `customer_orders` | 0.24 | 0.28 | 2.22 | 28.6 | 48.4 | same |
+| `customer_orders_page2` | 0.25 | 0.28 | 2.18 | 24.5 | 45.0 | same |
+| `customer_tickets` | 0.18 | 0.16 | 1.59 | 21.6 | 64.0 | same |
+| `order_for_customer` | 0.03 | 0.05 | 1.40 | 24.1 | 42.8 | same |
+| `order_lines` | 0.07 | 0.08 | 1.43 | 45.4 | 124 | same |
+| `order_tickets` | 0.05 | 0.06 | 1.44 | 23.3 | 33.8 | same |
+| `ticket` | 0.06 | 0.07 | 1.43 | 23.2 | 47.3 | same |
+| `ticket_notes` | 0.06 | 0.07 | 1.31 | 26.9 | 59.7 | same |
+| `ticket_events` | 0.07 | 0.08 | 1.59 | 27.3 | 61.8 | same |
+| `queue` | 0.29 | 0.29 | 2.31 | 24.4 | 52.0 | same |
+| `queue_counts` | 0.06 | 0.07 | 1.20 | 28.3 | 76.5 | same |
+| `customer_history` | 0.11 | 0.12 | 1.93 | 25.0 | 38.1 | same |
+| `latest_engine_decision` | 0.04 | 0.06 | 1.69 | 27.3 | 77.5 | same |
+| `similar_tickets` | 24.7 | 16.0 | 23.0 | 41.3 | 59.2 | same |
+| `audit_log` | 0.21 | 0.18 | 2.20 | 27.7 | 64.8 | same |
+| `audit_log_policy` | 0.67 | 0.67 | 3.10 | 25.6 | 51.1 | same |
+| `audit_log_agents` | 0.23 | 0.24 | 2.47 | 34.5 | 58.5 | same |
+| `audit_log_number` | 0.11 | 0.12 | 2.00 | 27.3 | 77.7 | same |
+| `audit_log_deep` | 0.15 | 0.15 | 2.19 | 28.2 | 90.7 | same |
+| `audit_log_deep_offset` | 40.2 | 67.1 | 145 | 140 | 172 | same |
+| `audit_summary` | 15.8 | 30.2 | 18.5 | 64.4 | 155 | same |
+| `active_policies` | 0.09 | 0.10 | 1.67 | 29.6 | 106 | same |
+| `policy_history` | 5.85 | 5.19 | 7.55 | 28.7 | 61.8 | same |
+| `lock_order` | 0.05 | 0.06 | 3.84 | 94.5 | 193 | same |
+| `order_lines_facts` | 0.05 | 0.05 | 1.67 | 41.3 | 136 | same |
+| `prior_tickets` | 0.06 | 0.09 | 1.62 | 28.6 | 77.9 | same |
+
+### Full page loads, 1m local against neon
+
+| page | 1m | neon | p95 neon | status |
+|---|---|---|---|---|
+| My orders | 12.2 | 161 | 462 | 200 |
+| My tickets | 8.20 | 51.0 | 133 | 200 |
+| Request form | 12.7 | 169 | 325 | 200 |
+| Ticket | 20.7 | 447 | 789 | 200 |
+| Agent queue | 10.4 | 132 | 255 | 200 |
+| Agent workspace | 43.7 | 625 | 988 | 200 |
+| Audit log | 31.2 | 186 | 285 | 200 |
+| Audit log, POL-09 | 31.0 | 154 | 169 | 200 |
+| Audit log, oldest page | 27.5 | 136 | 152 | 200 |
+| Audit log, order search | 29.3 | 140 | 267 | 200 |
+| Decision trace | 25.2 | 507 | 948 | 200 |
+| Policies | 13.9 | 154 | 366 | 200 |
+
+### Data on neon
+
+| table | rows | MB |
+|---|---|---|
+| orders | 1,000,000 | 136 |
+| order_items | 1,141,164 | 89.9 |
+| customers | 250,000 | 63.0 |
+| support_tickets | 20,139 | 5.80 |
+| audit_events | 60,928 | 37.2 |
+| ticket_notes | 50,942 | 12.9 |
+| ticket_embeddings | 20,139 | 31.9 |
+| database size (MB) |  | 408 |

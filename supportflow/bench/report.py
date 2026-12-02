@@ -23,9 +23,18 @@ def load(out: Path, label: str, name: str) -> list[dict]:
         return list(csv.DictReader(f))
 
 
+def found(out: Path) -> list[str]:
+    return sorted(p.name for p in out.iterdir() if p.is_dir() and (p / "meta.json").exists())
+
+
 def labels(out: Path) -> list[str]:
-    found = [p.name for p in out.iterdir() if p.is_dir() and (p / "meta.json").exists()]
-    return sorted(found, key=lambda x: ORDER.index(x) if x in ORDER else 99)
+    """The local scale runs, smallest first."""
+    return sorted((x for x in found(out) if x in ORDER), key=ORDER.index)
+
+
+def hosted(out: Path) -> list[str]:
+    """Runs against a hosted copy of the full database (e.g. "neon"): read-only sections only."""
+    return [x for x in found(out) if x not in ORDER]
 
 
 def table(header: list[str], rows: list[list]) -> str:
@@ -128,6 +137,28 @@ def write(out: Path) -> Path:
              r["per_second"], r["result"]] for lb in ls for r in load(out, lb, "writes.csv")]
     parts += ["## Decisions (write path)", table(["scale", "test", "threads", "decisions", "median ms", "p95 ms",
                                                   "per second", "result"], rows)]
+
+    # hosted: the same 1M data on Neon, against the local run
+    for lb in hosted(out):
+        meta = json.loads((out / lb / "meta.json").read_text())
+        here = cases[big]
+        there = {r["case"]: r for r in load(out, lb, "cases.csv")}
+        rows = [[f"`{n}`", ms(here[n]["exec_ms"]), ms(there[n]["exec_ms"]), ms(here[n]["client_median_ms"]),
+                 ms(there[n]["client_median_ms"]), ms(there[n]["client_p95_ms"]),
+                 "same" if here[n]["scans"] == there[n]["scans"] else there[n]["scans"]]
+                for n in here if n in there]
+        parts += [f"## Hosted: {lb} (PostgreSQL {meta['postgres'].split()[0]}) against local {big}",
+                  table(["query", f"server {big}", f"server {lb}", f"client {big}", f"client {lb}",
+                         f"client p95 {lb}", "plan on " + lb], rows)]
+        there = {r["page"]: r for r in load(out, lb, "pages.csv")}
+        rows = [[p, ms(pages[big][p]["median_ms"]), ms(there[p]["median_ms"]), ms(there[p]["p95_ms"]),
+                 there[p]["status"]] for p in pages[big] if p in there]
+        parts += [f"### Full page loads, {big} local against {lb}",
+                  table(["page", big, lb, f"p95 {lb}", "status"], rows)]
+        s = {r["name"]: r for r in load(out, lb, "sizes.csv")}
+        rows = [[t, f"{int(s[t]['rows']):,}" if t in s else "", ms(s.get(t, {}).get("total_mb", ""))] for t in TABLES]
+        rows.append(["database size (MB)", "", ms(s.get("total", {}).get("total_mb", ""))])
+        parts += [f"### Data on {lb}", table(["table", "rows", "MB"], rows)]
 
     path = out / "tables.md"
     path.write_text("\n\n".join(parts) + "\n", encoding="utf-8")

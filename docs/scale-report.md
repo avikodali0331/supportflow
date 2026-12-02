@@ -29,6 +29,8 @@ and is saved in `docs/scale/`:
   wordings break its graph (recall 0.91 at 1M). We search exactly instead, made fast by
   storing vectors as `halfvec` (no TOAST) and searching within the request type.
 - **Every full page loads in under 45 ms at 1M** (in-process, no network).
+- **On the hosted database (Neon, PostgreSQL 18) every query keeps its plan and its server
+  time**; what grows is the network round trip, about 25 ms from our machine to AWS US East.
 - **Decisions take about 30 ms each at every scale**, 140 per second with 8 concurrent
   workers, and the duplicate-refund race approved exactly one refund in all 60 trials.
 
@@ -65,8 +67,8 @@ the oldest decision.
   runs, the way the app runs them (psycopg prepares a statement after 5 uses).
 - *Index variants*: each index is dropped inside a transaction that is rolled back, so the
   database is never left without it. Candidate indexes are built for real, measured and dropped.
-- The cache is warm: at 432 MB the whole 1M database fits in memory. The hosted database on
-  Neon's free plan (0.25 CPU) will be slower; we will rerun the benchmark there after deploying.
+- The cache is warm: at 432 MB the whole 1M database fits in memory. The same read-only
+  measurements were rerun on the hosted database (see *On the hosted database*).
 - Queries that scan a whole table vary by up to 2x between runs. The tables count an index as
   mattering only when removing it changes the plan.
 
@@ -259,6 +261,47 @@ automatically, the longest path.
   refund and is denied under POL-04. No trial approved both, at any scale. The partial unique
   index on full refunds per order would reject a second one even if the lock were skipped.
 
+## On the hosted database (Neon)
+
+The live site's database is the same 1M build (seed 42) on Neon's free plan: PostgreSQL 18.7,
+pgvector 0.8.7, AWS US East 1, 408 MB. The harness ran its read-only sections there (sizes,
+page queries, page loads); it skips the vector, index and write sections on a hosted database
+because they change it. Full tables: `docs/scale/tables.md`, *Hosted*; plans:
+`docs/scale/neon/plans/`.
+
+| Query | Server, local 1M | Server, Neon | Client, local | Client, Neon |
+|---|---|---|---|---|
+| a customer's orders | 0.24 | 0.28 | 2.2 | 28.6 |
+| escalation queue | 0.29 | 0.29 | 2.3 | 24.4 |
+| audit log, first page | 0.21 | 0.18 | 2.2 | 27.7 |
+| similar tickets | 24.7 | 16.0 | 23.0 | 41.3 |
+| audit summary counts | 15.8 | 30.2 | 18.5 | 64.4 |
+| audit log, OFFSET 24,348 (not used) | 40.2 | 67.1 | 145 | 140 |
+
+- **All 26 queries use the same plan on Neon as locally.** PostgreSQL 18 changed nothing for
+  this schema, and server times for the indexed queries are within a few hundredths of a ms.
+- **The two whole-table reads are about 2x slower** (audit summary 30 ms, OFFSET 67 ms): the
+  free compute has less CPU than the local machine. Similar tickets was faster on Neon (16 ms).
+- **The client time is the network.** `SELECT 1` takes about 33 ms from our machine to Neon,
+  so a query that runs in 0.3 ms takes 25 to 30 ms to come back. `lock_order` is the slowest
+  (94 ms) because it is three round trips: `BEGIN`, the `SELECT ... FOR UPDATE`, `ROLLBACK`.
+
+Page loads with the app on our machine and the database on Neon, ms:
+
+| Page | Local 1M | Neon (median) | Neon (p95) |
+|---|---|---|---|
+| My orders | 12.2 | 161 | 462 |
+| My tickets | 8.2 | 51 | 133 |
+| Ticket | 20.7 | 447 | 789 |
+| Agent queue | 10.4 | 132 | 255 |
+| Agent workspace | 43.7 | 625 | 988 |
+| Audit log | 31.2 | 186 | 285 |
+| Decision trace | 25.2 | 507 | 948 |
+
+A page costs about one round trip per query, so the pages with the most queries (workspace,
+decision trace, ticket) lose the most. This is the worst case: on the live site the app runs
+on Render in the same AWS region as Neon, where a round trip is a small fraction of this.
+
 ## Reproducing
 
 ```
@@ -280,8 +323,10 @@ indexes on the app's own `DATABASE_URL`.
 
 ## Limits of these numbers
 
-- A local Docker database on a 16-core desktop with a warm cache. Neon's free plan has a
-  fraction of that CPU, and Render adds network time; we will rerun on Neon after deploying.
+- A local Docker database on a 16-core desktop with a warm cache. The hosted rerun covers
+  the read paths only; decisions under concurrency were measured locally.
+- The hosted page loads include the network from our machine to AWS US East, not the
+  shorter hop from Render to Neon that the live site has.
 - The data is generated. Real ticket texts would repeat far less, which would make HNSW
   usable and the exact scan relatively more expensive.
 - Server times come from `EXPLAIN ANALYZE`, which adds timing overhead to every plan node;
