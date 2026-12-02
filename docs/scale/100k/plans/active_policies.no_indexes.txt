@@ -1,0 +1,32 @@
+-- active_policies, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=4.01..4.03 rows=10 width=529) (actual time=0.057..0.058 rows=10 loops=1)
+  Sort Key: p.code
+  Sort Method: quicksort  Memory: 30kB
+  Buffers: shared hit=3
+  ->  Hash Join  (cost=2.45..3.84 rows=10 width=529) (actual time=0.036..0.046 rows=10 loops=1)
+        Hash Cond: (v.policy_id = p.policy_id)
+        Buffers: shared hit=3
+        ->  Hash Right Join  (cost=1.23..2.58 rows=10 width=502) (actual time=0.019..0.023 rows=10 loops=1)
+              Hash Cond: (u.user_id = v.created_by)
+              Buffers: shared hit=2
+              ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.002..0.003 rows=25 loops=1)
+                    Buffers: shared hit=1
+              ->  Hash  (cost=1.10..1.10 rows=10 width=492) (actual time=0.010..0.010 rows=10 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 14kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on policy_versions v  (cost=0.00..1.10 rows=10 width=492) (actual time=0.003..0.006 rows=10 loops=1)
+                          Filter: is_active
+                          Buffers: shared hit=1
+        ->  Hash  (cost=1.10..1.10 rows=10 width=30) (actual time=0.010..0.011 rows=10 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=1
+              ->  Seq Scan on policies p  (cost=0.00..1.10 rows=10 width=30) (actual time=0.006..0.007 rows=10 loops=1)
+                    Buffers: shared hit=1
+        SubPlan 1
+          ->  Seq Scan on policy_embeddings e  (cost=0.00..0.00 rows=1 width=0) (actual time=0.000..0.000 rows=0 loops=10)
+                Filter: (policy_version_id = v.policy_version_id)
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.218 ms
+Execution Time: 0.081 ms

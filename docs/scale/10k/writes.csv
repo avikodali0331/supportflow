@@ -1,0 +1,6 @@
+scale,test,threads,decisions,median_ms,p95_ms,per_second,result
+10k,sequential decisions,1,30,26.6,39.0,34.7,approved: 30
+10k,duplicate-refund race,2,40,,,,"one approved: 20, both approved: 0, other: 0"
+10k,concurrent decisions,1,48,26.2,33.9,36.6,
+10k,concurrent decisions,4,48,32.4,52.9,110.7,
+10k,concurrent decisions,8,48,46.7,73.8,141.9,

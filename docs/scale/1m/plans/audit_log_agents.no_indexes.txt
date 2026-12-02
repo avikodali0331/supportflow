@@ -1,0 +1,37 @@
+-- audit_log_agents, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=5805.18..5846.06 rows=26 width=265) (actual time=8.146..11.318 rows=26 loops=1)
+  Buffers: shared hit=4478
+  ->  Nested Loop Left Join  (cost=5805.18..7858.65 rows=1306 width=265) (actual time=8.145..11.314 rows=26 loops=1)
+        Buffers: shared hit=4478
+        ->  Nested Loop  (cost=5805.03..7803.18 rows=1306 width=492) (actual time=8.130..11.277 rows=26 loops=1)
+              Buffers: shared hit=4470
+              ->  Gather Merge  (cost=5804.74..5956.85 rows=1306 width=484) (actual time=8.104..11.214 rows=26 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=4392
+                    ->  Sort  (cost=4804.72..4806.08 rows=544 width=484) (actual time=4.425..4.439 rows=246 loops=3)
+                          Sort Key: a.created_at DESC, a.event_id DESC
+                          Sort Method: quicksort  Memory: 476kB
+                          Buffers: shared hit=4392
+                          Worker 0:  Sort Method: quicksort  Memory: 101kB
+                          Worker 1:  Sort Method: quicksort  Memory: 108kB
+                          ->  Parallel Seq Scan on audit_events a  (cost=0.00..4780.00 rows=544 width=484) (actual time=0.013..4.039 rows=1066 loops=3)
+                                Filter: ((actor_user_id IS NOT NULL) AND (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[])))
+                                Rows Removed by Filter: 19243
+                                Buffers: shared hit=4304
+              ->  Index Scan using support_tickets_pkey on support_tickets t  (cost=0.29..1.41 rows=1 width=12) (actual time=0.002..0.002 rows=1 loops=26)
+                    Index Cond: (ticket_id = a.ticket_id)
+                    Buffers: shared hit=78
+        ->  Memoize  (cost=0.15..0.17 rows=1 width=18) (actual time=0.001..0.001 rows=1 loops=26)
+              Cache Key: a.actor_user_id
+              Cache Mode: logical
+              Hits: 22  Misses: 4  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+              Buffers: shared hit=8
+              ->  Index Scan using app_users_pkey on app_users u  (cost=0.14..0.16 rows=1 width=18) (actual time=0.002..0.002 rows=1 loops=4)
+                    Index Cond: (user_id = a.actor_user_id)
+                    Buffers: shared hit=8
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.327 ms
+Execution Time: 11.375 ms

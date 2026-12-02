@@ -13,6 +13,7 @@ Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management
 - `docs/decision-service.md`: transactions, locking, idempotency and payouts around the engine
 - `docs/ai-layer.md`: Gemini chat assistant, intent reading, summaries and pgvector search
 - `docs/web-app.md`: the pages for customers, agents and managers, security, deployment
+- `docs/scale-report.md`: page queries, indexes, vector search and decisions at 10K / 100K / 1M orders, with EXPLAIN plans in `docs/scale/`
 - `db/schema.sql`, `db/indexes.sql`: the database
 - `db/tests/`: constraint tests and a size probe
 - `supportflow/data/`: the data pipeline
@@ -20,6 +21,7 @@ Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management
 - `supportflow/decisions/`: the decision service
 - `supportflow/ai/`: the Gemini layer
 - `supportflow/web/`: the FastAPI + Jinja web app
+- `supportflow/bench/`: the scale benchmark
 - `render.yaml`: Render deployment
 - `docs/mockups/`: midterm HTML mockups (open `index.html`)
 

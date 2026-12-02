@@ -1,0 +1,42 @@
+-- customer_tickets (My tickets)
+-- scale 100k, parameters {'customer_id': 72, 'limit': 50}
+
+SELECT t.ticket_id, t.order_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
+       t.remedy_granted::text AS remedy_granted, t.refund_amount, t.created_at, t.channel,
+       (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
+        FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products
+FROM support_tickets t
+WHERE t.customer_id = %(customer_id)s
+ORDER BY t.created_at DESC
+LIMIT %(limit)s
+
+Limit  (cost=24.53..157.85 rows=8 width=187) (actual time=0.049..0.093 rows=8 loops=1)
+  Buffers: shared hit=56
+  ->  Result  (cost=24.53..157.85 rows=8 width=187) (actual time=0.048..0.092 rows=8 loops=1)
+        Buffers: shared hit=56
+        ->  Sort  (cost=24.53..24.55 rows=8 width=155) (actual time=0.031..0.032 rows=8 loops=1)
+              Sort Key: t.created_at DESC
+              Sort Method: quicksort  Memory: 26kB
+              Buffers: shared hit=8
+              ->  Bitmap Heap Scan on support_tickets t  (cost=4.34..24.41 rows=8 width=155) (actual time=0.014..0.024 rows=8 loops=1)
+                    Recheck Cond: (customer_id = '72'::smallint)
+                    Heap Blocks: exact=6
+                    Buffers: shared hit=8
+                    ->  Bitmap Index Scan on support_tickets_customer_recent  (cost=0.00..4.34 rows=8 width=0) (actual time=0.007..0.007 rows=8 loops=1)
+                          Index Cond: (customer_id = '72'::smallint)
+                          Buffers: shared hit=2
+        SubPlan 1
+          ->  Aggregate  (cost=16.62..16.63 rows=1 width=32) (actual time=0.007..0.007 rows=1 loops=8)
+                Buffers: shared hit=48
+                ->  Nested Loop  (cost=0.58..16.62 rows=1 width=19) (actual time=0.006..0.006 rows=1 loops=8)
+                      Buffers: shared hit=48
+                      ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.31 rows=1 width=6) (actual time=0.003..0.003 rows=1 loops=8)
+                            Index Cond: (order_id = t.order_id)
+                            Buffers: shared hit=24
+                      ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=21) (actual time=0.002..0.002 rows=1 loops=8)
+                            Index Cond: (product_id = oi.product_id)
+                            Buffers: shared hit=24
+Planning:
+  Buffers: shared hit=7
+Planning Time: 0.209 ms
+Execution Time: 0.129 ms

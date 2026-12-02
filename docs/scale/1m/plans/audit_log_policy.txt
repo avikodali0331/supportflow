@@ -1,0 +1,48 @@
+-- audit_log_policy (Audit log): filtered to POL-09
+-- scale 1m, parameters {'actions': ['auto_approve', 'auto_deny', 'auto_answer', 'escalate', 'agent_decision', 'evidence_requested', 'verification_requested'], 'agent_outcome': None, 'policy': 'POL-09', 'by': None, 'number': None, 'before_ts': None, 'before_id': None, 'limit': 26}
+
+SELECT a.event_id, a.created_at, a.ticket_id, t.order_id, t.intent::text AS intent, a.action,
+       a.governing_policy_code, a.policy_codes, a.reason_codes, a.actor_user_id, u.display_name AS actor,
+       a.rule_trace->>'decision' AS agent_outcome, a.rule_trace->>'refund_amount' AS refund_amount,
+       a.rule_trace->>'remedy' AS agent_remedy, a.rule_trace->>'file_from' AS file_from
+FROM audit_events a
+JOIN support_tickets t USING (ticket_id)
+LEFT JOIN app_users u ON u.user_id = a.actor_user_id
+WHERE a.action = ANY(%(actions)s)
+  AND (%(policy)s::text IS NULL OR a.policy_codes @> ARRAY[%(policy)s::text])
+  AND (%(by)s::text IS NULL OR (%(by)s = 'rules') = (a.actor_user_id IS NULL))
+  AND (%(agent_outcome)s::text IS NULL OR a.action <> 'agent_decision' OR a.rule_trace->>'decision' = %(agent_outcome)s)
+  AND (%(number)s::integer IS NULL OR a.ticket_id = ANY (ARRAY(
+        SELECT ticket_id FROM support_tickets WHERE ticket_id = %(number)s OR order_id = %(number)s)))
+  AND (%(before_ts)s::timestamptz IS NULL OR (a.created_at, a.event_id) < (%(before_ts)s, %(before_id)s))
+ORDER BY a.created_at DESC, a.event_id DESC
+LIMIT %(limit)s
+
+Limit  (cost=15.01..384.79 rows=26 width=265) (actual time=0.639..0.643 rows=26 loops=1)
+  Buffers: shared hit=409
+  ->  Incremental Sort  (cost=15.01..8306.63 rows=583 width=265) (actual time=0.639..0.641 rows=26 loops=1)
+        Sort Key: a.created_at DESC, a.event_id DESC
+        Presorted Key: a.created_at
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 31kB  Peak Memory: 31kB
+        Buffers: shared hit=409
+        ->  Nested Loop Left Join  (cost=0.72..8280.50 rows=583 width=265) (actual time=0.031..0.626 rows=27 loops=1)
+              Buffers: shared hit=409
+              ->  Nested Loop  (cost=0.58..8253.69 rows=583 width=492) (actual time=0.026..0.605 rows=27 loops=1)
+                    Buffers: shared hit=409
+                    ->  Index Scan using audit_events_recent on audit_events a  (cost=0.29..6651.87 rows=583 width=484) (actual time=0.020..0.557 rows=27 loops=1)
+                          Filter: ((policy_codes @> '{POL-09}'::text[]) AND (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[])))
+                          Rows Removed by Filter: 1693
+                          Buffers: shared hit=328
+                    ->  Index Scan using support_tickets_pkey on support_tickets t  (cost=0.29..2.75 rows=1 width=12) (actual time=0.001..0.001 rows=1 loops=27)
+                          Index Cond: (ticket_id = a.ticket_id)
+                          Buffers: shared hit=81
+              ->  Memoize  (cost=0.15..0.19 rows=1 width=18) (actual time=0.000..0.000 rows=0 loops=27)
+                    Cache Key: a.actor_user_id
+                    Cache Mode: logical
+                    Hits: 26  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                    ->  Index Scan using app_users_pkey on app_users u  (cost=0.14..0.18 rows=1 width=18) (actual time=0.001..0.001 rows=0 loops=1)
+                          Index Cond: (user_id = a.actor_user_id)
+Planning:
+  Buffers: shared hit=17
+Planning Time: 0.344 ms
+Execution Time: 0.670 ms

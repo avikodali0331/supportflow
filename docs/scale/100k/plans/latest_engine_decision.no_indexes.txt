@@ -1,0 +1,14 @@
+-- latest_engine_decision, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=526.81..526.82 rows=1 width=491) (actual time=1.734..1.735 rows=1 loops=1)
+  Buffers: shared hit=434
+  ->  Sort  (cost=526.81..526.82 rows=1 width=491) (actual time=1.733..1.733 rows=1 loops=1)
+        Sort Key: event_id DESC
+        Sort Method: quicksort  Memory: 29kB
+        Buffers: shared hit=434
+        ->  Seq Scan on audit_events  (cost=0.00..526.80 rows=1 width=491) (actual time=0.019..1.726 rows=2 loops=1)
+              Filter: ((actor_user_id IS NULL) AND (rule_trace ? 'checks'::text) AND (ticket_id = 40009))
+              Rows Removed by Filter: 6185
+              Buffers: shared hit=434
+Planning Time: 0.099 ms
+Execution Time: 1.749 ms

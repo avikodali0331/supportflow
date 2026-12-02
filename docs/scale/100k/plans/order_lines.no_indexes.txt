@@ -1,0 +1,31 @@
+-- order_lines, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Nested Loop Left Join  (cost=0.73..58.36 rows=1 width=127) (actual time=0.145..0.147 rows=1 loops=1)
+  Buffers: shared hit=17
+  ->  Nested Loop  (cost=0.58..16.62 rows=1 width=37) (actual time=0.012..0.013 rows=1 loops=1)
+        Buffers: shared hit=6
+        ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.31 rows=1 width=22) (actual time=0.007..0.008 rows=1 loops=1)
+              Index Cond: (order_id = 123132)
+              Buffers: shared hit=3
+        ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.003..0.003 rows=1 loops=1)
+              Index Cond: (product_id = oi.product_id)
+              Buffers: shared hit=3
+  ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.002..0.002 rows=1 loops=1)
+        Index Cond: (category_id = p.category_id)
+        Buffers: shared hit=2
+  SubPlan 1
+    ->  Aggregate  (cost=41.56..41.57 rows=1 width=32) (actual time=0.128..0.128 rows=1 loops=1)
+          Buffers: shared hit=9
+          ->  Nested Loop  (cost=0.28..41.56 rows=1 width=6) (actual time=0.126..0.126 rows=0 loops=1)
+                Buffers: shared hit=9
+                ->  Seq Scan on ticket_items ti  (cost=0.00..33.24 rows=1 width=10) (actual time=0.126..0.126 rows=0 loops=1)
+                      Filter: ((approved_amount > '0'::numeric) AND (order_id = oi.order_id) AND (line_no = oi.line_no))
+                      Rows Removed by Filter: 1385
+                      Buffers: shared hit=9
+                ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.28..8.30 rows=1 width=4) (never executed)
+                      Index Cond: (ticket_id = ti.ticket_id)
+                      Filter: (refund_amount IS NOT NULL)
+Planning:
+  Buffers: shared hit=22
+Planning Time: 0.308 ms
+Execution Time: 0.176 ms

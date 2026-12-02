@@ -1,0 +1,19 @@
+-- order_tickets (Request form)
+-- scale 10k, parameters {'order_id': 102233}
+
+SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
+       t.refund_amount, t.remedy_granted::text AS remedy_granted, t.created_at
+FROM support_tickets t WHERE t.order_id = %(order_id)s ORDER BY t.created_at
+
+Sort  (cost=7.09..7.09 rows=2 width=146) (actual time=0.037..0.038 rows=2 loops=1)
+  Sort Key: created_at
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=4
+  ->  Seq Scan on support_tickets t  (cost=0.00..7.08 rows=2 width=146) (actual time=0.015..0.031 rows=2 loops=1)
+        Filter: (order_id = 102233)
+        Rows Removed by Filter: 241
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.102 ms
+Execution Time: 0.056 ms

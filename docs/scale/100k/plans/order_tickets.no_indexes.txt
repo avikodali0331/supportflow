@@ -1,0 +1,11 @@
+-- order_tickets, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=55.37..55.37 rows=3 width=146) (actual time=0.062..0.063 rows=3 loops=1)
+  Sort Key: created_at
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=9
+  ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.28..55.34 rows=3 width=146) (actual time=0.027..0.055 rows=3 loops=1)
+        Index Cond: (order_id = 123132)
+        Buffers: shared hit=9
+Planning Time: 0.072 ms
+Execution Time: 0.077 ms

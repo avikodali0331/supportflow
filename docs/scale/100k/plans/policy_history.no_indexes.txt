@@ -1,0 +1,37 @@
+-- policy_history, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=530.47..530.47 rows=1 width=107) (actual time=2.009..2.013 rows=1 loops=1)
+  Sort Key: v.version DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=437
+  ->  Hash Right Join  (cost=2.29..530.46 rows=1 width=107) (actual time=2.001..2.007 rows=1 loops=1)
+        Hash Cond: (u.user_id = v.created_by)
+        Buffers: shared hit=437
+        ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.002..0.004 rows=25 loops=1)
+              Buffers: shared hit=1
+        ->  Hash  (cost=2.27..2.27 rows=1 width=100) (actual time=0.020..0.022 rows=1 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=2
+              ->  Hash Join  (cost=1.14..2.27 rows=1 width=100) (actual time=0.017..0.021 rows=1 loops=1)
+                    Hash Cond: (v.policy_id = p.policy_id)
+                    Buffers: shared hit=2
+                    ->  Seq Scan on policy_versions v  (cost=0.00..1.10 rows=10 width=95) (actual time=0.006..0.007 rows=10 loops=1)
+                          Buffers: shared hit=1
+                    ->  Hash  (cost=1.12..1.12 rows=1 width=9) (actual time=0.007..0.008 rows=1 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on policies p  (cost=0.00..1.12 rows=1 width=9) (actual time=0.004..0.006 rows=1 loops=1)
+                                Filter: (code = 'POL-01'::text)
+                                Rows Removed by Filter: 9
+                                Buffers: shared hit=1
+        SubPlan 1
+          ->  Aggregate  (cost=526.81..526.82 rows=1 width=8) (actual time=1.969..1.969 rows=1 loops=1)
+                Buffers: shared hit=434
+                ->  Seq Scan on audit_events a  (cost=0.00..526.80 rows=1 width=0) (actual time=0.019..1.939 rows=659 loops=1)
+                      Filter: ((policy_codes @> ARRAY[p.code]) AND (policy_version_ids @> ARRAY[v.policy_version_id]))
+                      Rows Removed by Filter: 5528
+                      Buffers: shared hit=434
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.269 ms
+Execution Time: 2.048 ms

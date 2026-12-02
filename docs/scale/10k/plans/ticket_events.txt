@@ -1,0 +1,27 @@
+-- ticket_events (Ticket, workspace, trace)
+-- scale 10k, parameters {'ticket_id': 40104}
+
+SELECT a.event_id, a.created_at, a.action, a.actor_user_id, u.display_name AS actor, u.role::text AS actor_role,
+       a.governing_policy_code, a.policy_codes, a.policy_version_ids, a.reason_codes, a.rule_trace
+FROM audit_events a LEFT JOIN app_users u ON u.user_id = a.actor_user_id
+WHERE a.ticket_id = %(ticket_id)s ORDER BY a.created_at, a.event_id
+
+Sort  (cost=19.20..19.21 rows=6 width=542) (actual time=0.040..0.041 rows=6 loops=1)
+  Sort Key: a.created_at, a.event_id
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=4
+  ->  Hash Left Join  (cost=1.84..19.12 rows=6 width=542) (actual time=0.028..0.034 rows=6 loops=1)
+        Hash Cond: (a.actor_user_id = u.user_id)
+        Buffers: shared hit=4
+        ->  Index Scan using audit_events_ticket on audit_events a  (cost=0.28..17.51 rows=6 width=496) (actual time=0.008..0.010 rows=6 loops=1)
+              Index Cond: (ticket_id = 40104)
+              Buffers: shared hit=3
+        ->  Hash  (cost=1.25..1.25 rows=25 width=22) (actual time=0.016..0.016 rows=25 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 10kB
+              Buffers: shared hit=1
+              ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=22) (actual time=0.006..0.011 rows=25 loops=1)
+                    Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.166 ms
+Execution Time: 0.060 ms

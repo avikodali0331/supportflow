@@ -1,0 +1,22 @@
+-- ticket_notes, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=1991.25..1991.26 rows=3 width=221) (actual time=6.171..6.174 rows=6 loops=1)
+  Sort Key: n.created_at, n.note_id
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=1353
+  ->  Nested Loop Left Join  (cost=0.00..1991.23 rows=3 width=221) (actual time=0.661..6.159 rows=6 loops=1)
+        Join Filter: (u.user_id = n.author_user_id)
+        Rows Removed by Join Filter: 102
+        Buffers: shared hit=1353
+        ->  Seq Scan on ticket_notes n  (cost=0.00..1988.78 rows=3 width=179) (actual time=0.614..6.093 rows=6 loops=1)
+              Filter: (ticket_id = 41667)
+              Rows Removed by Filter: 50936
+              Buffers: shared hit=1352
+        ->  Materialize  (cost=0.00..1.38 rows=25 width=22) (actual time=0.005..0.007 rows=17 loops=6)
+              Buffers: shared hit=1
+              ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=22) (actual time=0.018..0.023 rows=25 loops=1)
+                    Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.219 ms
+Execution Time: 6.211 ms

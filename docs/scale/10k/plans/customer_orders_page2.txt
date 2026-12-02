@@ -1,0 +1,78 @@
+-- customer_orders_page2 (My orders): second page (keyset cursor)
+-- scale 10k, parameters {'customer_id': 111, 'before_ts': datetime.datetime(2026, 12, 2, 14, 59, 54, tzinfo=zoneinfo.ZoneInfo(key='America/Sao_Paulo')), 'before_id': 108969, 'limit': 11}
+
+SELECT o.order_id, o.purchased_at, o.shipped_at, o.delivered_at, o.estimated_delivery_date,
+       o.status::text AS status, i.names, i.lines, i.total, i.freight, i.category, i.policy_class,
+       r.refunded, r.refunded_at, tk.ticket_id, tk.status AS ticket_status, tk.outcome AS ticket_outcome
+FROM orders o
+CROSS JOIN LATERAL (
+    SELECT array_agg(p.name ORDER BY oi.line_no) AS names, count(*) AS lines, sum(oi.price) AS total,
+           sum(oi.freight) AS freight, (array_agg(c.name_en ORDER BY oi.line_no))[1] AS category,
+           (array_agg(c.policy_class::text ORDER BY oi.line_no))[1] AS policy_class
+    FROM order_items oi JOIN products p USING (product_id) LEFT JOIN categories c USING (category_id)
+    WHERE oi.order_id = o.order_id) i
+LEFT JOIN LATERAL (
+    SELECT sum(t.refund_amount) AS refunded, max(t.decided_at) AS refunded_at
+    FROM support_tickets t WHERE t.order_id = o.order_id AND t.refund_amount IS NOT NULL) r ON true
+LEFT JOIN LATERAL (
+    SELECT t.ticket_id, t.status::text AS status, t.outcome::text AS outcome
+    FROM support_tickets t WHERE t.order_id = o.order_id AND t.customer_id = o.customer_id
+    ORDER BY t.created_at DESC LIMIT 1) tk ON true
+WHERE o.customer_id = %(customer_id)s
+  AND (%(before_ts)s::timestamptz IS NULL OR (o.purchased_at, o.order_id) < (%(before_ts)s, %(before_id)s))
+ORDER BY o.purchased_at DESC, o.order_id DESC
+LIMIT %(limit)s
+
+Limit  (cost=65.66..435.18 rows=11 width=340) (actual time=0.588..0.591 rows=11 loops=1)
+  Buffers: shared hit=199
+  ->  Incremental Sort  (cost=65.66..3794.47 rows=111 width=340) (actual time=0.588..0.590 rows=11 loops=1)
+        Sort Key: o.purchased_at DESC, o.order_id DESC
+        Presorted Key: o.purchased_at
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+        Buffers: shared hit=199
+        ->  Nested Loop Left Join  (cost=31.80..3789.48 rows=111 width=340) (actual time=0.089..0.579 rows=12 loops=1)
+              Buffers: shared hit=199
+              ->  Nested Loop Left Join  (cost=24.13..2935.33 rows=111 width=248) (actual time=0.073..0.414 rows=12 loops=1)
+                    Buffers: shared hit=151
+                    ->  Nested Loop  (cost=17.09..2151.12 rows=111 width=208) (actual time=0.042..0.147 rows=12 loops=1)
+                          Buffers: shared hit=103
+                          ->  Index Scan using orders_customer_recent on orders o  (cost=0.29..283.68 rows=111 width=40) (actual time=0.014..0.022 rows=12 loops=1)
+                                Index Cond: ((customer_id = '111'::smallint) AND (purchased_at <= '2026-12-02 14:59:54-03'::timestamp with time zone))
+                                Filter: (ROW(purchased_at, order_id) < ROW('2026-12-02 14:59:54-03'::timestamp with time zone, 108969))
+                                Rows Removed by Filter: 1
+                                Buffers: shared hit=9
+                          ->  Aggregate  (cost=16.80..16.81 rows=1 width=168) (actual time=0.010..0.010 rows=1 loops=12)
+                                Buffers: shared hit=94
+                                ->  Nested Loop Left Join  (cost=0.72..16.77 rows=1 width=50) (actual time=0.007..0.007 rows=1 loops=12)
+                                      Buffers: shared hit=94
+                                      ->  Nested Loop  (cost=0.57..16.61 rows=1 width=33) (actual time=0.006..0.006 rows=1 loops=12)
+                                            Buffers: shared hit=72
+                                            ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.30 rows=1 width=18) (actual time=0.002..0.002 rows=1 loops=12)
+                                                  Index Cond: (order_id = o.order_id)
+                                                  Buffers: shared hit=36
+                                            ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.003..0.003 rows=1 loops=12)
+                                                  Index Cond: (product_id = oi.product_id)
+                                                  Buffers: shared hit=36
+                                      ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.001..0.001 rows=1 loops=12)
+                                            Index Cond: (category_id = p.category_id)
+                                            Buffers: shared hit=22
+                    ->  Aggregate  (cost=7.04..7.05 rows=1 width=40) (actual time=0.022..0.022 rows=1 loops=12)
+                          Buffers: shared hit=48
+                          ->  Seq Scan on support_tickets t  (cost=0.00..7.04 rows=1 width=14) (actual time=0.021..0.021 rows=0 loops=12)
+                                Filter: ((refund_amount IS NOT NULL) AND (order_id = o.order_id))
+                                Rows Removed by Filter: 243
+                                Buffers: shared hit=48
+              ->  Limit  (cost=7.66..7.67 rows=1 width=76) (actual time=0.013..0.013 rows=0 loops=12)
+                    Buffers: shared hit=48
+                    ->  Sort  (cost=7.66..7.67 rows=1 width=76) (actual time=0.013..0.013 rows=0 loops=12)
+                          Sort Key: t_1.created_at DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=48
+                          ->  Seq Scan on support_tickets t_1  (cost=0.00..7.65 rows=1 width=76) (actual time=0.012..0.012 rows=0 loops=12)
+                                Filter: ((order_id = o.order_id) AND (customer_id = o.customer_id))
+                                Rows Removed by Filter: 243
+                                Buffers: shared hit=48
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.440 ms
+Execution Time: 0.646 ms

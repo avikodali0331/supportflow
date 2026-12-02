@@ -1,0 +1,54 @@
+-- customer_history (Agent workspace)
+-- scale 1m, parameters {'customer_id': 29145, 'ticket_id': 41667}
+
+SELECT (SELECT count(*) FROM orders WHERE customer_id = %(customer_id)s) AS orders,
+       (SELECT count(*) FROM support_tickets WHERE customer_id = %(customer_id)s
+          AND refund_amount IS NOT NULL AND ticket_id <> %(ticket_id)s) AS refunds,
+       (SELECT coalesce(sum(refund_amount), 0) FROM support_tickets WHERE customer_id = %(customer_id)s
+          AND ticket_id <> %(ticket_id)s) AS refunded_total,
+       (SELECT count(*) FROM support_tickets WHERE customer_id = %(customer_id)s
+          AND intent = 'disputed_delivery' AND ticket_id <> %(ticket_id)s) AS disputes,
+       (SELECT count(*) FROM support_tickets WHERE customer_id = %(customer_id)s
+          AND ticket_id <> %(ticket_id)s) AS tickets
+
+Result  (cost=42.00..42.01 rows=1 width=64) (actual time=0.089..0.091 rows=1 loops=1)
+  Buffers: shared hit=17
+  InitPlan 1
+    ->  Aggregate  (cost=8.71..8.72 rows=1 width=8) (actual time=0.062..0.062 rows=1 loops=1)
+          Buffers: shared hit=5
+          ->  Index Only Scan using orders_customer_recent on orders  (cost=0.42..8.67 rows=14 width=0) (actual time=0.027..0.047 rows=144 loops=1)
+                Index Cond: (customer_id = '29145'::smallint)
+                Heap Fetches: 0
+                Buffers: shared hit=5
+  InitPlan 2
+    ->  Aggregate  (cost=8.31..8.32 rows=1 width=8) (actual time=0.011..0.011 rows=1 loops=1)
+          Buffers: shared hit=3
+          ->  Index Scan using support_tickets_customer_recent on support_tickets  (cost=0.29..8.31 rows=1 width=0) (actual time=0.011..0.011 rows=0 loops=1)
+                Index Cond: (customer_id = '29145'::smallint)
+                Filter: ((refund_amount IS NOT NULL) AND (ticket_id <> 41667))
+                Rows Removed by Filter: 1
+                Buffers: shared hit=3
+  InitPlan 3
+    ->  Aggregate  (cost=8.31..8.32 rows=1 width=32) (actual time=0.006..0.006 rows=1 loops=1)
+          Buffers: shared hit=3
+          ->  Index Scan using support_tickets_customer_recent on support_tickets support_tickets_1  (cost=0.29..8.31 rows=1 width=6) (actual time=0.003..0.003 rows=1 loops=1)
+                Index Cond: (customer_id = '29145'::smallint)
+                Filter: (ticket_id <> 41667)
+                Buffers: shared hit=3
+  InitPlan 4
+    ->  Aggregate  (cost=8.31..8.32 rows=1 width=8) (actual time=0.003..0.003 rows=1 loops=1)
+          Buffers: shared hit=3
+          ->  Index Scan using support_tickets_customer_recent on support_tickets support_tickets_2  (cost=0.29..8.31 rows=1 width=0) (actual time=0.003..0.003 rows=0 loops=1)
+                Index Cond: (customer_id = '29145'::smallint)
+                Filter: ((ticket_id <> 41667) AND (intent = 'disputed_delivery'::ticket_intent))
+                Rows Removed by Filter: 1
+                Buffers: shared hit=3
+  InitPlan 5
+    ->  Aggregate  (cost=8.31..8.32 rows=1 width=8) (actual time=0.004..0.005 rows=1 loops=1)
+          Buffers: shared hit=3
+          ->  Index Scan using support_tickets_customer_recent on support_tickets support_tickets_3  (cost=0.29..8.31 rows=1 width=0) (actual time=0.003..0.004 rows=1 loops=1)
+                Index Cond: (customer_id = '29145'::smallint)
+                Filter: (ticket_id <> 41667)
+                Buffers: shared hit=3
+Planning Time: 0.415 ms
+Execution Time: 0.154 ms

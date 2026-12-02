@@ -39,7 +39,7 @@ def _similar(request: Request, conn, ticket_id: int, text: str | None) -> list[d
     if not has and llm is not None and text:
         try:
             [v] = llm.embed(CallContext("embedding", conn, ticket_id=ticket_id), [text], task="RETRIEVAL_DOCUMENT")
-            conn.execute("""INSERT INTO ticket_embeddings (ticket_id, model, embedding) VALUES (%s, %s, %s::vector)
+            conn.execute("""INSERT INTO ticket_embeddings (ticket_id, model, embedding) VALUES (%s, %s, %s::halfvec)
                             ON CONFLICT (ticket_id) DO NOTHING""", (ticket_id, embed_model(), vector_literal(v)))
             has = True
         except LLMError:

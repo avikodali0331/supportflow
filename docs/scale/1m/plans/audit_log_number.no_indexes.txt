@@ -1,0 +1,48 @@
+-- audit_log_number, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=6541.37..6542.53 rows=10 width=265) (actual time=10.703..14.231 rows=3 loops=1)
+  Buffers: shared hit=4406
+  InitPlan 1
+    ->  Bitmap Heap Scan on support_tickets  (cost=387.63..402.31 rows=4 width=4) (actual time=0.595..0.602 rows=3 loops=1)
+          Recheck Cond: ((ticket_id = 117381) OR (order_id = 117381))
+          Heap Blocks: exact=3
+          Buffers: shared hit=62
+          ->  BitmapOr  (cost=387.63..387.63 rows=4 width=0) (actual time=0.570..0.571 rows=0 loops=1)
+                Buffers: shared hit=59
+                ->  Bitmap Index Scan on support_tickets_ticket_id_order_id_key  (cost=0.00..4.29 rows=1 width=0) (actual time=0.002..0.002 rows=0 loops=1)
+                      Index Cond: (ticket_id = 117381)
+                      Buffers: shared hit=2
+                ->  Bitmap Index Scan on support_tickets_ticket_id_order_id_key  (cost=0.00..383.33 rows=3 width=0) (actual time=0.567..0.567 rows=3 loops=1)
+                      Index Cond: (order_id = 117381)
+                      Buffers: shared hit=57
+  ->  Gather Merge  (cost=6139.05..6140.22 rows=10 width=265) (actual time=10.702..14.226 rows=3 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=4406
+        ->  Sort  (cost=5139.03..5139.04 rows=5 width=265) (actual time=6.038..6.041 rows=1 loops=3)
+              Sort Key: a.created_at DESC, a.event_id DESC
+              Sort Method: quicksort  Memory: 25kB
+              Buffers: shared hit=4344
+              Worker 0:  Sort Method: quicksort  Memory: 25kB
+              Worker 1:  Sort Method: quicksort  Memory: 25kB
+              ->  Hash Left Join  (cost=1.85..5138.97 rows=5 width=265) (actual time=3.107..6.008 rows=1 loops=3)
+                    Hash Cond: (a.actor_user_id = u.user_id)
+                    Buffers: shared hit=4314
+                    ->  Nested Loop  (cost=0.29..5137.32 rows=5 width=492) (actual time=3.097..5.995 rows=1 loops=3)
+                          Buffers: shared hit=4313
+                          ->  Parallel Seq Scan on audit_events a  (cost=0.00..5097.33 rows=5 width=484) (actual time=3.090..5.983 rows=1 loops=3)
+                                Filter: ((action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[])) AND (ticket_id = ANY ((InitPlan 1).col1)))
+                                Rows Removed by Filter: 20308
+                                Buffers: shared hit=4304
+                          ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.29..8.00 rows=1 width=12) (actual time=0.008..0.008 rows=1 loops=3)
+                                Index Cond: (ticket_id = a.ticket_id)
+                                Buffers: shared hit=9
+                    ->  Hash  (cost=1.25..1.25 rows=25 width=18) (actual time=0.016..0.017 rows=25 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.008..0.011 rows=25 loops=1)
+                                Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.328 ms
+Execution Time: 14.288 ms

@@ -60,7 +60,7 @@
           {{ badge(s.status, s.outcome) }} {% if s.by_agent %}by an agent{% else %}by the rules{% endif %}{% if s.remedy %}, {{ s.remedy | remedy | lower }}{% endif %}{% if s.reason %}. {{ s.reason }}{% endif %}</div>
       </div>
       {% endfor %}
-      <p class="small muted">Found with pgvector (cosine distance) over the customers' request texts, one entry per wording.</p>
+      <p class="small muted">Past requests of the same type, ranked by pgvector cosine distance, one entry per wording.</p>
     </div>
     {% endif %}
 

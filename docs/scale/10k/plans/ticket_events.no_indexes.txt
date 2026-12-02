@@ -1,0 +1,22 @@
+-- ticket_events, scale 10k, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=60.59..60.60 rows=6 width=542) (actual time=0.128..0.130 rows=6 loops=1)
+  Sort Key: a.created_at, a.event_id
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=51
+  ->  Hash Left Join  (cost=1.56..60.51 rows=6 width=542) (actual time=0.066..0.121 rows=6 loops=1)
+        Hash Cond: (a.actor_user_id = u.user_id)
+        Buffers: shared hit=51
+        ->  Seq Scan on audit_events a  (cost=0.00..58.90 rows=6 width=496) (actual time=0.051..0.102 rows=6 loops=1)
+              Filter: (ticket_id = 40104)
+              Rows Removed by Filter: 706
+              Buffers: shared hit=50
+        ->  Hash  (cost=1.25..1.25 rows=25 width=22) (actual time=0.011..0.011 rows=25 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 10kB
+              Buffers: shared hit=1
+              ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=22) (actual time=0.002..0.005 rows=25 loops=1)
+                    Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.140 ms
+Execution Time: 0.148 ms

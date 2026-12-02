@@ -1,0 +1,28 @@
+-- order_lines_facts (Every decision)
+-- scale 100k, parameters {'order_id': 123132}
+
+SELECT oi.line_no, p.name, oi.price, oi.freight, c.name_en,
+       coalesce(c.policy_class::text, 'unknown') AS policy_class
+FROM order_items oi
+JOIN products p USING (product_id)
+LEFT JOIN categories c USING (category_id)
+WHERE oi.order_id = %(order_id)s
+ORDER BY oi.line_no
+
+Nested Loop Left Join  (cost=0.73..16.78 rows=1 width=78) (actual time=0.017..0.018 rows=1 loops=1)
+  Buffers: shared hit=8
+  ->  Nested Loop  (cost=0.58..16.62 rows=1 width=33) (actual time=0.013..0.014 rows=1 loops=1)
+        Buffers: shared hit=6
+        ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.31 rows=1 width=18) (actual time=0.006..0.007 rows=1 loops=1)
+              Index Cond: (order_id = 123132)
+              Buffers: shared hit=3
+        ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.004..0.004 rows=1 loops=1)
+              Index Cond: (product_id = oi.product_id)
+              Buffers: shared hit=3
+  ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.002..0.002 rows=1 loops=1)
+        Index Cond: (category_id = p.category_id)
+        Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.192 ms
+Execution Time: 0.037 ms

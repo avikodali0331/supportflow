@@ -1,0 +1,38 @@
+{
+  "label": "100k",
+  "ran_at": "2026-12-01T21:57:01",
+  "postgres": "17.12 (Debian 17.12-1.pgdg12+1)",
+  "pgvector": "0.8.7",
+  "settings": {
+    "effective_cache_size": "4GB",
+    "jit": "on",
+    "max_parallel_workers_per_gather": "2",
+    "random_page_cost": "4",
+    "shared_buffers": "128MB",
+    "work_mem": "4MB"
+  },
+  "client": "Windows 11, Python 3.12.7",
+  "demo_now": "2027-01-20",
+  "vector": {
+    "tickets": 2063,
+    "with_vector": 1282,
+    "hnsw_build_s": 0.23,
+    "wordings": 786,
+    "wording_hnsw_build_s": 0.16,
+    "wording_hnsw_mb": 1.55,
+    "hnsw_mb": 1.59
+  },
+  "parameters": {
+    "heavy_customer": "399",
+    "orders_cursor": "(datetime.datetime(2026, 12, 12, 16, 46, 22, tzinfo=zoneinfo.ZoneInfo(key='America/Sao_Paulo')), 193928)",
+    "ticket_customer": "72",
+    "busy_order": "123132",
+    "busy_order_customer": "11457",
+    "busy_ticket": "40009",
+    "escalated_ticket": "40009",
+    "embedded_ticket": "40000",
+    "deep_offset": "2414",
+    "deep_cursor": "(datetime.datetime(2024, 11, 22, 12, 16, tzinfo=zoneinfo.ZoneInfo(key='America/Sao_Paulo')), 131)",
+    "decisions": "2464"
+  }
+}

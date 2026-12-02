@@ -1,0 +1,32 @@
+-- audit_log_deep, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=5908.51..6071.63 rows=26 width=265) (actual time=7.447..10.897 rows=26 loops=1)
+  Buffers: shared hit=4422
+  ->  Nested Loop Left Join  (cost=5908.51..6548.43 rows=102 width=265) (actual time=7.446..10.892 rows=26 loops=1)
+        Buffers: shared hit=4422
+        ->  Nested Loop  (cost=5908.38..6519.08 rows=102 width=492) (actual time=7.434..10.852 rows=26 loops=1)
+              Buffers: shared hit=4412
+              ->  Gather Merge  (cost=5908.09..5919.97 rows=102 width=484) (actual time=7.406..10.774 rows=26 loops=1)
+                    Workers Planned: 2
+                    Workers Launched: 2
+                    Buffers: shared hit=4334
+                    ->  Sort  (cost=4908.07..4908.17 rows=42 width=484) (actual time=3.942..3.951 rows=9 loops=3)
+                          Sort Key: a.created_at DESC, a.event_id DESC
+                          Sort Method: quicksort  Memory: 65kB
+                          Buffers: shared hit=4334
+                          Worker 0:  Sort Method: quicksort  Memory: 25kB
+                          Worker 1:  Sort Method: quicksort  Memory: 25kB
+                          ->  Parallel Seq Scan on audit_events a  (cost=0.00..4906.93 rows=42 width=484) (actual time=1.553..3.896 rows=17 loops=3)
+                                Filter: ((ROW(created_at, event_id) < ROW('2024-10-16 17:21:00-03'::timestamp with time zone, '112'::smallint)) AND (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[])))
+                                Rows Removed by Filter: 20293
+                                Buffers: shared hit=4304
+              ->  Index Scan using support_tickets_pkey on support_tickets t  (cost=0.29..5.87 rows=1 width=12) (actual time=0.002..0.002 rows=1 loops=26)
+                    Index Cond: (ticket_id = a.ticket_id)
+                    Buffers: shared hit=78
+        ->  Index Scan using app_users_pkey on app_users u  (cost=0.14..0.27 rows=1 width=18) (actual time=0.000..0.000 rows=0 loops=26)
+              Index Cond: (user_id = a.actor_user_id)
+              Buffers: shared hit=10
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.262 ms
+Execution Time: 10.950 ms

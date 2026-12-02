@@ -1,0 +1,34 @@
+-- ticket (Ticket, workspace, trace)
+-- scale 1m, parameters {'ticket_id': 41667}
+
+SELECT t.ticket_id, t.customer_id, t.order_id, t.conversation_id, t.created_at, t.decided_at, t.respond_by,
+       t.channel, t.intent::text AS intent, t.remedy_requested::text AS remedy_requested,
+       t.status::text AS status, t.outcome::text AS outcome, t.remedy_granted::text AS remedy_granted,
+       t.refund_kind::text AS refund_kind, t.refund_amount, t.attested_unused, t.attested_packaging,
+       t.escalation_code, t.decided_by, d.display_name AS decided_by_name,
+       c.full_name AS customer_name, c.city, c.state
+FROM support_tickets t
+JOIN customers c USING (customer_id)
+LEFT JOIN app_users d ON d.user_id = t.decided_by
+WHERE t.ticket_id = %(ticket_id)s
+
+Nested Loop  (cost=8.74..18.10 rows=1 width=310) (actual time=0.027..0.035 rows=1 loops=1)
+  Buffers: shared hit=8
+  ->  Hash Right Join  (cost=8.32..9.63 rows=1 width=111) (actual time=0.020..0.028 rows=1 loops=1)
+        Hash Cond: (d.user_id = t.decided_by)
+        Buffers: shared hit=4
+        ->  Seq Scan on app_users d  (cost=0.00..1.25 rows=25 width=18) (actual time=0.004..0.006 rows=25 loops=1)
+              Buffers: shared hit=1
+        ->  Hash  (cost=8.30..8.30 rows=1 width=97) (actual time=0.011..0.011 rows=1 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=3
+              ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.29..8.30 rows=1 width=97) (actual time=0.008..0.009 rows=1 loops=1)
+                    Index Cond: (ticket_id = 41667)
+                    Buffers: shared hit=3
+  ->  Index Scan using customers_pkey on customers c  (cost=0.42..8.44 rows=1 width=35) (actual time=0.004..0.004 rows=1 loops=1)
+        Index Cond: (customer_id = t.customer_id)
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=16
+Planning Time: 0.236 ms
+Execution Time: 0.061 ms

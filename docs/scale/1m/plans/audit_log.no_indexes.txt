@@ -1,0 +1,38 @@
+-- audit_log, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=7037.97..7041.01 rows=26 width=265) (actual time=25.350..29.853 rows=26 loops=1)
+  Buffers: shared hit=5466
+  ->  Gather Merge  (cost=7037.97..9421.64 rows=20430 width=265) (actual time=25.349..29.848 rows=26 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=5466
+        ->  Sort  (cost=6037.95..6063.49 rows=10215 width=265) (actual time=21.259..21.269 rows=20 loops=3)
+              Sort Key: a.created_at DESC, a.event_id DESC
+              Sort Method: top-N heapsort  Memory: 38kB
+              Buffers: shared hit=5466
+              Worker 0:  Sort Method: top-N heapsort  Memory: 38kB
+              Worker 1:  Sort Method: top-N heapsort  Memory: 38kB
+              ->  Hash Left Join  (cost=759.69..5746.80 rows=10215 width=265) (actual time=6.193..18.876 rows=8133 loops=3)
+                    Hash Cond: (a.actor_user_id = u.user_id)
+                    Buffers: shared hit=5378
+                    ->  Hash Join  (cost=758.13..5564.95 rows=10215 width=492) (actual time=6.009..15.406 rows=8133 loops=3)
+                          Hash Cond: (a.ticket_id = t.ticket_id)
+                          Buffers: shared hit=5315
+                          ->  Parallel Seq Scan on audit_events a  (cost=0.00..4780.00 rows=10215 width=484) (actual time=0.011..6.869 rows=8133 loops=3)
+                                Filter: (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[]))
+                                Rows Removed by Filter: 12177
+                                Buffers: shared hit=4304
+                          ->  Hash  (cost=506.39..506.39 rows=20139 width=12) (actual time=5.853..5.853 rows=20139 loops=3)
+                                Buckets: 32768  Batches: 1  Memory Usage: 1120kB
+                                Buffers: shared hit=915
+                                ->  Seq Scan on support_tickets t  (cost=0.00..506.39 rows=20139 width=12) (actual time=0.024..2.946 rows=20139 loops=3)
+                                      Buffers: shared hit=915
+                    ->  Hash  (cost=1.25..1.25 rows=25 width=18) (actual time=0.046..0.046 rows=25 loops=3)
+                          Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                          Buffers: shared hit=3
+                          ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.035..0.039 rows=25 loops=3)
+                                Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.261 ms
+Execution Time: 29.902 ms

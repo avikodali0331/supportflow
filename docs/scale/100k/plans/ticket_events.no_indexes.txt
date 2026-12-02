@@ -1,0 +1,20 @@
+-- ticket_events, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=515.41..515.43 rows=7 width=541) (actual time=0.780..0.782 rows=7 loops=1)
+  Sort Key: a.created_at, a.event_id
+  Sort Method: quicksort  Memory: 29kB
+  Buffers: shared hit=435
+  ->  Nested Loop Left Join  (cost=0.00..515.31 rows=7 width=541) (actual time=0.029..0.773 rows=7 loops=1)
+        Join Filter: (u.user_id = a.actor_user_id)
+        Rows Removed by Join Filter: 175
+        Buffers: shared hit=435
+        ->  Seq Scan on audit_events a  (cost=0.00..511.34 rows=7 width=495) (actual time=0.014..0.741 rows=7 loops=1)
+              Filter: (ticket_id = 40009)
+              Rows Removed by Filter: 6180
+              Buffers: shared hit=434
+        ->  Materialize  (cost=0.00..1.38 rows=25 width=22) (actual time=0.001..0.003 rows=25 loops=7)
+              Buffers: shared hit=1
+              ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=22) (actual time=0.003..0.006 rows=25 loops=1)
+                    Buffers: shared hit=1
+Planning Time: 0.108 ms
+Execution Time: 0.803 ms

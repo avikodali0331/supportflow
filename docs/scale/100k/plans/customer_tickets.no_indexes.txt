@@ -1,0 +1,29 @@
+-- customer_tickets, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=57.07..190.39 rows=8 width=187) (actual time=0.220..0.266 rows=8 loops=1)
+  Buffers: shared hit=79
+  ->  Result  (cost=57.07..190.39 rows=8 width=187) (actual time=0.219..0.264 rows=8 loops=1)
+        Buffers: shared hit=79
+        ->  Sort  (cost=57.07..57.09 rows=8 width=155) (actual time=0.195..0.196 rows=8 loops=1)
+              Sort Key: t.created_at DESC
+              Sort Method: quicksort  Memory: 26kB
+              Buffers: shared hit=31
+              ->  Seq Scan on support_tickets t  (cost=0.00..56.95 rows=8 width=155) (actual time=0.008..0.187 rows=8 loops=1)
+                    Filter: (customer_id = '72'::smallint)
+                    Rows Removed by Filter: 2055
+                    Buffers: shared hit=31
+        SubPlan 1
+          ->  Aggregate  (cost=16.62..16.63 rows=1 width=32) (actual time=0.008..0.008 rows=1 loops=8)
+                Buffers: shared hit=48
+                ->  Nested Loop  (cost=0.58..16.62 rows=1 width=19) (actual time=0.006..0.007 rows=1 loops=8)
+                      Buffers: shared hit=48
+                      ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.31 rows=1 width=6) (actual time=0.003..0.003 rows=1 loops=8)
+                            Index Cond: (order_id = t.order_id)
+                            Buffers: shared hit=24
+                      ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=21) (actual time=0.002..0.002 rows=1 loops=8)
+                            Index Cond: (product_id = oi.product_id)
+                            Buffers: shared hit=24
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.193 ms
+Execution Time: 0.295 ms

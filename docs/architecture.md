@@ -45,7 +45,7 @@ compute size pinned so autoscaling does not distort timings.
 | Support | `conversations`, `messages`, `support_tickets`, `ticket_evidence` | Long text lives in its own tables so large tables stay narrow; evidence is metadata only. |
 | Refunds | `refund_items`, `refund_transactions` | Approval is separate from execution; unique idempotency key stops duplicate retries. |
 | Policy | `policies`, `policy_versions`, `policy_precedence` | Windows and limits are data, so a manager's edit changes engine behavior. |
-| Vectors | `policy_embeddings`, `ticket_embeddings` | `vector(768)` with HNSW indexes. |
+| Vectors | `policy_embeddings`, `ticket_embeddings` | `vector(768)` for policies, `halfvec(768)` for tickets; exact search (no HNSW, see `docs/scale-report.md`). |
 | Audit | `audit_events` | Append-only: policy versions, reason codes, rule trace (JSONB), actor. |
 | AI telemetry | `llm_calls` | Model, purpose, latency and tokens per call. |
 
@@ -108,9 +108,11 @@ exactly what the pages run.
 
 ## 7. Scale and benchmark harness
 
-Runs each page query at 10K / 100K / 1M, saves `EXPLAIN (ANALYZE, BUFFERS)` output and
-timings to CSV, compares index variants (including ones that did not help), runs a
-concurrent duplicate-refund test, and compares pgvector HNSW against exact search.
+`supportflow/bench`, results in `docs/scale/`, write-up in `docs/scale-report.md`. Runs each
+page query at 10K / 100K / 1M, saves `EXPLAIN (ANALYZE, BUFFERS)` output and timings to CSV,
+removes each index to measure what it is worth, tries candidate indexes (including ones that
+did not help), compares pgvector HNSW against exact search, times full page loads, and runs
+the duplicate-refund race and concurrent decisions.
 
 ## 8. Testing
 

@@ -1,0 +1,36 @@
+-- ticket (Ticket, workspace, trace)
+-- scale 10k, parameters {'ticket_id': 40104}
+
+SELECT t.ticket_id, t.customer_id, t.order_id, t.conversation_id, t.created_at, t.decided_at, t.respond_by,
+       t.channel, t.intent::text AS intent, t.remedy_requested::text AS remedy_requested,
+       t.status::text AS status, t.outcome::text AS outcome, t.remedy_granted::text AS remedy_granted,
+       t.refund_kind::text AS refund_kind, t.refund_amount, t.attested_unused, t.attested_packaging,
+       t.escalation_code, t.decided_by, d.display_name AS decided_by_name,
+       c.full_name AS customer_name, c.city, c.state
+FROM support_tickets t
+JOIN customers c USING (customer_id)
+LEFT JOIN app_users d ON d.user_id = t.decided_by
+WHERE t.ticket_id = %(ticket_id)s
+
+Nested Loop  (cost=7.46..16.53 rows=1 width=310) (actual time=0.046..0.108 rows=1 loops=1)
+  Buffers: shared hit=9
+  ->  Merge Right Join  (cost=7.18..8.20 rows=1 width=111) (actual time=0.038..0.099 rows=1 loops=1)
+        Merge Cond: (d.user_id = t.decided_by)
+        Buffers: shared hit=6
+        ->  Index Scan using app_users_pkey on app_users d  (cost=0.14..12.51 rows=25 width=18) (actual time=0.005..0.006 rows=3 loops=1)
+              Buffers: shared hit=2
+        ->  Sort  (cost=7.05..7.05 rows=1 width=97) (actual time=0.030..0.030 rows=1 loops=1)
+              Sort Key: t.decided_by
+              Sort Method: quicksort  Memory: 25kB
+              Buffers: shared hit=4
+              ->  Seq Scan on support_tickets t  (cost=0.00..7.04 rows=1 width=97) (actual time=0.016..0.024 rows=1 loops=1)
+                    Filter: (ticket_id = 40104)
+                    Rows Removed by Filter: 242
+                    Buffers: shared hit=4
+  ->  Index Scan using customers_pkey on customers c  (cost=0.28..8.30 rows=1 width=35) (actual time=0.005..0.005 rows=1 loops=1)
+        Index Cond: (customer_id = t.customer_id)
+        Buffers: shared hit=3
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.257 ms
+Execution Time: 0.141 ms

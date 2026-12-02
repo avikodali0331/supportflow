@@ -10,6 +10,9 @@
 --   * orders (status), orders (purchased_at) alone: no page filters all orders by these; the
 --     customer's own orders are always reached through customer_id first.
 --   * policy_embeddings: ~20 rows; an exact scan beats any vector index.
+--   * ticket_embeddings (HNSW): similar-ticket search scans exactly. The generated history
+--     repeats wordings, and hundreds of identical vectors break the HNSW graph (recall@5 0.91
+--     at 1M orders, and some queries return too few rows). See docs/scale-report.md.
 
 -- My orders (customer): WHERE customer_id = $1 ORDER BY purchased_at DESC.
 -- Also serves the customer-history counts on the agent workspace.
@@ -41,6 +44,6 @@ CREATE INDEX messages_conversation ON messages (conversation_id, created_at);
 CREATE INDEX ticket_notes_ticket ON ticket_notes (ticket_id, created_at);
 CREATE INDEX ticket_evidence_ticket ON ticket_evidence (ticket_id);
 
--- Similar past tickets (agent workspace): ORDER BY embedding <=> $1 LIMIT 5.
--- Cosine distance; Gemini embeddings are normalized before storage.
-CREATE INDEX ticket_embeddings_hnsw ON ticket_embeddings USING hnsw (embedding vector_cosine_ops);
+-- Refunded amount per order line (request form) and the foreign key to order_items.
+-- Without it every line scans all of ticket_items (2.4 ms at 1M orders, against 0.06 ms).
+CREATE INDEX ticket_items_order_line ON ticket_items (order_id, line_no);

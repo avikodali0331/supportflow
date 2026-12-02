@@ -175,7 +175,9 @@ ORDER BY p.code
 
 POLICY_HISTORY = """
 SELECT v.version, v.is_active, v.created_at, v.params, u.display_name AS created_by,
-       (SELECT count(*) FROM audit_events a WHERE a.policy_version_ids @> ARRAY[v.policy_version_id]) AS decisions
+       (SELECT count(*) FROM audit_events a
+        WHERE a.policy_codes @> ARRAY[p.code]                  -- narrows through the GIN index
+          AND a.policy_version_ids @> ARRAY[v.policy_version_id]) AS decisions
 FROM policy_versions v JOIN policies p USING (policy_id) LEFT JOIN app_users u ON u.user_id = v.created_by
 WHERE p.code = %(code)s ORDER BY v.version DESC
 """
@@ -191,6 +193,10 @@ ORDER BY r.is_active DESC, r.precedence_id
 
 # Decision events only (not 'received', 'recheck' or payouts). Keyset pagination on
 # (created_at, event_id), which audit_events_recent serves; policy filter uses the GIN index.
+# The number search finds the tickets first (ARRAY(...) runs once, through the ticket and
+# order indexes), then their events through audit_events_ticket. Written as
+# `ticket_id = N OR order_id = N` it spans two tables, so no index applies and the planner
+# walks every decision (24 ms at 1M orders, against 0.12 ms; docs/scale-report.md).
 AUDIT_LOG = """
 SELECT a.event_id, a.created_at, a.ticket_id, t.order_id, t.intent::text AS intent, a.action,
        a.governing_policy_code, a.policy_codes, a.reason_codes, a.actor_user_id, u.display_name AS actor,
@@ -203,7 +209,8 @@ WHERE a.action = ANY(%(actions)s)
   AND (%(policy)s::text IS NULL OR a.policy_codes @> ARRAY[%(policy)s::text])
   AND (%(by)s::text IS NULL OR (%(by)s = 'rules') = (a.actor_user_id IS NULL))
   AND (%(agent_outcome)s::text IS NULL OR a.action <> 'agent_decision' OR a.rule_trace->>'decision' = %(agent_outcome)s)
-  AND (%(number)s::integer IS NULL OR a.ticket_id = %(number)s OR t.order_id = %(number)s)
+  AND (%(number)s::integer IS NULL OR a.ticket_id = ANY (ARRAY(
+        SELECT ticket_id FROM support_tickets WHERE ticket_id = %(number)s OR order_id = %(number)s)))
   AND (%(before_ts)s::timestamptz IS NULL OR (a.created_at, a.event_id) < (%(before_ts)s, %(before_id)s))
 ORDER BY a.created_at DESC, a.event_id DESC
 LIMIT %(limit)s

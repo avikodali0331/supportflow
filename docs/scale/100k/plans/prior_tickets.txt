@@ -1,0 +1,27 @@
+-- prior_tickets (Every decision)
+-- scale 100k, parameters {'order_id': 123132, 'exclude': None}
+
+SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
+       t.created_at, t.refund_kind::text AS refund_kind, t.refund_amount, t.decided_at,
+       array(SELECT ti.line_no FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS lines
+FROM support_tickets t
+WHERE t.order_id = %(order_id)s AND t.ticket_id IS DISTINCT FROM %(exclude)s::integer
+ORDER BY t.created_at, t.ticket_id
+
+Sort  (cost=21.35..21.36 rows=3 width=186) (actual time=0.040..0.041 rows=3 loops=1)
+  Sort Key: t.created_at, t.ticket_id
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=11
+  ->  Index Scan using support_tickets_order on support_tickets t  (cost=0.28..21.33 rows=3 width=186) (actual time=0.024..0.034 rows=3 loops=1)
+        Index Cond: (order_id = 123132)
+        Filter: (ticket_id IS DISTINCT FROM NULL::integer)
+        Buffers: shared hit=11
+        SubPlan 1
+          ->  Index Only Scan using ticket_items_pkey on ticket_items ti  (cost=0.28..4.29 rows=1 width=2) (actual time=0.004..0.004 rows=1 loops=3)
+                Index Cond: (ticket_id = t.ticket_id)
+                Heap Fetches: 0
+                Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.110 ms
+Execution Time: 0.060 ms

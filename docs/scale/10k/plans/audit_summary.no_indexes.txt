@@ -1,0 +1,8 @@
+-- audit_summary, scale 10k, WITHOUT the indexes in db/indexes.sql
+
+Aggregate  (cost=75.81..75.82 rows=1 width=32) (actual time=0.318..0.319 rows=1 loops=1)
+  Buffers: shared hit=50
+  ->  Seq Scan on audit_events  (cost=0.00..57.12 rows=712 width=19) (actual time=0.007..0.096 rows=712 loops=1)
+        Buffers: shared hit=50
+Planning Time: 0.102 ms
+Execution Time: 0.350 ms

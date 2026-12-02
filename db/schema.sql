@@ -306,11 +306,14 @@ CREATE TABLE refund_transactions (
 CREATE UNIQUE INDEX refund_transactions_one_success
     ON refund_transactions (ticket_id) WHERE status = 'succeeded';
 
--- Embeddings of each ticket's request text, for "similar past tickets" (HNSW index in indexes.sql).
+-- Embeddings of each ticket's request text, for "similar past tickets" (exact scan, no index).
+-- halfvec (2-byte floats): 1.5 KB per row stays inside the row, where a 3 KB vector(768) is
+-- moved out to TOAST. At 1M orders that is 32 MB instead of 81 MB and a 3x faster scan, with
+-- the same nearest tickets (docs/scale-report.md).
 CREATE TABLE ticket_embeddings (
     ticket_id   integer PRIMARY KEY REFERENCES support_tickets ON DELETE CASCADE,
     model       text NOT NULL,
-    embedding   vector(768) NOT NULL,
+    embedding   halfvec(768) NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 

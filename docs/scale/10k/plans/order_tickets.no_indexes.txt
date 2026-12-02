@@ -1,0 +1,12 @@
+-- order_tickets, scale 10k, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=7.09..7.09 rows=2 width=146) (actual time=0.058..0.059 rows=2 loops=1)
+  Sort Key: created_at
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=4
+  ->  Seq Scan on support_tickets t  (cost=0.00..7.08 rows=2 width=146) (actual time=0.024..0.050 rows=2 loops=1)
+        Filter: (order_id = 102233)
+        Rows Removed by Filter: 241
+        Buffers: shared hit=4
+Planning Time: 0.114 ms
+Execution Time: 0.081 ms

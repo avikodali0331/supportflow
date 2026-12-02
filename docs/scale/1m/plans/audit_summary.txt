@@ -1,0 +1,22 @@
+-- audit_summary (Audit log)
+-- scale 1m, parameters {'since': datetime.datetime(2027, 1, 13, 23, 55, 2, 683824, tzinfo=zoneinfo.ZoneInfo(key='America/Sao_Paulo'))}
+
+SELECT count(*) FILTER (WHERE action IN ('auto_approve', 'auto_deny', 'auto_answer')) AS by_rules,
+       count(*) FILTER (WHERE action = 'agent_decision') AS by_agents,
+       count(*) FILTER (WHERE action = 'escalate') AS escalations,
+       count(*) FILTER (WHERE created_at >= %(since)s AND action IN ('auto_approve', 'auto_deny', 'auto_answer',
+                                                                      'agent_decision')) AS last_7_days
+FROM audit_events
+
+Finalize Aggregate  (cost=6224.51..6224.52 rows=1 width=32) (actual time=11.703..15.663 rows=1 loops=1)
+  Buffers: shared hit=4304
+  ->  Gather  (cost=6224.28..6224.49 rows=2 width=32) (actual time=11.507..15.653 rows=3 loops=1)
+        Workers Planned: 2
+        Workers Launched: 2
+        Buffers: shared hit=4304
+        ->  Partial Aggregate  (cost=5224.28..5224.29 rows=1 width=32) (actual time=7.783..7.784 rows=1 loops=3)
+              Buffers: shared hit=4304
+              ->  Parallel Seq Scan on audit_events  (cost=0.00..4557.87 rows=25387 width=19) (actual time=0.010..2.952 rows=20309 loops=3)
+                    Buffers: shared hit=4304
+Planning Time: 0.080 ms
+Execution Time: 15.704 ms

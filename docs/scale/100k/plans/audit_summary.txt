@@ -1,0 +1,16 @@
+-- audit_summary (Audit log)
+-- scale 100k, parameters {'since': datetime.datetime(2027, 1, 13, 23, 53, 27, 125900, tzinfo=zoneinfo.ZoneInfo(key='America/Sao_Paulo'))}
+
+SELECT count(*) FILTER (WHERE action IN ('auto_approve', 'auto_deny', 'auto_answer')) AS by_rules,
+       count(*) FILTER (WHERE action = 'agent_decision') AS by_agents,
+       count(*) FILTER (WHERE action = 'escalate') AS escalations,
+       count(*) FILTER (WHERE created_at >= %(since)s AND action IN ('auto_approve', 'auto_deny', 'auto_answer',
+                                                                      'agent_decision')) AS last_7_days
+FROM audit_events
+
+Aggregate  (cost=658.28..658.29 rows=1 width=32) (actual time=1.933..1.934 rows=1 loops=1)
+  Buffers: shared hit=434
+  ->  Seq Scan on audit_events  (cost=0.00..495.87 rows=6187 width=19) (actual time=0.007..0.471 rows=6187 loops=1)
+        Buffers: shared hit=434
+Planning Time: 0.064 ms
+Execution Time: 1.957 ms

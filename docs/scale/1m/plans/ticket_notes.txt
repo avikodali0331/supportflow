@@ -1,0 +1,26 @@
+-- ticket_notes (Ticket, workspace, trace)
+-- scale 1m, parameters {'ticket_id': 41667}
+
+SELECT n.note_id, n.kind, n.body, n.created_at, u.display_name AS author, u.role::text AS author_role
+FROM ticket_notes n LEFT JOIN app_users u ON u.user_id = n.author_user_id
+WHERE n.ticket_id = %(ticket_id)s ORDER BY n.created_at, n.note_id
+
+Sort  (cost=13.47..13.48 rows=3 width=221) (actual time=0.039..0.040 rows=6 loops=1)
+  Sort Key: n.created_at, n.note_id
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=6
+  ->  Hash Left Join  (cost=1.85..13.45 rows=3 width=221) (actual time=0.027..0.033 rows=6 loops=1)
+        Hash Cond: (n.author_user_id = u.user_id)
+        Buffers: shared hit=6
+        ->  Index Scan using ticket_notes_ticket on ticket_notes n  (cost=0.29..11.86 rows=3 width=179) (actual time=0.008..0.012 rows=6 loops=1)
+              Index Cond: (ticket_id = 41667)
+              Buffers: shared hit=5
+        ->  Hash  (cost=1.25..1.25 rows=25 width=22) (actual time=0.014..0.015 rows=25 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 10kB
+              Buffers: shared hit=1
+              ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=22) (actual time=0.005..0.010 rows=25 loops=1)
+                    Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.132 ms
+Execution Time: 0.058 ms

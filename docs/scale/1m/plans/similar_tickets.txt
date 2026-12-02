@@ -1,0 +1,96 @@
+-- similar_tickets (Agent workspace): exact pgvector scan, grouped by wording
+-- scale 1m, parameters {'ticket_id': 40000, 'k': 4}
+
+WITH me AS (SELECT e.embedding, e.model, t.intent FROM ticket_embeddings e
+            JOIN support_tickets t USING (ticket_id) WHERE ticket_id = %(ticket_id)s),
+near AS (                              -- same request type only: more relevant, and fewer vectors to read
+    SELECT e.ticket_id, e.embedding <=> me.embedding AS distance
+    FROM ticket_embeddings e JOIN support_tickets s USING (ticket_id) CROSS JOIN me
+    WHERE e.model = me.model AND e.ticket_id <> %(ticket_id)s AND s.intent = me.intent
+),
+groups AS (
+    SELECT n.distance, max(n.ticket_id) AS ticket_id, count(*) AS tickets,
+           count(*) FILTER (WHERE t.outcome = 'approved') AS approved,
+           count(*) FILTER (WHERE t.outcome = 'denied') AS denied,
+           count(*) FILTER (WHERE t.decided_by IS NOT NULL) AS by_agents
+    FROM near n JOIN support_tickets t USING (ticket_id)
+    WHERE t.status = 'resolved'
+    GROUP BY n.distance                -- identical wording, identical vector, identical distance
+    ORDER BY n.distance
+    LIMIT %(k)s
+)
+SELECT g.ticket_id, t.intent::text, t.status::text, t.outcome::text, 1 - g.distance,
+       g.tickets, g.approved, g.denied, g.by_agents,
+       (SELECT body FROM ticket_notes WHERE ticket_id = g.ticket_id AND kind = 'customer_request'
+        ORDER BY note_id LIMIT 1)
+FROM groups g JOIN support_tickets t USING (ticket_id)
+ORDER BY g.distance
+
+Nested Loop  (cost=6095.00..6175.60 rows=4 width=180) (actual time=22.271..22.299 rows=4 loops=1)
+  Buffers: shared hit=4672
+  ->  Limit  (cost=6094.71..6094.72 rows=4 width=44) (actual time=22.236..22.240 rows=4 loops=1)
+        Buffers: shared hit=4648
+        ->  Sort  (cost=6094.71..6105.82 rows=4443 width=44) (actual time=22.234..22.238 rows=4 loops=1)
+              Sort Key: ((e.embedding <=> e_1.embedding))
+              Sort Method: top-N heapsort  Memory: 25kB
+              Buffers: shared hit=4648
+              ->  HashAggregate  (cost=5972.53..6028.07 rows=4443 width=44) (actual time=20.999..21.735 rows=4089 loops=1)
+                    Group Key: (e.embedding <=> e_1.embedding)
+                    Batches: 1  Memory Usage: 977kB
+                    Buffers: shared hit=4648
+                    ->  Nested Loop  (cost=1405.32..5883.67 rows=4443 width=20) (actual time=9.945..19.293 rows=6049 loops=1)
+                          Join Filter: (e.model = e_1.model)
+                          Buffers: shared hit=4648
+                          ->  Index Scan using ticket_embeddings_pkey on ticket_embeddings e_1  (cost=0.29..8.30 rows=1 width=1567) (actual time=0.007..0.010 rows=1 loops=1)
+                                Index Cond: (ticket_id = 40000)
+                                Buffers: shared hit=3
+                          ->  Hash Join  (cost=1405.04..5808.72 rows=4443 width=1579) (actual time=9.933..16.995 rows=6049 loops=1)
+                                Hash Cond: (e.ticket_id = s.ticket_id)
+                                Buffers: shared hit=4645
+                                ->  Seq Scan on ticket_embeddings e  (cost=0.00..4283.74 rows=20138 width=1567) (actual time=0.007..4.411 rows=20138 loops=1)
+                                      Filter: (ticket_id <> 40000)
+                                      Rows Removed by Filter: 1
+                                      Buffers: shared hit=4032
+                                ->  Hash  (cost=1349.50..1349.50 rows=4443 width=20) (actual time=9.913..9.915 rows=6050 loops=1)
+                                      Buckets: 8192  Batches: 1  Memory Usage: 348kB
+                                      Buffers: shared hit=613
+                                      ->  Hash Join  (cost=673.51..1349.50 rows=4443 width=20) (actual time=4.493..9.103 rows=6050 loops=1)
+                                            Hash Cond: (t_1.ticket_id = s.ticket_id)
+                                            Buffers: shared hit=613
+                                            ->  Seq Scan on support_tickets t_1  (cost=0.00..556.74 rows=19953 width=12) (actual time=0.004..2.503 rows=19953 loops=1)
+                                                  Filter: (status = 'resolved'::ticket_status)
+                                                  Rows Removed by Filter: 186
+                                                  Buffers: shared hit=305
+                                            ->  Hash  (cost=617.46..617.46 rows=4484 width=8) (actual time=4.477..4.479 rows=6050 loops=1)
+                                                  Buckets: 8192  Batches: 1  Memory Usage: 301kB
+                                                  Buffers: shared hit=308
+                                                  ->  Hash Join  (cost=8.32..617.46 rows=4484 width=8) (actual time=0.016..3.825 rows=6050 loops=1)
+                                                        Hash Cond: (s.intent = t_2.intent)
+                                                        Buffers: shared hit=308
+                                                        ->  Seq Scan on support_tickets s  (cost=0.00..506.39 rows=20139 width=8) (actual time=0.003..1.117 rows=20139 loops=1)
+                                                              Buffers: shared hit=305
+                                                        ->  Hash  (cost=8.30..8.30 rows=1 width=8) (actual time=0.009..0.010 rows=1 loops=1)
+                                                              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                              Buffers: shared hit=3
+                                                              ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t_2  (cost=0.29..8.30 rows=1 width=8) (actual time=0.005..0.006 rows=1 loops=1)
+                                                                    Index Cond: (ticket_id = 40000)
+                                                                    Buffers: shared hit=3
+  ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.29..8.30 rows=1 width=16) (actual time=0.006..0.006 rows=1 loops=4)
+        Index Cond: (ticket_id = (max(e.ticket_id)))
+        Buffers: shared hit=12
+  SubPlan 1
+    ->  Limit  (cost=11.88..11.89 rows=1 width=148) (actual time=0.006..0.006 rows=1 loops=4)
+          Buffers: shared hit=12
+          ->  Sort  (cost=11.88..11.89 rows=1 width=148) (actual time=0.006..0.006 rows=1 loops=4)
+                Sort Key: ticket_notes.note_id
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=12
+                ->  Index Scan using ticket_notes_ticket on ticket_notes  (cost=0.29..11.87 rows=1 width=148) (actual time=0.003..0.004 rows=1 loops=4)
+                      Index Cond: (ticket_id = (max(e.ticket_id)))
+                      Filter: (kind = 'customer_request'::text)
+                      Rows Removed by Filter: 1
+                      Buffers: shared hit=12
+Planning:
+  Buffers: shared hit=36
+Planning Time: 0.925 ms
+Execution Time: 22.405 ms

@@ -1,0 +1,59 @@
+-- customer_orders_page2, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=18923.40..26963.81 rows=11 width=340) (actual time=25.784..34.065 rows=11 loops=1)
+  Buffers: shared hit=3080 read=8153
+  ->  Nested Loop Left Join  (cost=18923.40..28425.70 rows=13 width=340) (actual time=25.783..34.058 rows=11 loops=1)
+        Buffers: shared hit=3080 read=8153
+        ->  Nested Loop Left Join  (cost=18536.04..23389.60 rows=13 width=248) (actual time=25.240..29.490 rows=11 loops=1)
+              Buffers: shared hit=2453 read=8153
+              ->  Nested Loop  (cost=18148.69..18353.82 rows=13 width=208) (actual time=24.633..25.108 rows=11 loops=1)
+                    Buffers: shared hit=1826 read=8153
+                    ->  Gather Merge  (cost=18131.75..18133.26 rows=13 width=40) (actual time=24.559..24.745 rows=11 loops=1)
+                          Workers Planned: 2
+                          Workers Launched: 2
+                          Buffers: shared hit=1717 read=8153
+                          ->  Sort  (cost=17131.72..17131.74 rows=5 width=40) (actual time=20.659..20.662 rows=29 loops=3)
+                                Sort Key: o.purchased_at DESC, o.order_id DESC
+                                Sort Method: quicksort  Memory: 28kB
+                                Buffers: shared hit=1717 read=8153
+                                Worker 0:  Sort Method: quicksort  Memory: 27kB
+                                Worker 1:  Sort Method: quicksort  Memory: 27kB
+                                ->  Parallel Seq Scan on orders o  (cost=0.00..17131.67 rows=5 width=40) (actual time=0.294..20.593 rows=45 loops=3)
+                                      Filter: ((customer_id = '29145'::smallint) AND (ROW(purchased_at, order_id) < ROW('2026-12-03 14:26:39-03'::timestamp with time zone, 1024999)))
+                                      Rows Removed by Filter: 333289
+                                      Buffers: shared hit=1687 read=8153
+                    ->  Aggregate  (cost=16.95..16.96 rows=1 width=168) (actual time=0.030..0.031 rows=1 loops=11)
+                          Buffers: shared hit=109
+                          ->  Nested Loop Left Join  (cost=0.86..16.91 rows=1 width=50) (actual time=0.018..0.020 rows=1 loops=11)
+                                Buffers: shared hit=109
+                                ->  Nested Loop  (cost=0.72..16.75 rows=1 width=33) (actual time=0.015..0.016 rows=1 loops=11)
+                                      Buffers: shared hit=83
+                                      ->  Index Scan using order_items_pkey on order_items oi  (cost=0.43..8.45 rows=1 width=18) (actual time=0.008..0.009 rows=1 loops=11)
+                                            Index Cond: (order_id = o.order_id)
+                                            Buffers: shared hit=44
+                                      ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.004..0.004 rows=1 loops=13)
+                                            Index Cond: (product_id = oi.product_id)
+                                            Buffers: shared hit=39
+                                ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.002..0.002 rows=1 loops=13)
+                                      Index Cond: (category_id = p.category_id)
+                                      Buffers: shared hit=26
+              ->  Aggregate  (cost=387.35..387.36 rows=1 width=40) (actual time=0.397..0.397 rows=1 loops=11)
+                    Buffers: shared hit=627
+                    ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.29..387.34 rows=1 width=14) (actual time=0.395..0.395 rows=0 loops=11)
+                          Index Cond: (order_id = o.order_id)
+                          Filter: (refund_amount IS NOT NULL)
+                          Buffers: shared hit=627
+        ->  Limit  (cost=387.36..387.37 rows=1 width=76) (actual time=0.412..0.412 rows=0 loops=11)
+              Buffers: shared hit=627
+              ->  Sort  (cost=387.36..387.37 rows=1 width=76) (actual time=0.411..0.411 rows=0 loops=11)
+                    Sort Key: t_1.created_at DESC
+                    Sort Method: quicksort  Memory: 25kB
+                    Buffers: shared hit=627
+                    ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t_1  (cost=0.29..387.35 rows=1 width=76) (actual time=0.407..0.407 rows=0 loops=11)
+                          Index Cond: (order_id = o.order_id)
+                          Filter: (customer_id = o.customer_id)
+                          Buffers: shared hit=627
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.426 ms
+Execution Time: 34.162 ms

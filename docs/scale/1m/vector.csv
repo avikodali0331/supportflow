@@ -1,0 +1,5 @@
+scale,method,samples,median_ms,max_ms,recall_at_5,queries_with_full_recall,queries_with_too_few_rows
+1m,exact,30,18.18,21.5,1.0,30,0
+1m,hnsw_40,30,2.2,4.26,0.913,26,4
+1m,hnsw_400,30,4.27,5.77,0.92,27,3
+1m,hnsw_wording,30,2.17,3.7,0.987,28,0

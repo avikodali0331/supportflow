@@ -1,0 +1,50 @@
+-- audit_log_agents (Audit log): filtered to agent decisions
+-- scale 10k, parameters {'actions': ['auto_approve', 'auto_deny', 'auto_answer', 'escalate', 'agent_decision', 'evidence_requested', 'verification_requested'], 'agent_outcome': None, 'policy': None, 'by': 'agent', 'number': None, 'before_ts': None, 'before_id': None, 'limit': 26}
+
+SELECT a.event_id, a.created_at, a.ticket_id, t.order_id, t.intent::text AS intent, a.action,
+       a.governing_policy_code, a.policy_codes, a.reason_codes, a.actor_user_id, u.display_name AS actor,
+       a.rule_trace->>'decision' AS agent_outcome, a.rule_trace->>'refund_amount' AS refund_amount,
+       a.rule_trace->>'remedy' AS agent_remedy, a.rule_trace->>'file_from' AS file_from
+FROM audit_events a
+JOIN support_tickets t USING (ticket_id)
+LEFT JOIN app_users u ON u.user_id = a.actor_user_id
+WHERE a.action = ANY(%(actions)s)
+  AND (%(policy)s::text IS NULL OR a.policy_codes @> ARRAY[%(policy)s::text])
+  AND (%(by)s::text IS NULL OR (%(by)s = 'rules') = (a.actor_user_id IS NULL))
+  AND (%(agent_outcome)s::text IS NULL OR a.action <> 'agent_decision' OR a.rule_trace->>'decision' = %(agent_outcome)s)
+  AND (%(number)s::integer IS NULL OR a.ticket_id = ANY (ARRAY(
+        SELECT ticket_id FROM support_tickets WHERE ticket_id = %(number)s OR order_id = %(number)s)))
+  AND (%(before_ts)s::timestamptz IS NULL OR (a.created_at, a.event_id) < (%(before_ts)s, %(before_id)s))
+ORDER BY a.created_at DESC, a.event_id DESC
+LIMIT %(limit)s
+
+Limit  (cost=75.62..75.69 rows=26 width=266) (actual time=0.228..0.231 rows=26 loops=1)
+  Buffers: shared hit=55
+  ->  Sort  (cost=75.62..75.69 rows=28 width=266) (actual time=0.227..0.229 rows=26 loops=1)
+        Sort Key: a.created_at DESC, a.event_id DESC
+        Sort Method: quicksort  Memory: 31kB
+        Buffers: shared hit=55
+        ->  Hash Left Join  (cost=11.03..74.95 rows=28 width=266) (actual time=0.092..0.214 rows=31 loops=1)
+              Hash Cond: (a.actor_user_id = u.user_id)
+              Buffers: shared hit=55
+              ->  Hash Join  (cost=9.47..72.89 rows=28 width=490) (actual time=0.079..0.187 rows=31 loops=1)
+                    Hash Cond: (a.ticket_id = t.ticket_id)
+                    Buffers: shared hit=54
+                    ->  Seq Scan on audit_events a  (cost=0.00..63.35 rows=28 width=482) (actual time=0.017..0.116 rows=31 loops=1)
+                          Filter: ((actor_user_id IS NOT NULL) AND (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[])))
+                          Rows Removed by Filter: 681
+                          Buffers: shared hit=50
+                    ->  Hash  (cost=6.43..6.43 rows=243 width=12) (actual time=0.060..0.060 rows=243 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 19kB
+                          Buffers: shared hit=4
+                          ->  Seq Scan on support_tickets t  (cost=0.00..6.43 rows=243 width=12) (actual time=0.003..0.032 rows=243 loops=1)
+                                Buffers: shared hit=4
+              ->  Hash  (cost=1.25..1.25 rows=25 width=18) (actual time=0.008..0.008 rows=25 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.002..0.004 rows=25 loops=1)
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=15
+Planning Time: 0.267 ms
+Execution Time: 0.253 ms

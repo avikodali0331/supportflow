@@ -1,0 +1,13 @@
+scale,page,path,status,median_ms,p95_ms,bytes
+10k,My orders,/orders,200,16.0,21.7,12337
+10k,My tickets,/tickets,200,10.1,16.3,3888
+10k,Request form,/orders/102233/help,200,16.6,21.3,8318
+10k,Ticket,/tickets/40104,200,36.6,55.2,3788
+10k,Agent queue,/agent/queue,200,15.7,30.2,2134
+10k,Agent workspace,/agent/tickets/40104,200,29.7,32.0,6505
+10k,Audit log,/audit,200,19.1,22.1,16185
+10k,"Audit log, POL-09",/audit?policy=POL-09,200,15.1,16.7,11255
+10k,"Audit log, oldest page",/audit?after=2025-08-05T07%3A14%3A00-,200,15.9,16.9,15902
+10k,"Audit log, order search",/audit?number=102233,200,13.9,25.8,4311
+10k,Decision trace,/audit/tickets/40104,200,28.5,43.9,7624
+10k,Policies,/manager/policies/POL-08,200,15.5,27.4,10004

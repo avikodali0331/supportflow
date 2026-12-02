@@ -1,0 +1,17 @@
+-- prior_tickets, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Sort  (cost=68.26..68.27 rows=3 width=186) (actual time=0.076..0.076 rows=3 loops=1)
+  Sort Key: t.created_at, t.ticket_id
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=16
+  ->  Index Scan using support_tickets_ticket_id_order_id_key on support_tickets t  (cost=0.28..68.23 rows=3 width=186) (actual time=0.035..0.070 rows=3 loops=1)
+        Index Cond: (order_id = 123132)
+        Filter: (ticket_id IS DISTINCT FROM NULL::integer)
+        Buffers: shared hit=16
+        SubPlan 1
+          ->  Index Only Scan using ticket_items_pkey on ticket_items ti  (cost=0.28..4.29 rows=1 width=2) (actual time=0.003..0.003 rows=1 loops=3)
+                Index Cond: (ticket_id = t.ticket_id)
+                Heap Fetches: 0
+                Buffers: shared hit=7
+Planning Time: 0.093 ms
+Execution Time: 0.095 ms

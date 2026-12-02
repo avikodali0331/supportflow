@@ -1,0 +1,22 @@
+-- queue_counts (Agent queue)
+-- scale 100k, parameters {}
+
+SELECT escalation_code, count(*) FROM support_tickets WHERE status = 'escalated' GROUP BY 1 ORDER BY 2 DESC
+
+Sort  (cost=8.18..8.18 rows=1 width=24) (actual time=0.010..0.011 rows=0 loops=1)
+  Sort Key: (count(*)) DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=1
+  ->  GroupAggregate  (cost=8.15..8.17 rows=1 width=24) (actual time=0.007..0.007 rows=0 loops=1)
+        Group Key: escalation_code
+        Buffers: shared hit=1
+        ->  Sort  (cost=8.15..8.15 rows=1 width=16) (actual time=0.006..0.007 rows=0 loops=1)
+              Sort Key: escalation_code
+              Sort Method: quicksort  Memory: 25kB
+              Buffers: shared hit=1
+              ->  Index Scan using support_tickets_escalated_queue on support_tickets  (cost=0.12..8.14 rows=1 width=16) (actual time=0.004..0.004 rows=0 loops=1)
+                    Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=1
+Planning Time: 0.086 ms
+Execution Time: 0.029 ms

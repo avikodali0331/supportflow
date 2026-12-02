@@ -1,0 +1,14 @@
+-- lock_order (Every decision): SELECT ... FOR UPDATE
+-- scale 10k, parameters {'order_id': 102233}
+
+SELECT order_id, customer_id, status::text AS status, purchased_at, shipped_at,
+       delivered_at, last_tracking_at, estimated_delivery_date
+FROM orders WHERE order_id = %(order_id)s FOR UPDATE
+
+LockRows  (cost=0.29..8.32 rows=1 width=82) (actual time=0.025..0.026 rows=1 loops=1)
+  Buffers: shared hit=5
+  ->  Index Scan using orders_pkey on orders  (cost=0.29..8.31 rows=1 width=82) (actual time=0.015..0.016 rows=1 loops=1)
+        Index Cond: (order_id = 102233)
+        Buffers: shared hit=3
+Planning Time: 0.063 ms
+Execution Time: 0.043 ms

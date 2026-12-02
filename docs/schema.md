@@ -239,7 +239,7 @@ placeholder data, built the indexes and measured (PostgreSQL 17.12 + pgvector):
 | **Database** | | | | **279 MB** |
 
 `orders` comes to about 77 bytes per row, as designed. Support tables, audit events and
-~20K 768-dimension embeddings (~60 MB plus the HNSW index) should bring the full database
+~20K 768-dimension embeddings (32 MB as `halfvec`, see `docs/scale-report.md`) should bring the full database
 to roughly 450 MB, within Neon's 1 GB free plan.
 
 The real full build (see `docs/data-pipeline.md`) measured 308.7 MB for the commerce data

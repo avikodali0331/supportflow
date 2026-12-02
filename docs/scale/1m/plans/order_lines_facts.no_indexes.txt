@@ -1,0 +1,19 @@
+-- order_lines_facts, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Nested Loop Left Join  (cost=0.86..16.92 rows=1 width=78) (actual time=0.018..0.022 rows=2 loops=1)
+  Buffers: shared hit=14
+  ->  Nested Loop  (cost=0.72..16.75 rows=1 width=33) (actual time=0.013..0.016 rows=2 loops=1)
+        Buffers: shared hit=10
+        ->  Index Scan using order_items_pkey on order_items oi  (cost=0.43..8.45 rows=1 width=18) (actual time=0.008..0.009 rows=2 loops=1)
+              Index Cond: (order_id = 117381)
+              Buffers: shared hit=4
+        ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.002..0.002 rows=1 loops=2)
+              Index Cond: (product_id = oi.product_id)
+              Buffers: shared hit=6
+  ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.002..0.002 rows=1 loops=2)
+        Index Cond: (category_id = p.category_id)
+        Buffers: shared hit=4
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.184 ms
+Execution Time: 0.040 ms

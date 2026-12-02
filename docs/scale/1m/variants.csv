@@ -1,0 +1,495 @@
+variant,index,index_mb,build_s,case,exec_ms,plan_ms,rows,shared_hit,shared_read,scans
+baseline,,,,customer_orders,0.262,0.353,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+baseline,,,,customer_orders_page2,0.278,0.394,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+baseline,,,,customer_tickets,0.142,0.238,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+baseline,,,,order_for_customer,0.032,0.067,1,4,0,Index Scan orders (orders_pkey)
+baseline,,,,order_lines,0.072,0.332,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+baseline,,,,order_tickets,0.044,0.078,3,5,0,Index Scan support_tickets (support_tickets_order)
+baseline,,,,ticket,0.065,0.247,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+baseline,,,,ticket_notes,0.059,0.138,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+baseline,,,,ticket_events,0.07,0.158,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+baseline,,,,queue,0.408,0.52,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+baseline,,,,queue_counts,0.052,0.088,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+baseline,,,,customer_history,0.106,0.197,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+baseline,,,,latest_engine_decision,0.044,0.114,1,7,0,Index Scan audit_events (audit_events_ticket)
+baseline,,,,similar_tickets,24.303,0.955,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+baseline,,,,audit_log,0.215,0.329,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+baseline,,,,audit_log_policy,0.709,0.336,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+baseline,,,,audit_log_agents,0.227,0.455,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+baseline,,,,audit_log_number,0.101,0.32,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+baseline,,,,audit_log_deep,0.184,0.303,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+baseline,,,,audit_log_deep_offset,41.136,0.347,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+baseline,,,,audit_summary,14.537,0.073,1,4304,0,Seq Scan audit_events
+baseline,,,,active_policies,0.081,0.212,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+baseline,,,,policy_history,5.578,0.212,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+baseline,,,,lock_order,0.046,0.064,1,6,0,Index Scan orders (orders_pkey)
+baseline,,,,order_lines_facts,0.039,0.18,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+baseline,,,,prior_tickets,0.063,0.106,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,orders_customer_recent,,,customer_orders,26.242,0.419,11,588,9497,Seq Scan orders; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,orders_customer_recent,,,customer_orders_page2,28.504,0.389,11,825,9209,Seq Scan orders; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,orders_customer_recent,,,customer_tickets,0.155,0.218,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,orders_customer_recent,,,order_for_customer,0.033,0.067,1,4,0,Index Scan orders (orders_pkey)
+without,orders_customer_recent,,,order_lines,0.08,0.336,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,orders_customer_recent,,,order_tickets,0.041,0.079,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,orders_customer_recent,,,ticket,0.062,0.237,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,orders_customer_recent,,,ticket_notes,0.064,0.195,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,orders_customer_recent,,,ticket_events,0.061,0.139,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,orders_customer_recent,,,queue,0.284,0.407,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,orders_customer_recent,,,queue_counts,0.047,0.086,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,orders_customer_recent,,,customer_history,28.557,0.186,1,931,8921,Seq Scan orders; Index Scan support_tickets (support_tickets_customer_recent)
+without,orders_customer_recent,,,latest_engine_decision,0.047,0.112,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,orders_customer_recent,,,similar_tickets,24.909,1.211,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,orders_customer_recent,,,audit_log,0.309,0.387,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,orders_customer_recent,,,audit_log_policy,1.185,0.421,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,orders_customer_recent,,,audit_log_agents,0.36,0.514,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,orders_customer_recent,,,audit_log_number,0.179,0.383,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,orders_customer_recent,,,audit_log_deep,0.179,0.39,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,orders_customer_recent,,,audit_log_deep_offset,47.922,0.391,26,5300,166,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,orders_customer_recent,,,audit_summary,21.272,0.082,1,4298,6,Seq Scan audit_events
+without,orders_customer_recent,,,active_policies,0.107,0.359,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,orders_customer_recent,,,policy_history,7.876,0.243,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,orders_customer_recent,,,lock_order,0.056,0.11,1,6,0,Index Scan orders (orders_pkey)
+without,orders_customer_recent,,,order_lines_facts,0.048,0.214,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,orders_customer_recent,,,prior_tickets,0.099,0.172,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,support_tickets_order,,,customer_orders,5.799,0.383,11,846,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan support_tickets (support_tickets_customer_recent)
+without,support_tickets_order,,,customer_orders_page2,5.698,0.511,11,854,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan support_tickets (support_tickets_customer_recent)
+without,support_tickets_order,,,customer_tickets,0.179,0.278,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,support_tickets_order,,,order_for_customer,0.042,0.088,1,4,0,Index Scan orders (orders_pkey)
+without,support_tickets_order,,,order_lines,0.086,0.368,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,support_tickets_order,,,order_tickets,0.466,0.085,3,60,0,Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,support_tickets_order,,,ticket,0.072,0.273,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,support_tickets_order,,,ticket_notes,0.071,0.185,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,support_tickets_order,,,ticket_events,0.079,0.278,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,support_tickets_order,,,queue,0.504,0.781,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,support_tickets_order,,,queue_counts,0.068,0.099,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,support_tickets_order,,,customer_history,0.157,0.231,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,support_tickets_order,,,latest_engine_decision,0.06,0.148,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,support_tickets_order,,,similar_tickets,40.927,1.262,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,support_tickets_order,,,audit_log,0.445,0.621,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_order,,,audit_log_policy,1.244,0.595,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_order,,,audit_log_agents,0.366,0.777,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_order,,,audit_log_number,0.988,0.719,3,84,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,support_tickets_order,,,audit_log_deep,0.265,0.514,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_order,,,audit_log_deep_offset,124.707,0.634,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,support_tickets_order,,,audit_summary,35.271,0.124,1,4304,0,Seq Scan audit_events
+without,support_tickets_order,,,active_policies,0.156,0.392,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,support_tickets_order,,,policy_history,12.934,0.518,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,support_tickets_order,,,lock_order,0.067,0.096,1,6,0,Index Scan orders (orders_pkey)
+without,support_tickets_order,,,order_lines_facts,0.079,0.26,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,support_tickets_order,,,prior_tickets,0.684,0.173,3,67,0,Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Only Scan ticket_items (ticket_items_pkey)
+without,support_tickets_customer_recent,,,customer_orders,0.407,0.564,11,174,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order)
+without,support_tickets_customer_recent,,,customer_orders_page2,0.498,0.567,11,182,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order)
+without,support_tickets_customer_recent,,,customer_tickets,1.933,0.253,8,367,0,Seq Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,support_tickets_customer_recent,,,order_for_customer,0.052,0.089,1,4,0,Index Scan orders (orders_pkey)
+without,support_tickets_customer_recent,,,order_lines,0.132,0.482,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,support_tickets_customer_recent,,,order_tickets,0.062,0.1,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,support_tickets_customer_recent,,,ticket,0.107,0.386,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,support_tickets_customer_recent,,,ticket_notes,0.087,0.185,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,support_tickets_customer_recent,,,ticket_events,0.105,0.167,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,support_tickets_customer_recent,,,queue,0.438,0.917,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,support_tickets_customer_recent,,,queue_counts,0.085,0.114,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,support_tickets_customer_recent,,,customer_history,9.129,0.249,1,1225,0,Index Only Scan orders (orders_customer_recent); Seq Scan support_tickets
+without,support_tickets_customer_recent,,,latest_engine_decision,0.131,0.139,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,support_tickets_customer_recent,,,similar_tickets,40.885,1.609,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,support_tickets_customer_recent,,,audit_log,0.355,0.402,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_customer_recent,,,audit_log_policy,0.892,0.507,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_customer_recent,,,audit_log_agents,0.439,0.661,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_customer_recent,,,audit_log_number,0.238,0.485,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,support_tickets_customer_recent,,,audit_log_deep,0.197,0.507,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_customer_recent,,,audit_log_deep_offset,53.516,0.416,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,support_tickets_customer_recent,,,audit_summary,18.477,0.103,1,4304,0,Seq Scan audit_events
+without,support_tickets_customer_recent,,,active_policies,0.096,0.244,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,support_tickets_customer_recent,,,policy_history,6.814,0.427,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,support_tickets_customer_recent,,,lock_order,0.046,0.067,1,6,0,Index Scan orders (orders_pkey)
+without,support_tickets_customer_recent,,,order_lines_facts,0.047,0.204,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,support_tickets_customer_recent,,,prior_tickets,0.077,0.26,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,support_tickets_escalated_queue,,,customer_orders,0.283,0.467,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,support_tickets_escalated_queue,,,customer_orders_page2,0.282,0.41,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,support_tickets_escalated_queue,,,customer_tickets,0.153,0.22,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,support_tickets_escalated_queue,,,order_for_customer,0.035,0.083,1,4,0,Index Scan orders (orders_pkey)
+without,support_tickets_escalated_queue,,,order_lines,0.086,0.55,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,support_tickets_escalated_queue,,,order_tickets,0.045,0.083,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,support_tickets_escalated_queue,,,ticket,0.07,0.266,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,support_tickets_escalated_queue,,,ticket_notes,0.071,0.267,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,support_tickets_escalated_queue,,,ticket_events,0.068,0.15,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,support_tickets_escalated_queue,,,queue,2.228,0.435,7,506,0,Seq Scan support_tickets; Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,support_tickets_escalated_queue,,,queue_counts,2.269,0.087,3,305,0,Seq Scan support_tickets
+without,support_tickets_escalated_queue,,,customer_history,0.123,0.19,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,support_tickets_escalated_queue,,,latest_engine_decision,0.046,0.112,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,support_tickets_escalated_queue,,,similar_tickets,29.306,1.091,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,support_tickets_escalated_queue,,,audit_log,0.263,0.508,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_escalated_queue,,,audit_log_policy,0.821,0.382,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_escalated_queue,,,audit_log_agents,0.241,0.357,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_escalated_queue,,,audit_log_number,0.136,0.375,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,support_tickets_escalated_queue,,,audit_log_deep,0.216,0.492,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,support_tickets_escalated_queue,,,audit_log_deep_offset,59.584,0.394,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,support_tickets_escalated_queue,,,audit_summary,20.276,0.081,1,4304,0,Seq Scan audit_events
+without,support_tickets_escalated_queue,,,active_policies,0.091,0.247,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,support_tickets_escalated_queue,,,policy_history,6.541,0.225,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,support_tickets_escalated_queue,,,lock_order,0.051,0.084,1,6,0,Index Scan orders (orders_pkey)
+without,support_tickets_escalated_queue,,,order_lines_facts,0.054,0.202,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,support_tickets_escalated_queue,,,prior_tickets,0.072,0.116,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,audit_events_ticket,,,customer_orders,0.348,0.482,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_ticket,,,customer_orders_page2,0.29,0.375,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_ticket,,,customer_tickets,0.142,0.213,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,audit_events_ticket,,,order_for_customer,0.035,0.074,1,4,0,Index Scan orders (orders_pkey)
+without,audit_events_ticket,,,order_lines,0.08,0.352,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,audit_events_ticket,,,order_tickets,0.045,0.08,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,audit_events_ticket,,,ticket,0.067,0.257,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,audit_events_ticket,,,ticket_notes,0.061,0.145,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,audit_events_ticket,,,ticket_events,8.338,0.218,8,4305,0,Seq Scan audit_events; Seq Scan app_users
+without,audit_events_ticket,,,queue,65.788,0.464,7,30308,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Seq Scan audit_events; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,audit_events_ticket,,,queue_counts,0.059,0.098,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,audit_events_ticket,,,customer_history,0.111,0.214,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_ticket,,,latest_engine_decision,23.063,0.112,1,4304,0,Seq Scan audit_events
+without,audit_events_ticket,,,similar_tickets,41.648,1.556,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,audit_events_ticket,,,audit_log,0.282,0.34,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_ticket,,,audit_log_policy,1.193,0.494,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_ticket,,,audit_log_agents,0.264,0.42,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_ticket,,,audit_log_number,22.871,0.665,3,4351,0,Bitmap Heap Scan support_tickets; Seq Scan audit_events; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,audit_events_ticket,,,audit_log_deep,0.268,0.429,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_ticket,,,audit_log_deep_offset,65.48,0.416,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,audit_events_ticket,,,audit_summary,23.905,0.12,1,4304,0,Seq Scan audit_events
+without,audit_events_ticket,,,active_policies,0.101,0.323,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,audit_events_ticket,,,policy_history,8.228,0.481,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,audit_events_ticket,,,lock_order,0.051,0.087,1,6,0,Index Scan orders (orders_pkey)
+without,audit_events_ticket,,,order_lines_facts,0.06,0.218,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,audit_events_ticket,,,prior_tickets,0.105,0.157,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,audit_events_recent,,,customer_orders,0.417,0.399,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_recent,,,customer_orders_page2,0.324,0.432,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_recent,,,customer_tickets,0.215,0.225,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,audit_events_recent,,,order_for_customer,0.046,0.079,1,4,0,Index Scan orders (orders_pkey)
+without,audit_events_recent,,,order_lines,0.126,0.692,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,audit_events_recent,,,order_tickets,0.05,0.11,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,audit_events_recent,,,ticket,0.097,0.593,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,audit_events_recent,,,ticket_notes,0.069,0.153,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,audit_events_recent,,,ticket_events,0.097,0.309,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,audit_events_recent,,,queue,0.569,0.899,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,audit_events_recent,,,queue_counts,0.08,0.137,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,audit_events_recent,,,customer_history,0.126,0.209,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_recent,,,latest_engine_decision,0.063,0.152,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,audit_events_recent,,,similar_tickets,40.697,1.722,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,audit_events_recent,,,audit_log,48.607,0.455,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,audit_events_recent,,,audit_log_policy,11.135,0.371,26,1571,0,Bitmap Heap Scan audit_events; Seq Scan support_tickets; Index Scan app_users (app_users_pkey)
+without,audit_events_recent,,,audit_log_agents,14.876,0.422,26,4478,0,Seq Scan audit_events; Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_recent,,,audit_log_number,0.111,0.495,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,audit_events_recent,,,audit_log_deep,0.979,0.328,26,353,0,Index Scan audit_events (audit_events_ticket); Index Scan app_users (app_users_pkey); Index Scan support_tickets (support_tickets_pkey)
+without,audit_events_recent,,,audit_log_deep_offset,49.135,0.343,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,audit_events_recent,,,audit_summary,16.076,0.072,1,4304,0,Seq Scan audit_events
+without,audit_events_recent,,,active_policies,0.093,0.321,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,audit_events_recent,,,policy_history,7.264,0.222,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,audit_events_recent,,,lock_order,0.045,0.07,1,6,0,Index Scan orders (orders_pkey)
+without,audit_events_recent,,,order_lines_facts,0.066,0.207,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,audit_events_recent,,,prior_tickets,0.075,0.14,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,audit_events_policy_codes,,,customer_orders,0.308,0.612,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_policy_codes,,,customer_orders_page2,0.344,0.375,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_policy_codes,,,customer_tickets,0.15,0.204,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,audit_events_policy_codes,,,order_for_customer,0.034,0.093,1,4,0,Index Scan orders (orders_pkey)
+without,audit_events_policy_codes,,,order_lines,0.085,0.465,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,audit_events_policy_codes,,,order_tickets,0.048,0.239,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,audit_events_policy_codes,,,ticket,0.067,0.262,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,audit_events_policy_codes,,,ticket_notes,0.068,0.144,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,audit_events_policy_codes,,,ticket_events,0.078,0.153,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,audit_events_policy_codes,,,queue,0.296,1.189,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,audit_events_policy_codes,,,queue_counts,0.054,0.09,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,audit_events_policy_codes,,,customer_history,0.119,0.409,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,audit_events_policy_codes,,,latest_engine_decision,0.058,0.112,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,audit_events_policy_codes,,,similar_tickets,30.951,1.092,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,audit_events_policy_codes,,,audit_log,0.287,0.421,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_policy_codes,,,audit_log_policy,0.72,0.343,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_policy_codes,,,audit_log_agents,0.223,0.344,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_policy_codes,,,audit_log_number,0.121,0.395,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,audit_events_policy_codes,,,audit_log_deep,0.158,0.4,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,audit_events_policy_codes,,,audit_log_deep_offset,46.818,0.334,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,audit_events_policy_codes,,,audit_summary,16.957,0.082,1,4304,0,Seq Scan audit_events
+without,audit_events_policy_codes,,,active_policies,0.095,0.257,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,audit_events_policy_codes,,,policy_history,23.282,0.217,1,4307,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan audit_events
+without,audit_events_policy_codes,,,lock_order,0.042,0.069,1,6,0,Index Scan orders (orders_pkey)
+without,audit_events_policy_codes,,,order_lines_facts,0.045,0.203,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,audit_events_policy_codes,,,prior_tickets,0.07,0.121,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,messages_conversation,,,customer_orders,0.349,0.382,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,messages_conversation,,,customer_orders_page2,0.27,0.465,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,messages_conversation,,,customer_tickets,0.147,0.206,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,messages_conversation,,,order_for_customer,0.034,0.075,1,4,0,Index Scan orders (orders_pkey)
+without,messages_conversation,,,order_lines,0.083,0.335,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,messages_conversation,,,order_tickets,0.045,0.086,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,messages_conversation,,,ticket,0.07,0.308,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,messages_conversation,,,ticket_notes,0.066,0.14,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,messages_conversation,,,ticket_events,0.072,0.183,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,messages_conversation,,,queue,0.304,0.449,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,messages_conversation,,,queue_counts,0.054,0.09,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,messages_conversation,,,customer_history,0.103,0.191,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,messages_conversation,,,latest_engine_decision,0.046,0.12,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,messages_conversation,,,similar_tickets,27.091,1.103,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,messages_conversation,,,audit_log,0.24,0.325,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,messages_conversation,,,audit_log_policy,0.974,0.6,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,messages_conversation,,,audit_log_agents,0.24,0.365,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,messages_conversation,,,audit_log_number,0.116,0.402,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,messages_conversation,,,audit_log_deep,0.156,0.37,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,messages_conversation,,,audit_log_deep_offset,47.158,0.364,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,messages_conversation,,,audit_summary,26.691,0.121,1,4304,0,Seq Scan audit_events
+without,messages_conversation,,,active_policies,0.156,0.375,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,messages_conversation,,,policy_history,8.603,0.267,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,messages_conversation,,,lock_order,0.052,0.09,1,6,0,Index Scan orders (orders_pkey)
+without,messages_conversation,,,order_lines_facts,0.068,0.381,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,messages_conversation,,,prior_tickets,0.097,0.277,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,ticket_notes_ticket,,,customer_orders,0.308,0.498,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_notes_ticket,,,customer_orders_page2,0.353,0.46,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_notes_ticket,,,customer_tickets,0.175,0.226,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,ticket_notes_ticket,,,order_for_customer,0.047,0.102,1,4,0,Index Scan orders (orders_pkey)
+without,ticket_notes_ticket,,,order_lines,0.149,0.497,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,ticket_notes_ticket,,,order_tickets,0.051,0.092,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,ticket_notes_ticket,,,ticket,0.089,0.345,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,ticket_notes_ticket,,,ticket_notes,5.681,0.185,6,1353,0,Seq Scan ticket_notes; Seq Scan app_users
+without,ticket_notes_ticket,,,ticket_events,0.079,0.237,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,ticket_notes_ticket,,,queue,147.695,0.604,7,28517,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Seq Scan ticket_notes
+without,ticket_notes_ticket,,,queue_counts,0.061,0.111,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,ticket_notes_ticket,,,customer_history,0.159,0.229,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_notes_ticket,,,latest_engine_decision,0.051,0.135,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,ticket_notes_ticket,,,similar_tickets,66.984,1.754,4,10068,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan ticket_notes
+without,ticket_notes_ticket,,,audit_log,0.291,0.537,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_notes_ticket,,,audit_log_policy,0.829,0.471,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_notes_ticket,,,audit_log_agents,0.379,0.576,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_notes_ticket,,,audit_log_number,0.167,0.414,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,ticket_notes_ticket,,,audit_log_deep,0.184,0.404,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_notes_ticket,,,audit_log_deep_offset,62.969,0.459,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,ticket_notes_ticket,,,audit_summary,18.232,0.085,1,4304,0,Seq Scan audit_events
+without,ticket_notes_ticket,,,active_policies,0.108,0.341,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,ticket_notes_ticket,,,policy_history,7.025,0.225,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,ticket_notes_ticket,,,lock_order,0.048,0.1,1,6,0,Index Scan orders (orders_pkey)
+without,ticket_notes_ticket,,,order_lines_facts,0.073,0.255,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,ticket_notes_ticket,,,prior_tickets,0.072,0.121,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,ticket_evidence_ticket,,,customer_orders,0.321,0.439,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_evidence_ticket,,,customer_orders_page2,0.312,0.429,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_evidence_ticket,,,customer_tickets,0.249,0.224,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,ticket_evidence_ticket,,,order_for_customer,0.045,0.084,1,4,0,Index Scan orders (orders_pkey)
+without,ticket_evidence_ticket,,,order_lines,0.111,0.549,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,ticket_evidence_ticket,,,order_tickets,0.095,0.217,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,ticket_evidence_ticket,,,ticket,0.084,0.294,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,ticket_evidence_ticket,,,ticket_notes,0.072,0.161,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,ticket_evidence_ticket,,,ticket_events,0.098,0.208,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,ticket_evidence_ticket,,,queue,0.322,0.675,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,ticket_evidence_ticket,,,queue_counts,0.066,0.102,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,ticket_evidence_ticket,,,customer_history,0.112,0.269,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_evidence_ticket,,,latest_engine_decision,0.049,0.131,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,ticket_evidence_ticket,,,similar_tickets,29.371,1.219,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,ticket_evidence_ticket,,,audit_log,0.284,0.424,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_evidence_ticket,,,audit_log_policy,0.724,0.375,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_evidence_ticket,,,audit_log_agents,0.248,0.361,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_evidence_ticket,,,audit_log_number,0.121,0.375,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,ticket_evidence_ticket,,,audit_log_deep,0.159,0.348,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_evidence_ticket,,,audit_log_deep_offset,47.506,0.391,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,ticket_evidence_ticket,,,audit_summary,20.164,0.089,1,4304,0,Seq Scan audit_events
+without,ticket_evidence_ticket,,,active_policies,0.127,0.281,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,ticket_evidence_ticket,,,policy_history,8.254,0.266,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,ticket_evidence_ticket,,,lock_order,0.044,0.074,1,6,0,Index Scan orders (orders_pkey)
+without,ticket_evidence_ticket,,,order_lines_facts,0.044,0.203,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,ticket_evidence_ticket,,,prior_tickets,0.068,0.112,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,ticket_items_order_line,,,customer_orders,0.293,0.527,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_items_order_line,,,customer_orders_page2,0.292,0.442,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_items_order_line,,,customer_tickets,0.151,0.205,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,ticket_items_order_line,,,order_for_customer,0.044,0.094,1,4,0,Index Scan orders (orders_pkey)
+without,ticket_items_order_line,,,order_lines,3.097,0.497,2,193,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Seq Scan ticket_items; Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,ticket_items_order_line,,,order_tickets,0.043,0.079,3,5,0,Index Scan support_tickets (support_tickets_order)
+without,ticket_items_order_line,,,ticket,0.067,0.257,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,ticket_items_order_line,,,ticket_notes,0.064,0.157,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+without,ticket_items_order_line,,,ticket_events,0.079,0.276,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+without,ticket_items_order_line,,,queue,0.317,0.477,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+without,ticket_items_order_line,,,queue_counts,0.055,0.09,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+without,ticket_items_order_line,,,customer_history,0.108,0.199,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+without,ticket_items_order_line,,,latest_engine_decision,0.062,0.184,1,7,0,Index Scan audit_events (audit_events_ticket)
+without,ticket_items_order_line,,,similar_tickets,27.668,1.258,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+without,ticket_items_order_line,,,audit_log,0.247,0.424,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_items_order_line,,,audit_log_policy,0.809,0.369,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_items_order_line,,,audit_log_agents,0.235,0.355,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_items_order_line,,,audit_log_number,0.109,0.368,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,ticket_items_order_line,,,audit_log_deep,0.159,0.355,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ticket_items_order_line,,,audit_log_deep_offset,39.996,0.376,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,ticket_items_order_line,,,audit_summary,17.221,0.078,1,4304,0,Seq Scan audit_events
+without,ticket_items_order_line,,,active_policies,0.092,0.241,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,ticket_items_order_line,,,policy_history,6.242,0.224,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+without,ticket_items_order_line,,,lock_order,0.072,0.081,1,6,0,Index Scan orders (orders_pkey)
+without,ticket_items_order_line,,,order_lines_facts,0.044,0.222,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,ticket_items_order_line,,,prior_tickets,0.07,0.112,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+without,ALL,,,customer_orders,37.657,0.348,11,2651,8633,Seq Scan orders; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,ALL,,,customer_orders_page2,36.85,0.363,11,2984,8249,Seq Scan orders; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,ALL,,,customer_tickets,1.584,0.199,8,367,0,Seq Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+without,ALL,,,order_for_customer,0.036,0.082,1,4,0,Index Scan orders (orders_pkey)
+without,ALL,,,order_lines,2.784,0.339,2,193,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Seq Scan ticket_items; Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,ALL,,,order_tickets,0.437,0.086,3,60,0,Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+without,ALL,,,ticket,0.06,0.209,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+without,ALL,,,ticket_notes,4.08,0.132,6,1353,0,Seq Scan ticket_notes; Seq Scan app_users
+without,ALL,,,ticket_events,10.201,0.14,8,4305,0,Seq Scan audit_events; Seq Scan app_users
+without,ALL,,,queue,181.479,0.37,7,58923,0,Seq Scan support_tickets; Index Scan customers (customers_pkey); Seq Scan audit_events; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Seq Scan ticket_notes
+without,ALL,,,queue_counts,2.071,0.071,3,305,0,Seq Scan support_tickets
+without,ALL,,,customer_history,30.813,0.174,1,3195,7865,Seq Scan orders; Seq Scan support_tickets
+without,ALL,,,latest_engine_decision,17.253,0.092,1,4304,0,Seq Scan audit_events
+without,ALL,,,similar_tickets,43.156,1.228,4,10068,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan ticket_notes
+without,ALL,,,audit_log,29.996,0.261,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,ALL,,,audit_log_policy,14.531,0.263,26,4754,0,Seq Scan audit_events; Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ALL,,,audit_log_agents,10.807,0.247,26,4478,0,Seq Scan audit_events; Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ALL,,,audit_log_number,14.61,0.261,3,4406,0,Bitmap Heap Scan support_tickets; Seq Scan audit_events; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+without,ALL,,,audit_log_deep,10.373,0.246,26,4422,0,Seq Scan audit_events; Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+without,ALL,,,audit_log_deep_offset,41.938,0.279,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+without,ALL,,,audit_summary,14.227,0.069,1,4304,0,Seq Scan audit_events
+without,ALL,,,active_policies,0.082,0.206,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+without,ALL,,,policy_history,21.106,0.255,1,4307,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan audit_events
+without,ALL,,,lock_order,0.054,0.061,1,6,0,Index Scan orders (orders_pkey)
+without,ALL,,,order_lines_facts,0.039,0.18,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+without,ALL,,,prior_tickets,0.487,0.162,3,67,0,Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Only Scan ticket_items (ticket_items_pkey)
+candidate,plain_status,0.15,0.01,customer_orders,0.262,0.379,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,plain_status,0.15,0.01,customer_orders_page2,0.33,0.91,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,plain_status,0.15,0.01,customer_tickets,0.136,0.452,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+candidate,plain_status,0.15,0.01,order_for_customer,0.032,0.072,1,4,0,Index Scan orders (orders_pkey)
+candidate,plain_status,0.15,0.01,order_lines,0.076,0.352,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+candidate,plain_status,0.15,0.01,order_tickets,0.045,0.106,3,5,0,Index Scan support_tickets (support_tickets_order)
+candidate,plain_status,0.15,0.01,ticket,0.065,0.337,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+candidate,plain_status,0.15,0.01,ticket_notes,0.058,0.138,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+candidate,plain_status,0.15,0.01,ticket_events,0.066,0.152,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+candidate,plain_status,0.15,0.01,queue,0.3,0.518,7,205,0,Index Scan support_tickets (bench_tickets_status); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,plain_status,0.15,0.01,queue_counts,0.056,0.106,3,4,0,Index Scan support_tickets (bench_tickets_status)
+candidate,plain_status,0.15,0.01,customer_history,0.101,0.3,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,plain_status,0.15,0.01,latest_engine_decision,0.044,0.117,1,7,0,Index Scan audit_events (audit_events_ticket)
+candidate,plain_status,0.15,0.01,similar_tickets,25.158,1.135,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,plain_status,0.15,0.01,audit_log,0.233,0.324,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,plain_status,0.15,0.01,audit_log_policy,0.738,0.351,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,plain_status,0.15,0.01,audit_log_agents,0.222,0.32,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,plain_status,0.15,0.01,audit_log_number,0.104,0.338,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+candidate,plain_status,0.15,0.01,audit_log_deep,0.139,0.336,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan app_users (app_users_pkey)
+candidate,plain_status,0.15,0.01,audit_log_deep_offset,43.853,0.357,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+candidate,plain_status,0.15,0.01,audit_summary,14.686,0.072,1,4304,0,Seq Scan audit_events
+candidate,plain_status,0.15,0.01,active_policies,0.085,0.267,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+candidate,plain_status,0.15,0.01,policy_history,5.734,0.217,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+candidate,plain_status,0.15,0.01,lock_order,0.046,0.077,1,6,0,Index Scan orders (orders_pkey)
+candidate,plain_status,0.15,0.01,order_lines_facts,0.041,0.205,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+candidate,plain_status,0.15,0.01,prior_tickets,0.064,0.11,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+candidate,audit_action,2.38,0.07,customer_orders,0.263,0.378,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_action,2.38,0.07,customer_orders_page2,0.29,0.428,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_action,2.38,0.07,customer_tickets,0.14,0.201,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+candidate,audit_action,2.38,0.07,order_for_customer,0.032,0.072,1,4,0,Index Scan orders (orders_pkey)
+candidate,audit_action,2.38,0.07,order_lines,0.073,0.348,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+candidate,audit_action,2.38,0.07,order_tickets,0.044,0.084,3,5,0,Index Scan support_tickets (support_tickets_order)
+candidate,audit_action,2.38,0.07,ticket,0.068,0.266,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+candidate,audit_action,2.38,0.07,ticket_notes,0.075,0.152,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+candidate,audit_action,2.38,0.07,ticket_events,0.068,0.154,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+candidate,audit_action,2.38,0.07,queue,0.282,0.45,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,audit_action,2.38,0.07,queue_counts,0.051,0.087,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+candidate,audit_action,2.38,0.07,customer_history,0.097,0.192,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_action,2.38,0.07,latest_engine_decision,0.052,0.241,1,7,0,Index Scan audit_events (audit_events_ticket)
+candidate,audit_action,2.38,0.07,similar_tickets,25.584,1.141,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,audit_action,2.38,0.07,audit_log,0.23,0.368,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_action,2.38,0.07,audit_log_policy,0.842,0.465,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_action,2.38,0.07,audit_log_agents,0.24,0.36,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_action,2.38,0.07,audit_log_number,0.104,0.346,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+candidate,audit_action,2.38,0.07,audit_log_deep,0.148,0.443,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan app_users (app_users_pkey)
+candidate,audit_action,2.38,0.07,audit_log_deep_offset,40.497,0.37,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+candidate,audit_action,2.38,0.07,audit_summary,13.295,0.086,1,305,0,Index Only Scan audit_events (bench_audit_action)
+candidate,audit_action,2.38,0.07,active_policies,0.087,0.243,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+candidate,audit_action,2.38,0.07,policy_history,6.119,0.23,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+candidate,audit_action,2.38,0.07,lock_order,0.046,0.067,1,6,0,Index Scan orders (orders_pkey)
+candidate,audit_action,2.38,0.07,order_lines_facts,0.046,0.197,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+candidate,audit_action,2.38,0.07,prior_tickets,0.068,0.116,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,customer_orders,0.261,0.347,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_recent_tiebreak,1.84,0.03,customer_orders_page2,0.257,0.446,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_recent_tiebreak,1.84,0.03,customer_tickets,0.15,0.293,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,order_for_customer,0.032,0.073,1,4,0,Index Scan orders (orders_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,order_lines,0.079,0.521,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+candidate,audit_recent_tiebreak,1.84,0.03,order_tickets,0.045,0.087,3,5,0,Index Scan support_tickets (support_tickets_order)
+candidate,audit_recent_tiebreak,1.84,0.03,ticket,0.072,0.341,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,ticket_notes,0.066,0.157,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+candidate,audit_recent_tiebreak,1.84,0.03,ticket_events,0.066,0.157,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+candidate,audit_recent_tiebreak,1.84,0.03,queue,0.307,0.472,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,audit_recent_tiebreak,1.84,0.03,queue_counts,0.052,0.092,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+candidate,audit_recent_tiebreak,1.84,0.03,customer_history,0.112,0.336,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_recent_tiebreak,1.84,0.03,latest_engine_decision,0.044,0.16,1,7,0,Index Scan audit_events (audit_events_ticket)
+candidate,audit_recent_tiebreak,1.84,0.03,similar_tickets,26.151,0.951,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,audit_recent_tiebreak,1.84,0.03,audit_log,0.212,0.404,26,89,0,Index Scan audit_events (bench_audit_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,audit_log_policy,0.697,0.311,26,209,0,Index Scan audit_events (bench_audit_recent); Index Scan support_tickets (support_tickets_pkey); Seq Scan app_users
+candidate,audit_recent_tiebreak,1.84,0.03,audit_log_agents,0.194,0.307,26,115,0,Index Scan audit_events (bench_audit_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,audit_log_number,0.12,0.375,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+candidate,audit_recent_tiebreak,1.84,0.03,audit_log_deep,0.134,0.347,26,90,0,Index Scan audit_events (bench_audit_recent); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan app_users (app_users_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,audit_log_deep_offset,40.756,0.447,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+candidate,audit_recent_tiebreak,1.84,0.03,audit_summary,15.049,0.075,1,4304,0,Seq Scan audit_events
+candidate,audit_recent_tiebreak,1.84,0.03,active_policies,0.084,0.223,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+candidate,audit_recent_tiebreak,1.84,0.03,policy_history,6.775,0.285,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+candidate,audit_recent_tiebreak,1.84,0.03,lock_order,0.048,0.073,1,6,0,Index Scan orders (orders_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,order_lines_facts,0.069,0.29,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+candidate,audit_recent_tiebreak,1.84,0.03,prior_tickets,0.065,0.114,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+candidate,audit_version_ids,0.18,0.03,customer_orders,0.263,0.444,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_version_ids,0.18,0.03,customer_orders_page2,0.3,0.364,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_version_ids,0.18,0.03,customer_tickets,0.139,0.202,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+candidate,audit_version_ids,0.18,0.03,order_for_customer,0.033,0.073,1,4,0,Index Scan orders (orders_pkey)
+candidate,audit_version_ids,0.18,0.03,order_lines,0.073,0.378,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+candidate,audit_version_ids,0.18,0.03,order_tickets,0.05,0.084,3,5,0,Index Scan support_tickets (support_tickets_order)
+candidate,audit_version_ids,0.18,0.03,ticket,0.066,0.27,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+candidate,audit_version_ids,0.18,0.03,ticket_notes,0.059,0.161,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+candidate,audit_version_ids,0.18,0.03,ticket_events,0.064,0.154,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+candidate,audit_version_ids,0.18,0.03,queue,0.35,0.458,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,audit_version_ids,0.18,0.03,queue_counts,0.056,0.103,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+candidate,audit_version_ids,0.18,0.03,customer_history,0.102,0.19,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,audit_version_ids,0.18,0.03,latest_engine_decision,0.044,0.123,1,7,0,Index Scan audit_events (audit_events_ticket)
+candidate,audit_version_ids,0.18,0.03,similar_tickets,25.98,1.02,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,audit_version_ids,0.18,0.03,audit_log,0.259,0.361,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_version_ids,0.18,0.03,audit_log_policy,0.767,0.404,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_version_ids,0.18,0.03,audit_log_agents,0.221,0.332,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,audit_version_ids,0.18,0.03,audit_log_number,0.108,0.352,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+candidate,audit_version_ids,0.18,0.03,audit_log_deep,0.145,0.442,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan app_users (app_users_pkey)
+candidate,audit_version_ids,0.18,0.03,audit_log_deep_offset,40.693,0.58,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+candidate,audit_version_ids,0.18,0.03,audit_summary,17.016,0.087,1,4304,0,Seq Scan audit_events
+candidate,audit_version_ids,0.18,0.03,active_policies,0.09,0.233,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+candidate,audit_version_ids,0.18,0.03,policy_history,5.801,0.231,1,3569,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+candidate,audit_version_ids,0.18,0.03,lock_order,0.05,0.07,1,6,0,Index Scan orders (orders_pkey)
+candidate,audit_version_ids,0.18,0.03,order_lines_facts,0.045,0.203,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+candidate,audit_version_ids,0.18,0.03,prior_tickets,0.067,0.174,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+candidate,orders_customer_only,11.54,0.45,customer_orders,2.967,0.505,11,2242,0,Bitmap Heap Scan orders; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,orders_customer_only,11.54,0.45,customer_orders_page2,2.501,0.426,11,2099,0,Bitmap Heap Scan orders; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,orders_customer_only,11.54,0.45,customer_tickets,0.16,0.23,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+candidate,orders_customer_only,11.54,0.45,order_for_customer,0.045,0.091,1,4,0,Index Scan orders (orders_pkey)
+candidate,orders_customer_only,11.54,0.45,order_lines,0.134,0.581,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+candidate,orders_customer_only,11.54,0.45,order_tickets,0.045,0.09,3,5,0,Index Scan support_tickets (support_tickets_order)
+candidate,orders_customer_only,11.54,0.45,ticket,0.069,0.347,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+candidate,orders_customer_only,11.54,0.45,ticket_notes,0.063,0.139,6,6,0,Index Scan ticket_notes (ticket_notes_ticket); Seq Scan app_users
+candidate,orders_customer_only,11.54,0.45,ticket_events,0.065,0.154,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+candidate,orders_customer_only,11.54,0.45,queue,0.281,0.447,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,orders_customer_only,11.54,0.45,queue_counts,0.051,0.091,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+candidate,orders_customer_only,11.54,0.45,customer_history,0.099,0.201,1,17,0,Index Only Scan orders (bench_orders_customer); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,orders_customer_only,11.54,0.45,latest_engine_decision,0.043,0.114,1,7,0,Index Scan audit_events (audit_events_ticket)
+candidate,orders_customer_only,11.54,0.45,similar_tickets,25.183,1.054,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
+candidate,orders_customer_only,11.54,0.45,audit_log,0.237,0.334,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,orders_customer_only,11.54,0.45,audit_log_policy,0.747,0.474,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,orders_customer_only,11.54,0.45,audit_log_agents,0.244,0.331,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,orders_customer_only,11.54,0.45,audit_log_number,0.105,0.334,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+candidate,orders_customer_only,11.54,0.45,audit_log_deep,0.148,0.343,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,orders_customer_only,11.54,0.45,audit_log_deep_offset,40.443,0.346,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+candidate,orders_customer_only,11.54,0.45,audit_summary,14.168,0.073,1,4304,0,Seq Scan audit_events
+candidate,orders_customer_only,11.54,0.45,active_policies,0.086,0.217,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+candidate,orders_customer_only,11.54,0.45,policy_history,5.517,0.222,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+candidate,orders_customer_only,11.54,0.45,lock_order,0.044,0.065,1,6,0,Index Scan orders (orders_pkey)
+candidate,orders_customer_only,11.54,0.45,order_lines_facts,0.039,0.196,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+candidate,orders_customer_only,11.54,0.45,prior_tickets,0.063,0.112,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)
+candidate,notes_ticket_kind,2.02,0.07,customer_orders,0.252,0.351,11,186,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,notes_ticket_kind,2.02,0.07,customer_orders_page2,0.286,0.374,11,194,0,Index Scan orders (orders_customer_recent); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan support_tickets (support_tickets_order); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,notes_ticket_kind,2.02,0.07,customer_tickets,0.137,0.195,8,72,0,Bitmap Heap Scan support_tickets; Index Scan order_items (order_items_pkey); Index Scan products (products_pkey)
+candidate,notes_ticket_kind,2.02,0.07,order_for_customer,0.032,0.072,1,4,0,Index Scan orders (orders_pkey)
+candidate,notes_ticket_kind,2.02,0.07,order_lines,0.074,0.394,2,25,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey); Index Scan ticket_items (ticket_items_order_line); Index Scan support_tickets (support_tickets_ticket_id_order_id_key)
+candidate,notes_ticket_kind,2.02,0.07,order_tickets,0.042,0.082,3,5,0,Index Scan support_tickets (support_tickets_order)
+candidate,notes_ticket_kind,2.02,0.07,ticket,0.062,0.251,1,8,0,Seq Scan app_users; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan customers (customers_pkey)
+candidate,notes_ticket_kind,2.02,0.07,ticket_notes,0.058,0.133,6,10,0,Index Scan ticket_notes (bench_notes_kind); Seq Scan app_users
+candidate,notes_ticket_kind,2.02,0.07,ticket_events,0.062,0.145,8,8,0,Index Scan audit_events (audit_events_ticket); Seq Scan app_users
+candidate,notes_ticket_kind,2.02,0.07,queue,0.257,0.438,7,176,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (bench_notes_kind)
+candidate,notes_ticket_kind,2.02,0.07,queue_counts,0.049,0.086,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
+candidate,notes_ticket_kind,2.02,0.07,customer_history,0.102,0.184,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
+candidate,notes_ticket_kind,2.02,0.07,latest_engine_decision,0.041,0.109,1,7,0,Index Scan audit_events (audit_events_ticket)
+candidate,notes_ticket_kind,2.02,0.07,similar_tickets,23.175,0.973,4,4676,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (bench_notes_kind)
+candidate,notes_ticket_kind,2.02,0.07,audit_log,0.205,0.371,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,notes_ticket_kind,2.02,0.07,audit_log_policy,0.667,0.335,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,notes_ticket_kind,2.02,0.07,audit_log_agents,0.217,0.324,26,159,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,notes_ticket_kind,2.02,0.07,audit_log_number,0.112,0.331,3,29,0,Bitmap Heap Scan support_tickets; Index Scan audit_events (audit_events_ticket); Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Seq Scan app_users
+candidate,notes_ticket_kind,2.02,0.07,audit_log_deep,0.14,0.325,26,97,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
+candidate,notes_ticket_kind,2.02,0.07,audit_log_deep_offset,36.625,0.406,26,5466,0,Seq Scan audit_events; Seq Scan support_tickets; Seq Scan app_users
+candidate,notes_ticket_kind,2.02,0.07,audit_summary,13.95,0.072,1,4304,0,Seq Scan audit_events
+candidate,notes_ticket_kind,2.02,0.07,active_policies,0.081,0.225,10,3,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Seq Scan policy_embeddings
+candidate,notes_ticket_kind,2.02,0.07,policy_history,5.297,0.208,1,3564,0,Seq Scan app_users; Seq Scan policy_versions; Seq Scan policies; Bitmap Heap Scan audit_events
+candidate,notes_ticket_kind,2.02,0.07,lock_order,0.045,0.064,1,6,0,Index Scan orders (orders_pkey)
+candidate,notes_ticket_kind,2.02,0.07,order_lines_facts,0.039,0.187,2,14,0,Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan categories (categories_pkey)
+candidate,notes_ticket_kind,2.02,0.07,prior_tickets,0.061,0.11,3,12,0,Index Scan support_tickets (support_tickets_order); Index Only Scan ticket_items (ticket_items_pkey)

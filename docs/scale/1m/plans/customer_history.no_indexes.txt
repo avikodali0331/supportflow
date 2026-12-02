@@ -1,0 +1,47 @@
+-- customer_history, scale 1m, WITHOUT the indexes in db/indexes.sql
+
+Result  (cost=18527.31..18527.32 rows=1 width=64) (actual time=31.566..31.704 rows=1 loops=1)
+  Buffers: shared hit=3291 read=7769
+  InitPlan 1
+    ->  Finalize Aggregate  (cost=16048.56..16048.57 rows=1 width=8) (actual time=24.934..25.066 rows=1 loops=1)
+          Buffers: shared hit=2071 read=7769
+          ->  Gather  (cost=16048.35..16048.56 rows=2 width=8) (actual time=24.777..25.059 rows=3 loops=1)
+                Workers Planned: 2
+                Workers Launched: 2
+                Buffers: shared hit=2071 read=7769
+                ->  Partial Aggregate  (cost=15048.35..15048.36 rows=1 width=8) (actual time=20.474..20.475 rows=1 loops=3)
+                      Buffers: shared hit=2071 read=7769
+                      ->  Parallel Seq Scan on orders  (cost=0.00..15048.33 rows=6 width=0) (actual time=0.134..20.456 rows=48 loops=3)
+                            Filter: (customer_id = '29145'::smallint)
+                            Rows Removed by Filter: 333285
+                            Buffers: shared hit=2071 read=7769
+  InitPlan 2
+    ->  Aggregate  (cost=607.09..607.10 rows=1 width=8) (actual time=2.153..2.154 rows=1 loops=1)
+          Buffers: shared hit=305
+          ->  Seq Scan on support_tickets  (cost=0.00..607.09 rows=1 width=0) (actual time=2.146..2.146 rows=0 loops=1)
+                Filter: ((refund_amount IS NOT NULL) AND (ticket_id <> 41667) AND (customer_id = '29145'::smallint))
+                Rows Removed by Filter: 20139
+                Buffers: shared hit=305
+  InitPlan 3
+    ->  Aggregate  (cost=607.09..607.10 rows=1 width=32) (actual time=1.352..1.353 rows=1 loops=1)
+          Buffers: shared hit=305
+          ->  Seq Scan on support_tickets support_tickets_1  (cost=0.00..607.09 rows=1 width=6) (actual time=0.926..1.343 rows=1 loops=1)
+                Filter: ((ticket_id <> 41667) AND (customer_id = '29145'::smallint))
+                Rows Removed by Filter: 20138
+                Buffers: shared hit=305
+  InitPlan 4
+    ->  Aggregate  (cost=657.44..657.45 rows=1 width=8) (actual time=1.936..1.936 rows=1 loops=1)
+          Buffers: shared hit=305
+          ->  Seq Scan on support_tickets support_tickets_2  (cost=0.00..657.43 rows=1 width=0) (actual time=1.931..1.931 rows=0 loops=1)
+                Filter: ((ticket_id <> 41667) AND (customer_id = '29145'::smallint) AND (intent = 'disputed_delivery'::ticket_intent))
+                Rows Removed by Filter: 20139
+                Buffers: shared hit=305
+  InitPlan 5
+    ->  Aggregate  (cost=607.09..607.10 rows=1 width=8) (actual time=1.176..1.176 rows=1 loops=1)
+          Buffers: shared hit=305
+          ->  Seq Scan on support_tickets support_tickets_3  (cost=0.00..607.09 rows=1 width=0) (actual time=0.855..1.173 rows=1 loops=1)
+                Filter: ((ticket_id <> 41667) AND (customer_id = '29145'::smallint))
+                Rows Removed by Filter: 20138
+                Buffers: shared hit=305
+Planning Time: 0.150 ms
+Execution Time: 31.751 ms

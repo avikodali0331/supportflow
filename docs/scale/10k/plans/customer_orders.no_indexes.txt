@@ -1,0 +1,53 @@
+-- customer_orders, scale 10k, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=4142.16..4142.18 rows=11 width=340) (actual time=6.565..6.569 rows=11 loops=1)
+  Buffers: shared hit=2145
+  ->  Sort  (cost=4142.16..4142.47 rows=124 width=340) (actual time=6.565..6.567 rows=11 loops=1)
+        Sort Key: o.purchased_at DESC, o.order_id DESC
+        Sort Method: top-N heapsort  Memory: 30kB
+        Buffers: shared hit=2145
+        ->  Nested Loop Left Join  (cost=31.51..4139.39 rows=124 width=340) (actual time=0.082..6.504 rows=124 loops=1)
+              Buffers: shared hit=2145
+              ->  Nested Loop Left Join  (cost=23.85..3185.21 rows=124 width=248) (actual time=0.066..4.663 rows=124 loops=1)
+                    Buffers: shared hit=1649
+                    ->  Nested Loop  (cost=16.80..2309.15 rows=124 width=208) (actual time=0.037..1.783 rows=124 loops=1)
+                          Buffers: shared hit=1153
+                          ->  Seq Scan on orders o  (cost=0.00..223.00 rows=124 width=40) (actual time=0.008..0.541 rows=124 loops=1)
+                                Filter: (customer_id = '111'::smallint)
+                                Rows Removed by Filter: 9876
+                                Buffers: shared hit=98
+                          ->  Aggregate  (cost=16.80..16.81 rows=1 width=168) (actual time=0.010..0.010 rows=1 loops=124)
+                                Buffers: shared hit=1055
+                                ->  Nested Loop Left Join  (cost=0.72..16.77 rows=1 width=50) (actual time=0.007..0.007 rows=1 loops=124)
+                                      Buffers: shared hit=1055
+                                      ->  Nested Loop  (cost=0.57..16.61 rows=1 width=33) (actual time=0.006..0.006 rows=1 loops=124)
+                                            Buffers: shared hit=783
+                                            ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.30 rows=1 width=18) (actual time=0.003..0.003 rows=1 loops=124)
+                                                  Index Cond: (order_id = o.order_id)
+                                                  Buffers: shared hit=372
+                                            ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.002..0.002 rows=1 loops=137)
+                                                  Index Cond: (product_id = oi.product_id)
+                                                  Buffers: shared hit=411
+                                      ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.001..0.001 rows=1 loops=137)
+                                            Index Cond: (category_id = p.category_id)
+                                            Buffers: shared hit=272
+                    ->  Aggregate  (cost=7.04..7.05 rows=1 width=40) (actual time=0.023..0.023 rows=1 loops=124)
+                          Buffers: shared hit=496
+                          ->  Seq Scan on support_tickets t  (cost=0.00..7.04 rows=1 width=14) (actual time=0.022..0.022 rows=0 loops=124)
+                                Filter: ((refund_amount IS NOT NULL) AND (order_id = o.order_id))
+                                Rows Removed by Filter: 243
+                                Buffers: shared hit=496
+              ->  Limit  (cost=7.66..7.67 rows=1 width=76) (actual time=0.014..0.014 rows=0 loops=124)
+                    Buffers: shared hit=496
+                    ->  Sort  (cost=7.66..7.67 rows=1 width=76) (actual time=0.014..0.014 rows=0 loops=124)
+                          Sort Key: t_1.created_at DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=496
+                          ->  Seq Scan on support_tickets t_1  (cost=0.00..7.65 rows=1 width=76) (actual time=0.013..0.013 rows=0 loops=124)
+                                Filter: ((order_id = o.order_id) AND (customer_id = o.customer_id))
+                                Rows Removed by Filter: 243
+                                Buffers: shared hit=496
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.345 ms
+Execution Time: 6.622 ms

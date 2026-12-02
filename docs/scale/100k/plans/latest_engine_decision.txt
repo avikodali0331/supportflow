@@ -1,0 +1,21 @@
+-- latest_engine_decision (Agent workspace)
+-- scale 100k, parameters {'ticket_id': 40009}
+
+SELECT event_id, created_at, action, governing_policy_code, policy_codes, policy_version_ids, reason_codes, rule_trace
+FROM audit_events
+WHERE ticket_id = %(ticket_id)s AND actor_user_id IS NULL AND rule_trace ? 'checks'
+ORDER BY event_id DESC LIMIT 1
+
+Limit  (cost=19.00..19.01 rows=1 width=491) (actual time=0.027..0.028 rows=1 loops=1)
+  Buffers: shared hit=5
+  ->  Sort  (cost=19.00..19.01 rows=1 width=491) (actual time=0.027..0.027 rows=1 loops=1)
+        Sort Key: event_id DESC
+        Sort Method: quicksort  Memory: 29kB
+        Buffers: shared hit=5
+        ->  Index Scan using audit_events_ticket on audit_events  (cost=0.28..18.99 rows=1 width=491) (actual time=0.016..0.021 rows=2 loops=1)
+              Index Cond: (ticket_id = 40009)
+              Filter: ((actor_user_id IS NULL) AND (rule_trace ? 'checks'::text))
+              Rows Removed by Filter: 5
+              Buffers: shared hit=5
+Planning Time: 0.112 ms
+Execution Time: 0.041 ms

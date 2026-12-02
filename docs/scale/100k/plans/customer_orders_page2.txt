@@ -1,0 +1,75 @@
+-- customer_orders_page2 (My orders): second page (keyset cursor)
+-- scale 100k, parameters {'customer_id': 399, 'before_ts': datetime.datetime(2026, 12, 12, 16, 46, 22, tzinfo=zoneinfo.ZoneInfo(key='America/Sao_Paulo')), 'before_id': 193928, 'limit': 11}
+
+SELECT o.order_id, o.purchased_at, o.shipped_at, o.delivered_at, o.estimated_delivery_date,
+       o.status::text AS status, i.names, i.lines, i.total, i.freight, i.category, i.policy_class,
+       r.refunded, r.refunded_at, tk.ticket_id, tk.status AS ticket_status, tk.outcome AS ticket_outcome
+FROM orders o
+CROSS JOIN LATERAL (
+    SELECT array_agg(p.name ORDER BY oi.line_no) AS names, count(*) AS lines, sum(oi.price) AS total,
+           sum(oi.freight) AS freight, (array_agg(c.name_en ORDER BY oi.line_no))[1] AS category,
+           (array_agg(c.policy_class::text ORDER BY oi.line_no))[1] AS policy_class
+    FROM order_items oi JOIN products p USING (product_id) LEFT JOIN categories c USING (category_id)
+    WHERE oi.order_id = o.order_id) i
+LEFT JOIN LATERAL (
+    SELECT sum(t.refund_amount) AS refunded, max(t.decided_at) AS refunded_at
+    FROM support_tickets t WHERE t.order_id = o.order_id AND t.refund_amount IS NOT NULL) r ON true
+LEFT JOIN LATERAL (
+    SELECT t.ticket_id, t.status::text AS status, t.outcome::text AS outcome
+    FROM support_tickets t WHERE t.order_id = o.order_id AND t.customer_id = o.customer_id
+    ORDER BY t.created_at DESC LIMIT 1) tk ON true
+WHERE o.customer_id = %(customer_id)s
+  AND (%(before_ts)s::timestamptz IS NULL OR (o.purchased_at, o.order_id) < (%(before_ts)s, %(before_id)s))
+ORDER BY o.purchased_at DESC, o.order_id DESC
+LIMIT %(limit)s
+
+Limit  (cost=62.91..467.89 rows=11 width=340) (actual time=0.230..0.233 rows=11 loops=1)
+  Buffers: shared hit=173
+  ->  Incremental Sort  (cost=62.91..4444.05 rows=119 width=340) (actual time=0.230..0.232 rows=11 loops=1)
+        Sort Key: o.purchased_at DESC, o.order_id DESC
+        Presorted Key: o.purchased_at
+        Full-sort Groups: 1  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+        Buffers: shared hit=173
+        ->  Nested Loop Left Join  (cost=25.81..4438.69 rows=119 width=340) (actual time=0.055..0.221 rows=12 loops=1)
+              Buffers: shared hit=173
+              ->  Nested Loop Left Join  (cost=25.53..3446.83 rows=119 width=248) (actual time=0.048..0.194 rows=12 loops=1)
+                    Buffers: shared hit=137
+                    ->  Nested Loop  (cost=17.23..2456.15 rows=119 width=208) (actual time=0.043..0.170 rows=12 loops=1)
+                          Buffers: shared hit=113
+                          ->  Index Scan using orders_customer_recent on orders o  (cost=0.42..453.23 rows=119 width=40) (actual time=0.014..0.031 rows=12 loops=1)
+                                Index Cond: ((customer_id = '399'::smallint) AND (purchased_at <= '2026-12-12 16:46:22-03'::timestamp with time zone))
+                                Filter: (ROW(purchased_at, order_id) < ROW('2026-12-12 16:46:22-03'::timestamp with time zone, 193928))
+                                Rows Removed by Filter: 1
+                                Buffers: shared hit=17
+                          ->  Aggregate  (cost=16.81..16.82 rows=1 width=168) (actual time=0.011..0.011 rows=1 loops=12)
+                                Buffers: shared hit=96
+                                ->  Nested Loop Left Join  (cost=0.73..16.78 rows=1 width=50) (actual time=0.008..0.008 rows=1 loops=12)
+                                      Buffers: shared hit=96
+                                      ->  Nested Loop  (cost=0.58..16.62 rows=1 width=33) (actual time=0.006..0.007 rows=1 loops=12)
+                                            Buffers: shared hit=72
+                                            ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.31 rows=1 width=18) (actual time=0.003..0.003 rows=1 loops=12)
+                                                  Index Cond: (order_id = o.order_id)
+                                                  Buffers: shared hit=36
+                                            ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.003..0.003 rows=1 loops=12)
+                                                  Index Cond: (product_id = oi.product_id)
+                                                  Buffers: shared hit=36
+                                      ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.001..0.001 rows=1 loops=12)
+                                            Index Cond: (category_id = p.category_id)
+                                            Buffers: shared hit=24
+                    ->  Aggregate  (cost=8.30..8.31 rows=1 width=40) (actual time=0.002..0.002 rows=1 loops=12)
+                          Buffers: shared hit=24
+                          ->  Index Scan using support_tickets_order on support_tickets t  (cost=0.28..8.30 rows=1 width=14) (actual time=0.001..0.001 rows=0 loops=12)
+                                Index Cond: (order_id = o.order_id)
+                                Filter: (refund_amount IS NOT NULL)
+                                Buffers: shared hit=24
+              ->  Limit  (cost=0.28..8.31 rows=1 width=76) (actual time=0.002..0.002 rows=0 loops=12)
+                    Buffers: shared hit=36
+                    ->  Index Scan using support_tickets_customer_recent on support_tickets t_1  (cost=0.28..8.31 rows=1 width=76) (actual time=0.002..0.002 rows=0 loops=12)
+                          Index Cond: (customer_id = o.customer_id)
+                          Filter: (order_id = o.order_id)
+                          Rows Removed by Filter: 1
+                          Buffers: shared hit=36
+Planning:
+  Buffers: shared hit=12
+Planning Time: 0.458 ms
+Execution Time: 0.291 ms

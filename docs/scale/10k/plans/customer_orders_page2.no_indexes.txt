@@ -1,0 +1,53 @@
+-- customer_orders_page2, scale 10k, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=3781.28..3781.31 rows=11 width=340) (actual time=5.957..5.962 rows=11 loops=1)
+  Buffers: shared hit=1975
+  ->  Sort  (cost=3781.28..3781.56 rows=111 width=340) (actual time=5.957..5.960 rows=11 loops=1)
+        Sort Key: o.purchased_at DESC, o.order_id DESC
+        Sort Method: top-N heapsort  Memory: 30kB
+        Buffers: shared hit=1975
+        ->  Nested Loop Left Join  (cost=31.51..3778.80 rows=111 width=340) (actual time=0.086..5.866 rows=114 loops=1)
+              Buffers: shared hit=1975
+              ->  Nested Loop Left Join  (cost=23.85..2924.66 rows=111 width=248) (actual time=0.071..4.139 rows=114 loops=1)
+                    Buffers: shared hit=1519
+                    ->  Nested Loop  (cost=16.80..2140.44 rows=111 width=208) (actual time=0.043..1.711 rows=114 loops=1)
+                          Buffers: shared hit=1063
+                          ->  Seq Scan on orders o  (cost=0.00..273.00 rows=111 width=40) (actual time=0.010..0.589 rows=114 loops=1)
+                                Filter: ((customer_id = '111'::smallint) AND (ROW(purchased_at, order_id) < ROW('2026-12-02 14:59:54-03'::timestamp with time zone, 108969)))
+                                Rows Removed by Filter: 9886
+                                Buffers: shared hit=98
+                          ->  Aggregate  (cost=16.80..16.81 rows=1 width=168) (actual time=0.009..0.009 rows=1 loops=114)
+                                Buffers: shared hit=965
+                                ->  Nested Loop Left Join  (cost=0.72..16.77 rows=1 width=50) (actual time=0.006..0.007 rows=1 loops=114)
+                                      Buffers: shared hit=965
+                                      ->  Nested Loop  (cost=0.57..16.61 rows=1 width=33) (actual time=0.005..0.006 rows=1 loops=114)
+                                            Buffers: shared hit=717
+                                            ->  Index Scan using order_items_pkey on order_items oi  (cost=0.29..8.30 rows=1 width=18) (actual time=0.002..0.002 rows=1 loops=114)
+                                                  Index Cond: (order_id = o.order_id)
+                                                  Buffers: shared hit=342
+                                            ->  Index Scan using products_pkey on products p  (cost=0.29..8.31 rows=1 width=23) (actual time=0.002..0.002 rows=1 loops=125)
+                                                  Index Cond: (product_id = oi.product_id)
+                                                  Buffers: shared hit=375
+                                      ->  Index Scan using categories_pkey on categories c  (cost=0.14..0.16 rows=1 width=21) (actual time=0.001..0.001 rows=1 loops=125)
+                                            Index Cond: (category_id = p.category_id)
+                                            Buffers: shared hit=248
+                    ->  Aggregate  (cost=7.04..7.05 rows=1 width=40) (actual time=0.021..0.021 rows=1 loops=114)
+                          Buffers: shared hit=456
+                          ->  Seq Scan on support_tickets t  (cost=0.00..7.04 rows=1 width=14) (actual time=0.020..0.020 rows=0 loops=114)
+                                Filter: ((refund_amount IS NOT NULL) AND (order_id = o.order_id))
+                                Rows Removed by Filter: 243
+                                Buffers: shared hit=456
+              ->  Limit  (cost=7.66..7.67 rows=1 width=76) (actual time=0.015..0.015 rows=0 loops=114)
+                    Buffers: shared hit=456
+                    ->  Sort  (cost=7.66..7.67 rows=1 width=76) (actual time=0.014..0.014 rows=0 loops=114)
+                          Sort Key: t_1.created_at DESC
+                          Sort Method: quicksort  Memory: 25kB
+                          Buffers: shared hit=456
+                          ->  Seq Scan on support_tickets t_1  (cost=0.00..7.65 rows=1 width=76) (actual time=0.013..0.013 rows=0 loops=114)
+                                Filter: ((order_id = o.order_id) AND (customer_id = o.customer_id))
+                                Rows Removed by Filter: 243
+                                Buffers: shared hit=456
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.395 ms
+Execution Time: 6.028 ms

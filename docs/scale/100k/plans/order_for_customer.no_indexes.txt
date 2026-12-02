@@ -1,0 +1,8 @@
+-- order_for_customer, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Index Scan using orders_pkey on orders o  (cost=0.29..8.32 rows=1 width=76) (actual time=0.017..0.018 rows=1 loops=1)
+  Index Cond: (order_id = 123132)
+  Filter: (customer_id = '11457'::smallint)
+  Buffers: shared hit=3
+Planning Time: 0.065 ms
+Execution Time: 0.032 ms

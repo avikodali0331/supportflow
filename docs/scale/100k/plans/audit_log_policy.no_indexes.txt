@@ -1,0 +1,32 @@
+-- audit_log_policy, scale 100k, WITHOUT the indexes in db/indexes.sql
+
+Limit  (cost=647.43..647.49 rows=26 width=265) (actual time=2.196..2.201 rows=26 loops=1)
+  Buffers: shared hit=466
+  ->  Sort  (cost=647.43..647.58 rows=61 width=265) (actual time=2.195..2.198 rows=26 loops=1)
+        Sort Key: a.created_at DESC, a.event_id DESC
+        Sort Method: top-N heapsort  Memory: 38kB
+        Buffers: shared hit=466
+        ->  Hash Left Join  (cost=78.98..645.69 rows=61 width=265) (actual time=0.473..2.143 rows=152 loops=1)
+              Hash Cond: (a.actor_user_id = u.user_id)
+              Buffers: shared hit=466
+              ->  Hash Join  (cost=77.42..643.05 rows=61 width=489) (actual time=0.461..2.070 rows=152 loops=1)
+                    Hash Cond: (a.ticket_id = t.ticket_id)
+                    Buffers: shared hit=465
+                    ->  Seq Scan on audit_events a  (cost=0.00..565.47 rows=61 width=481) (actual time=0.009..1.575 rows=152 loops=1)
+                          Filter: ((policy_codes @> '{POL-09}'::text[]) AND (action = ANY ('{auto_approve,auto_deny,auto_answer,escalate,agent_decision,evidence_requested,verification_requested}'::text[])))
+                          Rows Removed by Filter: 6035
+                          Buffers: shared hit=434
+                    ->  Hash  (cost=51.63..51.63 rows=2063 width=12) (actual time=0.446..0.447 rows=2063 loops=1)
+                          Buckets: 4096  Batches: 1  Memory Usage: 121kB
+                          Buffers: shared hit=31
+                          ->  Seq Scan on support_tickets t  (cost=0.00..51.63 rows=2063 width=12) (actual time=0.003..0.230 rows=2063 loops=1)
+                                Buffers: shared hit=31
+              ->  Hash  (cost=1.25..1.25 rows=25 width=18) (actual time=0.007..0.007 rows=25 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on app_users u  (cost=0.00..1.25 rows=25 width=18) (actual time=0.002..0.004 rows=25 loops=1)
+                          Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=6
+Planning Time: 0.221 ms
+Execution Time: 2.228 ms
