@@ -6,6 +6,9 @@ refund policies, and approves, denies or escalates to a human agent, with a writ
 
 Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management, Fall 2026).
 
+**Live site:** https://supportflow-ddwj.onrender.com (Render free plan: the first visit after
+15 idle minutes takes about a minute to wake). The demo accounts are listed on its sign-in page.
+
 - `docs/architecture.md`: every component, end to end
 - `docs/schema.md`: ER diagram, row estimates, design decisions, data quality findings
 - `docs/data-pipeline.md`: how the 1M-order dataset is generated, with measured results

@@ -1,6 +1,6 @@
 # Deployment
 
-The live site runs on two free plans:
+The live site, https://supportflow-ddwj.onrender.com, runs on two free plans:
 
 | Piece | Service | Free plan |
 |---|---|---|
@@ -64,6 +64,10 @@ that need the Neon URL take the *name* of an environment variable (`--database-e
   ```
   .venv/Scripts/python -m supportflow.bench run --url-env NEON_DATABASE_URL --label neon
   ```
+
+Checked on 2026-12-01: `/healthz` answers `ok` (GET and HEAD); signed-out pages redirect to
+`/login` over https; the session cookie is `Secure`, `HttpOnly`, `SameSite=Lax`; static files
+and the 404 page work; the security headers are present.
 
 ## Redeploying
 
