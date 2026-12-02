@@ -338,7 +338,7 @@ CREATE TABLE audit_events (
         'EVIDENCE_MISSING', 'VERIFICATION_REQUIRED', 'REFUND_LIMIT_EXCEEDED',
         'REPEAT_REQUEST_REVIEW', 'POLICY_CONFLICT', 'DELIVERY_DISPUTE', 'MISSING_REQUIRED_DATA',
         'NON_RETURNABLE_CATEGORY', 'PRIOR_DAMAGE_CLAIM', 'UNAUTHORIZED_REQUESTER',
-        'AUTO_APPROVAL_LIMIT', 'STATUS_ONLY']::text[])
+        'AUTO_APPROVAL_LIMIT', 'STATUS_ONLY', 'OUT_OF_SCOPE']::text[])
 );
 
 -- Updates are never allowed. Deletes are allowed only when the session explicitly opts in

@@ -9,9 +9,11 @@ Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management
 - `docs/architecture.md`: every component, end to end
 - `docs/schema.md`: ER diagram, row estimates, design decisions, data quality findings
 - `docs/data-pipeline.md`: how the 1M-order dataset is generated, with measured results
+- `docs/rules-engine.md`: how POL-01 to POL-10 are decided, and the interpretations we chose
 - `db/schema.sql`, `db/indexes.sql`: the database
 - `db/tests/`: constraint tests and a size probe
 - `supportflow/data/`: the data pipeline
+- `supportflow/rules/`: the rules engine
 - `docs/mockups/`: midterm HTML mockups (open `index.html`)
 
 ## Setup
