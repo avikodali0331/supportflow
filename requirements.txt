@@ -3,6 +3,7 @@ psycopg[binary]>=3.2
 numpy>=2.0
 pandas>=2.2
 python-dotenv>=1.0
+tzdata>=2024.1          # time zone data for zoneinfo on Windows
 
 # Tests
 pytest>=8.0

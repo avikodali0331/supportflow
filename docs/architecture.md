@@ -70,7 +70,10 @@ Pure Python, no database or LLM access. Input: a facts object (order, items, cat
 prior refunds, verification, evidence, request) plus the active policy versions. Output:
 outcome (approve / deny / escalate / evidence_pending / verification_pending), reason codes,
 governing and cited policies, a per-rule trace and the approved amount. Implements POL-01
-to POL-10 and their precedence, with Thanksgiving computed for any year.
+to POL-10 and their precedence, with Thanksgiving computed for any year. "Today" is part of
+the facts, taken from `supportflow/clock.py`: the app runs on a fixed demo date
+(January 20, 2027) so day-counting rules give the same answers on presentation day as on
+build day.
 
 ## 4. Decision service
 

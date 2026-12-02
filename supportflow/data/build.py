@@ -183,7 +183,7 @@ def build(args: argparse.Namespace) -> dict:
                  "(this DROPS every table in its public schema).")
 
     target = parse_scale(args.scale)
-    as_of = pd.Timestamp(args.as_of) + pd.Timedelta(hours=9)
+    as_of = pd.Timestamp(args.as_of) + pd.Timedelta(hours=config.AS_OF_HOUR)
     seeds = np.random.SeedSequence(args.seed).spawn(6)
     rng_olist, rng_catalog, rng_syn, rng_demo, rng_assemble, _ = (np.random.default_rng(s) for s in seeds)
     timer = Timer()
@@ -287,8 +287,9 @@ def main(argv: list[str] | None = None) -> None:
     b = sub.add_parser("build", help="rebuild the database from an empty schema")
     b.add_argument("--scale", default="full", help="10k, 100k, full, or a number of orders")
     b.add_argument("--seed", type=int, default=42)
-    b.add_argument("--as-of", default=date.today().isoformat(),
-                   help="the demo's 'today' (YYYY-MM-DD); nothing happens after it")
+    b.add_argument("--as-of", default=config.demo_date().isoformat(),
+                   help="the demo's 'today' (YYYY-MM-DD; default: the configured demo date, "
+                        f"{config.DEFAULT_DEMO_DATE}); nothing happens after it")
     b.add_argument("--no-indexes", action="store_true", help="skip db/indexes.sql (for benchmarks)")
     b.add_argument("--yes", action="store_true", help="allow rebuilding a non-local database")
     args = parser.parse_args(argv)

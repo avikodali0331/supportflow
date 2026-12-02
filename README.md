@@ -47,8 +47,11 @@ Requires Python 3.12 and Docker.
 5. Build the database (drops and recreates everything; about 40 seconds at full scale):
 
    ```
-   .venv/Scripts/python -m supportflow.data build --scale full --as-of 2027-01-20
+   .venv/Scripts/python -m supportflow.data build --scale full
    ```
+
+   The data is built as of the demo date, January 20, 2027, which is also the app's
+   "today" (see `docs/data-pipeline.md`).
 
    See `docs/data-pipeline.md` for the options and what each stage does.
 

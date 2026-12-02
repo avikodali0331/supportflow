@@ -10,9 +10,19 @@ python -m supportflow.data build --scale full --seed 42 --as-of 2027-01-20
 |---|---|
 | `--scale` | `10k`, `100k`, `full` (1,000,000 orders) or any number of orders |
 | `--seed` | Random seed. Same seed and as-of date give the same rows. |
-| `--as-of` | The demo's "today". Nothing is purchased, shipped or delivered after it; demo orders are dated relative to it. |
+| `--as-of` | The demo's "today" (default: the demo date, 2027-01-20). Nothing is purchased, shipped or delivered after 09:00 that day; demo orders are dated relative to it. |
 | `--no-indexes` | Skip `db/indexes.sql`, for before/after benchmarks |
 | `--yes` | Required to rebuild a database that is not on this machine (for example Neon), because the build drops the public schema |
+
+### Why a fixed demo date
+
+The app runs on a fixed date, January 20, 2027 (`SUPPORTFLOW_DEMO_DATE`, read by
+`supportflow/clock.py`), instead of the real date. The demo scenarios are defined as "N days
+since delivery", so on a real clock they would drift a day for every day that passes between
+the build and the presentation. A fixed date also makes the POL-08 holiday conflict possible:
+it needs an order bought between Thanksgiving and December 31 and delivered 31-45 days
+earlier, which no date in early December can provide. The app header labels the date as a
+demo date.
 
 Each run writes `data/generated/build_report_<scale>.json` (timings, per-table and per-index
 sizes, realism statistics, Olist fixes) and `data/generated/demo_manifest.csv` (which order

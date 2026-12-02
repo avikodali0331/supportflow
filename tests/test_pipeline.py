@@ -116,3 +116,18 @@ def test_holiday_scenario_dates():
     assert (date(2027, 1, 20) - delivered).days == 38
     # Early December: no holiday-period order can be 38 days past delivery yet.
     assert demo.holiday_purchase_date(date(2026, 12, 9)) is None
+
+
+def test_demo_clock_is_pinned_to_the_demo_date(monkeypatch):
+    from datetime import datetime
+
+    from supportflow import clock, config
+    monkeypatch.delenv("SUPPORTFLOW_DEMO_DATE", raising=False)
+    assert clock.today() == date(2027, 1, 20)
+    afternoon = datetime(2026, 12, 9, 15, 30, tzinfo=clock.BUSINESS_ZONE)
+    assert clock.now(afternoon) == datetime(2027, 1, 20, 15, 30, tzinfo=clock.BUSINESS_ZONE)
+    # Before the build's as-of hour the clock waits there: the data already reaches 09:00.
+    early = datetime(2026, 12, 9, 6, 0, tzinfo=clock.BUSINESS_ZONE)
+    assert clock.now(early).hour == config.AS_OF_HOUR
+    monkeypatch.setenv("SUPPORTFLOW_DEMO_DATE", "2027-02-01")
+    assert clock.today() == date(2027, 2, 1)

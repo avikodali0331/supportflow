@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -20,6 +21,12 @@ DEFAULT_DATABASE_URL = "postgresql://postgres@127.0.0.1:5433/supportflow"
 # daylight saving time since 2019, so this is a fixed UTC-3 offset for every date we use.
 BUSINESS_TZ = "America/Sao_Paulo"
 
+# The demo runs on a fixed calendar date, so the scenario orders ("headphones delivered 14
+# days ago", "holiday order 38 days past delivery") stay true on presentation day. The data
+# build stops at AS_OF_HOUR on this date; the app's clock (supportflow/clock.py) reads it too.
+DEFAULT_DEMO_DATE = "2027-01-20"
+AS_OF_HOUR = 9
+
 DATA_DIR = REPO_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 SEED_DIR = DATA_DIR / "seed"
@@ -34,3 +41,8 @@ def database_url() -> str:
 def is_local_database(url: str) -> bool:
     host = urlparse(url).hostname or ""
     return host in {"localhost", "127.0.0.1", "::1"}
+
+
+def demo_date() -> date:
+    """The demo's "today". Override with SUPPORTFLOW_DEMO_DATE=YYYY-MM-DD (rebuild the data too)."""
+    return date.fromisoformat(os.environ.get("SUPPORTFLOW_DEMO_DATE", DEFAULT_DEMO_DATE))
