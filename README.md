@@ -10,10 +10,12 @@ Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management
 - `docs/schema.md`: ER diagram, row estimates, design decisions, data quality findings
 - `docs/data-pipeline.md`: how the 1M-order dataset is generated, with measured results
 - `docs/rules-engine.md`: how POL-01 to POL-10 are decided, and the interpretations we chose
+- `docs/decision-service.md`: transactions, locking, idempotency and payouts around the engine
 - `db/schema.sql`, `db/indexes.sql`: the database
 - `db/tests/`: constraint tests and a size probe
 - `supportflow/data/`: the data pipeline
 - `supportflow/rules/`: the rules engine
+- `supportflow/decisions/`: the decision service
 - `docs/mockups/`: midterm HTML mockups (open `index.html`)
 
 ## Setup
@@ -65,5 +67,7 @@ psql -h 127.0.0.1 -p 5433 -U postgres -d <empty database> -v ON_ERROR_STOP=1 \
   -f db/schema.sql -f db/indexes.sql -f db/tests/constraints.sql
 ```
 
+The decision service tests create and drop their own `supportflow_test` database next to
+`DATABASE_URL` (or `TEST_DATABASE_URL`); they are skipped when PostgreSQL isn't running.
 The constraint tests need an empty database with the schema applied (they insert fixed IDs
 and roll back).
