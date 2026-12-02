@@ -233,7 +233,19 @@ def test_similar_tickets_use_ticket_embeddings(conn):
     assert embed_tickets(conn, FakeLLM(), progress=lambda _: None) == 0
     near = similar_tickets(conn, ids[0], k=2)
     assert ids[0] not in [s.ticket_id for s in near]
-    assert near[0].ticket_id == ids[1]
+    assert near[0].ticket_id == ids[1] and near[0].text == texts[1]
+
+
+def test_similar_tickets_group_the_same_wording(conn):
+    cid = customer(conn)
+    ids = [submit(conn, request(cid, order(conn, "in_transit", cid), "order_status",
+                                customer_text=text), now=NOW).ticket_id
+           for text in ["Where is my blender", "Is my blender coming?", "Is my blender coming?",
+                        "Is my blender coming?"]]
+    embed_tickets(conn, FakeLLM(), progress=lambda _: None)
+    near = similar_tickets(conn, ids[0], k=3)
+    same = [s for s in near if s.text == "Is my blender coming?"]
+    assert len(same) == 1 and same[0].tickets == 3 and same[0].ticket_id == ids[3]
 
 
 def test_tool_results_are_json_serializable(conn):

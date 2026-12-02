@@ -1,0 +1,27 @@
+# Render Blueprint for the SupportFlow web app. The database is Neon (not Render),
+# so DATABASE_URL and GOOGLE_API_KEY are entered in the Render dashboard. The demo
+# password is only needed when loading the data, never by the running app.
+services:
+  - type: web
+    name: supportflow
+    runtime: python
+    plan: free
+    region: oregon
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SUPPORTFLOW_ENV
+        value: production          # secure cookies; refuses to start without a secret key
+      - key: SUPPORTFLOW_SECRET_KEY
+        generateValue: true        # Render creates a random value once
+      - key: SUPPORTFLOW_POOL_SIZE
+        value: "5"
+      - key: GEMINI_THINKING_LEVEL
+        value: low
+      - key: DATABASE_URL          # Neon connection string with sslmode=require
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false

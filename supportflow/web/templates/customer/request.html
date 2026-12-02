@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field, badge %}
+{% block title %}Help with order #{{ order.order_id }}{% endblock %}
+{% block content %}
+{% set first = lines[0] if lines else None %}
+<div class="split">
+  <section class="main">
+    <a class="back" href="/orders">Back to my orders</a>
+    <h1>Help with order #{{ order.order_id }}</h1>
+
+    <form class="stack" method="post" action="/orders/{{ order.order_id }}/help" enctype="multipart/form-data" id="request-form">
+      {{ csrf_field(csrf) }}
+      <input type="hidden" name="key" value="{{ form.key }}">
+
+      <div class="card">
+        <label>What happened? <span class="hint">In your own words. The assistant can read it and fill in the form for you.</span>
+          <textarea name="message" maxlength="4000" placeholder="My headphones arrived damaged. The left ear cup is cracked and the box was crushed.">{{ form.message }}</textarea>
+        </label>
+        <div class="row">
+          <button class="btn ghost small" formaction="/orders/{{ order.order_id }}/help/read" formnovalidate>Read my message</button>
+          <span class="hint">Suggests the request type. You check it before sending.</span>
+        </div>
+        {% if reading %}
+        <div class="sub stack">
+          <strong>SupportFlow assistant</strong>
+          {% if reading.source == "model" and reading.intent != "other" %}
+          <p>This reads as {{ INTENT_PHRASE[reading.intent] }}{% if reading.item_mentioned %} about the {{ reading.item_mentioned }}{% endif %}{% if reading.remedy_requested %}, asking for a {{ reading.remedy_requested }}{% endif %}. I've filled that in below. Not right? Change it before sending.</p>
+          {% else %}
+          <p>I couldn't tell what kind of request this is. Please choose below.</p>
+          {% endif %}
+          <p class="hint">The assistant only labels the request. The store's policy rules decide it.</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <fieldset>
+          <legend>What is the request about?</legend>
+          <div class="choices">
+            {% for code, label, help in [
+              ("damage", "Damaged item", "Arrived broken, cracked or defective"),
+              ("return", "Return", "Unused, changed my mind, wrong size"),
+              ("lost_shipment", "Not delivered", "Tracking hasn't shown a delivery"),
+              ("disputed_delivery", "Delivered but not received", "Tracking says delivered, nothing came"),
+              ("order_status", "Where is my order?", "Shipping and delivery status")] %}
+            <label class="choice"><input type="radio" name="intent" value="{{ code }}" {{ "checked" if form.intent == code }} required>
+              <span>{{ label }}<small>{{ help }}</small></span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+
+      {% if lines | length > 1 %}
+      <div class="card" data-intents="return damage">
+        <fieldset>
+          <legend>Which items?</legend>
+          {% for l in lines %}
+          <label class="check"><input type="checkbox" name="lines" value="{{ l.line_no }}" {{ "checked" if l.line_no in form.lines }}>
+            <span>{{ l.product }} <span class="muted">{{ l.price | money }}{% if l.refunded %}, {{ l.refunded | money }} already refunded{% endif %}</span></span></label>
+          {% endfor %}
+        </fieldset>
+      </div>
+      {% else %}
+      {% for l in lines %}<input type="hidden" name="lines" value="{{ l.line_no }}">{% endfor %}
+      {% endif %}
+
+      <div class="card" data-intents="damage">
+        <fieldset>
+          <legend>Photos of the damage and the outer packaging</legend>
+          <p class="hint">Both are needed for a damage claim (POL-02). Only the file name and size are kept in this demo.</p>
+          <label>Photo of the damage <input type="file" name="damage_photo" accept="image/*"></label>
+          <label>Photo of the outer box or packaging <input type="file" name="packaging_photo" accept="image/*"></label>
+        </fieldset>
+      </div>
+
+      <div class="card" data-intents="disputed_delivery">
+        <fieldset>
+          <legend>Where did you check?</legend>
+          <p class="hint">Describe where you looked in the box above (front desk, neighbors, mailbox) and add a photo of the delivery area (POL-10).</p>
+          <label>Photo of the delivery area <input type="file" name="delivery_photo" accept="image/*"></label>
+        </fieldset>
+      </div>
+
+      <div class="card" data-intents="return">
+        <fieldset>
+          <legend>Return conditions (POL-01)</legend>
+          <label class="check"><input type="checkbox" name="attested_unused" value="true" {{ "checked" if form.attested_unused }}> <span>The item is unused.</span></label>
+          <label class="check"><input type="checkbox" name="attested_packaging" value="true" {{ "checked" if form.attested_packaging }}> <span>It's in its original packaging.</span></label>
+        </fieldset>
+      </div>
+
+      <div class="card" data-intents="return damage lost_shipment disputed_delivery">
+        <fieldset>
+          <legend>What would you like?</legend>
+          <div class="choices">
+            {% set total = lines | sum(attribute="price") %}
+            {% for code, label, help, intents in [
+              ("refund", "Refund", "Back to your original payment method. Shipping is not refunded.", "return damage lost_shipment disputed_delivery"),
+              ("replacement", "Replacement", "A new one shipped to the same address.", "damage"),
+              ("reshipment", "Send it again", "The order shipped again to the same address.", "lost_shipment disputed_delivery")] %}
+            <label class="choice" data-intents="{{ intents }}"><input type="radio" name="remedy" value="{{ code }}" {{ "checked" if form.remedy == code }}>
+              <span>{{ label }}{% if code == "refund" %} <span class="muted">up to {{ total | money }}</span>{% endif %}<small>{{ help }}</small></span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="card">
+        <label class="check"><input type="checkbox" name="accurate" value="true" {{ "checked" if form.accurate }}>
+          <span>The description and photos are accurate. I understand a person may review this request.</span></label>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        <div class="row"><button class="btn">Send request</button>
+          <span class="hint">Decisions follow the store's published policies, not the assistant.</span></div>
+      </div>
+    </form>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>Order facts used for this request</h2>
+      <div class="kv"><span>Order</span><span>#{{ order.order_id }}</span></div>
+      <div class="kv"><span>Placed</span><span>{{ order.purchased_at | day }}</span></div>
+      {% if order.shipped_at %}<div class="kv"><span>Shipped</span><span>{{ order.shipped_at | day }}</span></div>{% endif %}
+      {% if order.delivered_at %}
+      <div class="kv"><span>Delivered</span><span>{{ order.delivered_at | day }} (day {{ (today - order.delivered_at.date()).days }})</span></div>
+      {% elif order.estimated_delivery_date %}
+      <div class="kv"><span>Expected</span><span>{{ order.estimated_delivery_date | day }}</span></div>
+      {% endif %}
+      {% for l in lines %}
+      <div class="kv"><span>{{ l.product }}</span><span>{{ l.price | money }}</span></div>
+      <div class="kv"><span>Category</span><span>{{ l.category | capitalize }}</span></div>
+      {% endfor %}
+      <div class="kv"><span>Shipping</span><span>{{ lines | sum(attribute="freight") | money }}</span></div>
+      <div class="kv"><span>Earlier requests on this order</span><span>{{ earlier | length or "None" }}</span></div>
+      {% for t in earlier %}
+      <a class="ticket-link" href="/tickets/{{ t.ticket_id }}"><span class="row between"><span>T-{{ t.ticket_id }}, {{ t.intent | intent }}</span>{{ badge(t.status, t.outcome) }}</span></a>
+      {% endfor %}
+    </div>
+    {% if policies %}
+    <div class="card">
+      <h2>Policies that may apply</h2>
+      {% for p in policies %}
+      <div class="stack" style="gap:4px"><span><span class="pol">{{ p.code }}</span> <strong>{{ p.title }}</strong></span>
+        <span class="small muted">{{ p.body | truncate(190) }}</span></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const form = document.getElementById('request-form');
+  const sync = () => {
+    const picked = (form.querySelector('[name=intent]:checked') || {}).value;
+    form.querySelectorAll('[data-intents]').forEach(el => {
+      const show = picked && el.dataset.intents.split(' ').includes(picked);
+      el.hidden = !show;
+      el.querySelectorAll('input').forEach(i => { i.disabled = !show; });
+    });
+    const remedies = [...form.querySelectorAll('[name=remedy]')].filter(i => !i.disabled);
+    if (remedies.length && !remedies.some(i => i.checked)) remedies[0].checked = true;
+  };
+  form.addEventListener('change', e => { if (e.target.name === 'intent') sync(); });
+  sync();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf }}">
+<title>{% block title %}SupportFlow{% endblock %} | SupportFlow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% if user %}
+{% set nav = {
+  "customer": [("/orders", "My orders"), ("/tickets", "Support tickets"), ("/chat", "Chat")],
+  "agent": [("/agent/queue", "Escalation queue"), ("/audit", "Decision log")],
+  "manager": [("/manager/policies", "Policies"), ("/audit", "Audit log"), ("/agent/queue", "Queue")],
+}[user.role] %}
+<header class="top {{ user.role }}">
+  <div class="top-inner">
+    <a class="brand" href="/">SupportFlow</a>
+    <span class="role {{ user.role }}">{{ {"customer": "Customer", "agent": "Support agent", "manager": "Manager"}[user.role] }}</span>
+    <nav class="nav" aria-label="Main">
+      {% for href, label in nav %}
+      <a href="{{ href }}" class="{{ 'active' if path.startswith(href) else '' }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+    <div class="who">
+      <span class="demo-date" title="The app runs on a fixed demo date so day-counting policies give the same answers every day">Today: {{ today | day }}, {{ today.year }}</span>
+      <span>{{ user.name }}</span>
+      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="linkish">Sign out</button></form>
+    </div>
+  </div>
+</header>
+{% endif %}
+<main class="{% block main_class %}page{% endblock %}">
+  {% if flashes %}
+  <div class="flashes" role="status">
+    {% for kind, message in flashes %}<div class="flash {{ kind }}">{{ message }}</div>{% endfor %}
+  </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

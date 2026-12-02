@@ -13,6 +13,10 @@ not at all, so there is never a refund without a decided ticket and an audit ent
 | `record_verification` | customer | email/phone verification, then a re-check of every ticket waiting for it |
 | `recheck_overdue` | scheduled job | re-checks tickets whose 7-day verification deadline passed; POL-05 sends them to an agent |
 | `agent_decide` | agent or manager | resolves an escalated ticket: approve with a remedy, deny, or (questions) answer; agent note, `agent_decision` event |
+| `request_info` | agent or manager | asks the customer a question on an escalated ticket: `agent_message` note, `info_requested` event; the ticket stays escalated |
+| `customer_reply` | the ticket's customer | the customer's answer, as a `customer_reply` note |
+| `save_policy_version` (`policy_admin.py`) | manager | deactivates the active version, inserts the new one (settings validated against the old ones), re-checks open tickets that cited the policy |
+| `set_precedence` (`policy_admin.py`) | manager | replaces the precedence rule for an existing scope (for example POL-08 vs POL-01 for holiday returns) and re-checks open tickets that cited either policy |
 | `execute_refund` / `retry_refund` | payout worker | payout result and `refund_executed` / `refund_failed` events; a new attempt after a failure |
 
 Identity always comes from the server session (`requester_customer_id`, `agent_user_id`),

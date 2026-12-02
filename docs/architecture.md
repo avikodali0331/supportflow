@@ -96,12 +96,15 @@ Details in `docs/ai-layer.md`.
 
 ## 6. Web app (FastAPI + Jinja)
 
-Signed-cookie sessions, role-gated routes, raw SQL via psycopg 3 (no ORM, so every page
-query is exactly what we EXPLAIN).
+Details in `docs/web-app.md`.
 
-- Customer: sign in, my orders, chat, request form, decision, ticket.
-- Agent: escalation queue, ticket workspace (decision in one transaction with a named audit entry).
-- Manager: policies (versions, precedence), audit log (filters, keyset pagination), decision trace.
+Signed-cookie sessions, CSRF tokens, role-gated routes, a psycopg connection pool and raw SQL
+(no ORM). All page SQL lives in `supportflow/web/queries.py`, so the benchmark EXPLAINs
+exactly what the pages run.
+
+- Customer: sign in, my orders, chat, request form ("Read my message" pre-fill), decision, ticket (photos, replies, verification).
+- Agent: escalation queue, ticket workspace (rule checks, AI summary, similar tickets, ask the customer or decide).
+- Manager: policies (new versions, POL-08 vs POL-01 precedence), audit log (filters, keyset pagination), decision trace.
 
 ## 7. Scale and benchmark harness
 
@@ -117,8 +120,8 @@ concurrent duplicate-refund test, and compares pgvector HNSW against exact searc
 
 ## 9. Deployment and operations
 
-`render.yaml`, environment variables (`DATABASE_URL`, `GOOGLE_API_KEY`, `SESSION_SECRET`),
-a `/health` endpoint that does not touch the database, numbered SQL migrations, an uptime
+`render.yaml`, environment variables (`DATABASE_URL`, `GOOGLE_API_KEY`, `SUPPORTFLOW_SECRET_KEY`,
+`SUPPORTFLOW_ENV=production`), a `/healthz` endpoint that runs `SELECT 1`, numbered SQL migrations, an uptime
 pinger during class testing, and a timed full load into Neon.
 
 ## 10. Deliverables

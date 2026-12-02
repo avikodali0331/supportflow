@@ -1,0 +1,141 @@
+"""Jinja filters: money, dates relative to the demo clock, labels for codes."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from supportflow import clock
+
+INTENTS = {"order_status": "Order status", "return": "Return", "damage": "Damaged item",
+           "lost_shipment": "Package not delivered", "disputed_delivery": "Delivered but not received",
+           "other": "Other question"}
+INTENT_PHRASE = {"order_status": "a question about order status", "return": "a return of an unused item",
+                 "damage": "a damaged-item claim", "lost_shipment": "a missing-package claim",
+                 "disputed_delivery": "a delivery dispute", "other": "a general question"}
+REMEDIES = {"refund": "Refund", "replacement": "Replacement", "reshipment": "Reshipment"}
+ESCALATIONS = {
+    "DELIVERY_DISPUTE": "Disputed delivery", "AUTO_APPROVAL_LIMIT": "Above automatic limit",
+    "EVIDENCE_MISSING": "Evidence missing", "POLICY_CONFLICT": "Policy conflict",
+    "REPEAT_REQUEST_REVIEW": "Repeat refund", "VERIFICATION_REQUIRED": "Verification",
+    "MISSING_REQUIRED_DATA": "Missing data", "OUT_OF_SCOPE": "Needs a person",
+    "PRIOR_DAMAGE_CLAIM": "Earlier damage claim", "NON_RETURNABLE_CATEGORY": "Category unknown",
+}
+REASONS = {
+    "WITHIN_RETURN_WINDOW": "within the return window", "RETURN_WINDOW_EXPIRED": "after the window",
+    "SHIPMENT_WITHIN_CARRIER_WINDOW": "too early to call it lost", "EVIDENCE_MISSING": "photos missing",
+    "VERIFICATION_REQUIRED": "verification needed", "REFUND_LIMIT_EXCEEDED": "already refunded",
+    "REPEAT_REQUEST_REVIEW": "repeat refund request", "POLICY_CONFLICT": "policies disagree",
+    "DELIVERY_DISPUTE": "delivered but disputed", "MISSING_REQUIRED_DATA": "data missing",
+    "NON_RETURNABLE_CATEGORY": "non-returnable item", "PRIOR_DAMAGE_CLAIM": "earlier damage claim",
+    "UNAUTHORIZED_REQUESTER": "not the order's owner", "AUTO_APPROVAL_LIMIT": "above the automatic limit",
+    "STATUS_ONLY": "status answer", "OUT_OF_SCOPE": "outside the rules",
+}
+STATUS = {"open": "Open", "evidence_pending": "Waiting for photos", "verification_pending": "Waiting for verification",
+          "escalated": "With an agent", "resolved": "Resolved"}
+
+
+def money(value) -> str:
+    if value is None:
+        return ""
+    return f"R$ {Decimal(value):,.2f}"
+
+
+def _local(ts: datetime) -> datetime:
+    return ts.astimezone(clock.BUSINESS_ZONE) if ts.tzinfo else ts
+
+
+def day(value) -> str:
+    """'January 6' this year, 'December 15, 2026' otherwise (relative to the demo date)."""
+    if value is None:
+        return ""
+    d = _local(value).date() if isinstance(value, datetime) else value
+    return f"{d:%B} {d.day}" + ("" if d.year == clock.today().year else f", {d.year}")
+
+
+def short_day(value) -> str:
+    if value is None:
+        return ""
+    d = _local(value).date() if isinstance(value, datetime) else value
+    return f"{d:%b} {d.day}"
+
+
+def when(ts: datetime | None) -> str:
+    """'Today, 14:11', 'Yesterday, 09:02' or 'December 14, 19:46'."""
+    if ts is None:
+        return ""
+    local = _local(ts)
+    delta = (clock.today() - local.date()).days
+    label = {0: "Today", 1: "Yesterday"}.get(delta, day(local))
+    return f"{label}, {local:%H:%M}"
+
+
+def clock_time(ts: datetime | None) -> str:
+    return f"{_local(ts):%H:%M}" if ts else ""
+
+
+def days_ago(value) -> str:
+    if value is None:
+        return ""
+    d = _local(value).date() if isinstance(value, datetime) else value
+    n = (clock.today() - d).days
+    return {0: "today", 1: "yesterday"}.get(n, f"{n} days ago" if n > 0 else f"in {-n} days")
+
+
+def waited(ts: datetime | None) -> str:
+    """How long something has waited, as in the queue mockup: '35 min', '1 h 10 min', '3 days'."""
+    if ts is None:
+        return ""
+    minutes = max(0, int((clock.now() - ts).total_seconds() // 60))
+    if minutes < 60:
+        return f"{minutes} min"
+    if minutes < 24 * 60:
+        h, m = divmod(minutes, 60)
+        return f"{h} h" + (f" {m} min" if m else "")
+    d = minutes // (24 * 60)
+    return f"{d} day" + ("s" if d != 1 else "")
+
+
+def ticket_badge(status: str, outcome: str | None) -> tuple[str, str]:
+    """(label, css class) for a ticket's state."""
+    if status == "resolved":
+        return {"approved": ("Approved", "ok"), "denied": ("Not approved", "bad"),
+                "answered": ("Answered", "info")}.get(outcome or "", ("Resolved", "neutral"))
+    return {"escalated": ("With an agent", "warn"), "evidence_pending": ("Needs photos", "warn"),
+            "verification_pending": ("Needs verification", "warn")}.get(status, (STATUS.get(status, status), "neutral"))
+
+
+def order_state(o: dict) -> tuple[str, str, str]:
+    """(badge, css class, one-line description) for an order card."""
+    today = clock.today()
+    refunded, total = o.get("refunded") or 0, o.get("total") or 0
+    if refunded and refunded >= total:
+        return "Refunded", "neutral", f"Full refund of {money(refunded)} issued {day(o.get('refunded_at'))}"
+    if o["status"] in ("canceled", "unavailable"):
+        return "Canceled", "neutral", f"Ordered {day(o['purchased_at'])}, canceled"
+    if o["delivered_at"]:
+        line = f"Delivered {day(o['delivered_at'])}, {days_ago(o['delivered_at'])}"
+        if refunded:
+            return "Partly refunded", "neutral", f"{line}. {money(refunded)} refunded"
+        return "Delivered", "ok", line
+    est = o.get("estimated_delivery_date")
+    if o["shipped_at"]:
+        if est and est < today:
+            late = (today - est).days
+            return ("No tracking update", "warn",
+                    f"Expected {day(est)}. No delivery recorded, {late} day{'s' if late != 1 else ''} past the estimate.")
+        return "On the way", "info", f"Shipped {day(o['shipped_at'])}" + (f", expected {day(est)}" if est else "")
+    return "Processing", "info", f"Ordered {day(o['purchased_at'])}" + (f", expected {day(est)}" if est else "")
+
+
+def install(env) -> None:
+    env.filters.update(money=money, day=day, short_day=short_day, when=when, clock_time=clock_time,
+                       days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
+                       remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
+                       status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c))
+    env.globals.update(ticket_badge=ticket_badge, order_state=order_state, INTENTS=INTENTS,
+                       INTENT_PHRASE=INTENT_PHRASE, ESCALATIONS=ESCALATIONS)
+
+
+def isoday(d: date) -> str:
+    return d.isoformat()

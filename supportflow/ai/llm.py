@@ -39,6 +39,12 @@ def embed_model() -> str:
     return os.environ.get("GEMINI_EMBED_MODEL", "gemini-embedding-2")
 
 
+def thinking_level() -> str:
+    """Gemini 3 thinking level. LOW keeps a chat turn to about a second per call; the model
+    only picks tools and words replies, the rules engine does the reasoning that matters."""
+    return os.environ.get("GEMINI_THINKING_LEVEL", "low").upper()
+
+
 class LLMError(Exception):
     """The model could not be reached or returned something unusable. Callers fall back."""
 
@@ -163,6 +169,7 @@ class GeminiLLM:
                 contents.append(types.Content(role=t.role, parts=[types.Part.from_text(text=t.text or "")]))
         config = types.GenerateContentConfig(
             system_instruction=system, temperature=0.2,
+            thinking_config=types.ThinkingConfig(thinking_level=thinking_level()),
             automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
         if tools:
             config.tools = [types.Tool(function_declarations=[

@@ -1,0 +1,290 @@
+"""Web app tests: real routes, real templates, the test database, a fake model.
+
+Users get a password generated per test run (never the demo password). The policy tests
+at the end change shared policy rows and put them back.
+"""
+
+from __future__ import annotations
+
+import re
+import secrets
+
+import pytest
+from fastapi.testclient import TestClient
+
+from supportflow.ai import FakeLLM, Reply, ToolCall
+from supportflow.security import hash_password
+from supportflow.web.app import create_app
+
+from .helpers import customer, order, staff
+
+PASSWORD = secrets.token_urlsafe(12)
+CSRF = re.compile(r'name="csrf-token" content="([^"]+)"')
+
+
+@pytest.fixture(scope="module")
+def app(url):
+    return create_app(database_url=url, llm=None, secret_key="test-secret")
+
+
+@pytest.fixture
+def client(app):
+    with TestClient(app, follow_redirects=False) as c:
+        c.app.state.llm = None
+        yield c
+
+
+def csrf(client, path="/login") -> str:
+    return CSRF.search(client.get(path).text).group(1)
+
+
+def login(client, conn, user_id: int):
+    email = conn.execute("UPDATE app_users SET password_hash = %s WHERE user_id = %s RETURNING email",
+                         (hash_password(PASSWORD), user_id)).fetchone()[0]
+    client.cookies.clear()                    # sign in from a fresh session
+    r = client.post("/login", data={"email": email, "password": PASSWORD, "csrf": csrf(client)})
+    assert r.status_code == 303, r.text
+    return r
+
+
+def customer_user(conn, **kw) -> tuple[int, int]:
+    cid = customer(conn, **kw)
+    return cid, conn.execute("SELECT user_id FROM app_users WHERE customer_id = %s", (cid,)).fetchone()[0]
+
+
+def post(client, path, data=None, files=None, page=None):
+    data = dict(data or {}, csrf=csrf(client, page or path))
+    return client.post(path, data=data, files=files)
+
+
+def ticket_from(r) -> int:
+    assert r.status_code == 303, r.text[:500]
+    return int(r.headers["location"].rsplit("/", 1)[1])
+
+
+# --------------------------------------------------------------------------- sign in and access
+
+
+def test_sign_in_and_role_gates(client, conn):
+    assert client.head("/healthz").status_code == 200 and client.head("/").status_code == 303
+    assert client.get("/orders").headers["location"] == "/login?next=/orders"
+    cid, uid = customer_user(conn)
+    bad = client.post("/login", data={"email": f"c{cid}@nowhere", "password": "nope", "csrf": csrf(client)})
+    assert bad.status_code == 401 and "match an account" in bad.text
+    assert login(client, conn, uid).headers["location"] == "/orders"
+    assert client.get("/agent/queue").status_code == 403
+    assert client.get("/manager/policies/POL-01").status_code == 403
+    assert client.get("/audit").status_code == 403
+    r = client.get("/orders")
+    assert r.headers["x-frame-options"] == "DENY" and r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_posts_need_the_session_csrf_token(client, conn):
+    cid, uid = customer_user(conn)
+    login(client, conn, uid)
+    oid = order(conn, "return_in_window", cid)
+    r = client.post(f"/orders/{oid}/help", data={"intent": "return", "key": "k", "accurate": "true"})
+    assert r.status_code == 403
+
+
+def test_orders_show_only_the_customers_own(client, conn):
+    cid, uid = customer_user(conn)
+    other, _ = customer_user(conn)
+    mine = order(conn, "damage_electronics_day14", cid)
+    theirs = order(conn, "return_in_window", other)
+    login(client, conn, uid)
+    page = client.get("/orders").text
+    assert f"Order #{mine}" in page and "Wireless headphones" in page and f"#{theirs}" not in page
+    assert client.get(f"/orders/{theirs}/help").status_code == 404
+
+
+# --------------------------------------------------------------------------- customer requests
+
+
+def test_return_form_is_decided_paid_and_idempotent(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "return_in_window", cid)
+    login(client, conn, uid)
+    form = {"intent": "return", "message": "Wrong colour, never used", "lines": "1", "remedy": "refund",
+            "key": "abc123", "attested_unused": "true", "attested_packaging": "true", "accurate": "true"}
+    tid = ticket_from(post(client, f"/orders/{oid}/help", form, page=f"/orders/{oid}/help"))
+    page = client.get(f"/tickets/{tid}").text
+    assert "Your refund of R$ 94.50 was issued" in page and "Why this was approved" in page and "POL-01" in page
+    assert ticket_from(post(client, f"/orders/{oid}/help", form, page=f"/orders/{oid}/help")) == tid   # same key
+    assert conn.execute("SELECT status FROM refund_transactions WHERE ticket_id = %s", (tid,)).fetchone()[0] == "succeeded"
+
+    other_cid, other_uid = customer_user(conn)
+    login(client, conn, other_uid)
+    assert client.get(f"/tickets/{tid}").status_code == 404
+
+
+def test_damage_without_photos_waits_then_uploads_decide(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "damage_electronics_day14", cid)
+    login(client, conn, uid)
+    form = {"intent": "damage", "message": "Cracked ear cup", "lines": "1", "remedy": "refund", "key": "dmg1",
+            "accurate": "true"}
+    tid = ticket_from(post(client, f"/orders/{oid}/help", form, page=f"/orders/{oid}/help"))
+    assert "We need photos to decide" in client.get(f"/tickets/{tid}").text
+
+    not_photo = post(client, f"/tickets/{tid}/evidence", files={"damage_photo": ("x.exe", b"MZ", "application/octet-stream")},
+                     page=f"/tickets/{tid}")
+    assert not_photo.status_code == 303 and "We need photos" in client.get(f"/tickets/{tid}").text
+    photos = {"damage_photo": ("cracked.jpg", b"\xff\xd8" + b"0" * 2000, "image/jpeg"),
+              "packaging_photo": ("box.jpg", b"\xff\xd8" + b"0" * 1000, "image/jpeg")}
+    post(client, f"/tickets/{tid}/evidence", files=photos, page=f"/tickets/{tid}")
+    page = client.get(f"/tickets/{tid}").text
+    assert "Your refund of R$ 389.90 was issued" in page and "cracked.jpg" in page
+    sizes = conn.execute("SELECT kind, size_bytes FROM ticket_evidence WHERE ticket_id = %s ORDER BY kind", (tid,)).fetchall()
+    assert sizes == [("damage_photo", 2002), ("packaging_photo", 1002)]
+
+
+def test_verification_button_rechecks_a_waiting_refund(client, conn):
+    cid, uid = customer_user(conn, verified=(True, False))
+    oid = order(conn, "high_value", cid)
+    login(client, conn, uid)
+    form = {"intent": "lost_shipment", "remedy": "refund", "key": "hv1", "accurate": "true"}
+    tid = ticket_from(post(client, f"/orders/{oid}/help", dict(form, intent="return", attested_unused="true",
+                                                                attested_packaging="true", lines="1"),
+                           page=f"/orders/{oid}/help"))
+    assert "Confirm your email and phone" in client.get(f"/tickets/{tid}").text
+    r = post(client, "/account/verify", {"what": "phone", "back": f"/tickets/{tid}"}, page=f"/tickets/{tid}")
+    assert r.headers["location"] == f"/tickets/{tid}"
+    assert "Your refund of R$ 1,240.00 was issued" in client.get(f"/tickets/{tid}").text
+
+
+def test_read_my_message_prefills_the_form(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "damage_electronics_day14", cid)
+    login(client, conn, uid)
+    client.app.state.llm = FakeLLM([Reply('{"intent": "damage", "order_id": %d, "item_mentioned": "headphones", '
+                                          '"remedy_requested": "replacement", "confidence": 0.9}' % oid)])
+    page = post(client, f"/orders/{oid}/help/read", {"message": "headphones cracked", "key": "r1"},
+                page=f"/orders/{oid}/help").text
+    assert "This reads as a damaged-item claim" in page
+    assert re.search(r'value="damage"\s+checked', page) and re.search(r'value="replacement"\s+checked', page)
+
+
+def test_chat_endpoint_returns_reply_cards_and_activity(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "return_in_window", cid)
+    login(client, conn, uid)
+    client.app.state.llm = FakeLLM([Reply("", (ToolCall("submit_request", {
+        "order_id": oid, "request_type": "return", "item_unused": True, "original_packaging": True}),))])
+    token = csrf(client, "/chat")
+    r = client.post("/chat/messages", json={"message": "return my towels"}, headers={"X-CSRF-Token": token})
+    body = r.json()
+    assert r.status_code == 200 and body["cards"][0]["label"] == "Approved"
+    assert body["tool_calls"][0]["name"] == "submit_request" and body["text"].startswith("Approved: a refund")
+    page = client.get("/chat").text
+    assert "return my towels" in page and f"T-{body['cards'][0]['ticket_id']}" in page
+    assert client.post("/chat/messages", json={"message": "hi"}).status_code == 403      # no token
+
+
+# --------------------------------------------------------------------------- agents
+
+
+def test_agent_queue_workspace_and_decision(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "disputed_delivery", cid)
+    login(client, conn, uid)
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {
+        "intent": "disputed_delivery", "message": "Front desk has nothing", "remedy": "reshipment", "key": "dd1",
+        "accurate": "true"}, files={"delivery_photo": ("lobby.jpg", b"\xff\xd8" + b"1" * 500, "image/jpeg")},
+        page=f"/orders/{oid}/help"))
+    assert "A support agent is reviewing this" in client.get(f"/tickets/{tid}").text
+
+    login(client, conn, staff(conn, "agent"))
+    assert f"T-{tid}" in client.get("/agent/queue").text
+    assert f"T-{tid}" in client.get("/agent/queue?reason=DELIVERY_DISPUTE").text
+    page = client.get(f"/agent/tickets/{tid}").text
+    assert "Front desk has nothing" in page and "Your decision" in page and "POL-10" in page
+
+    post(client, f"/agent/tickets/{tid}/decide", {"action": "ask", "message": "Which entrance?"}, page=f"/agent/tickets/{tid}")
+    assert "Which entrance?" in client.get(f"/agent/tickets/{tid}").text
+    r = post(client, f"/agent/tickets/{tid}/decide", {"action": "reshipment", "message": "We'll send it again.",
+                                                       "note": "Carrier trace opened"}, page=f"/agent/tickets/{tid}")
+    assert r.headers["location"] == "/agent/queue"
+    assert conn.execute("SELECT status, outcome, remedy_granted FROM support_tickets WHERE ticket_id = %s",
+                        (tid,)).fetchone() == ("resolved", "approved", "reshipment")
+
+    login(client, conn, uid)
+    page = client.get(f"/tickets/{tid}").text
+    assert "We'll send your order again" in page and "Which entrance?" in page and "Carrier trace opened" not in page
+
+
+def test_audit_log_and_trace(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "return_expired", cid)
+    login(client, conn, uid)
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {
+        "intent": "return", "lines": "1", "key": "exp1", "accurate": "true", "attested_unused": "true",
+        "attested_packaging": "true"}, page=f"/orders/{oid}/help"))
+    login(client, conn, staff(conn, "manager"))
+    log = client.get(f"/audit?number={tid}").text
+    assert f"T-{tid}" in log and "Denied" in log and "POL-01" in log
+    assert f"T-{tid}" in client.get("/audit?outcome=denied&policy=POL-01&by=rules").text
+    assert f"T-{tid}" not in client.get("/audit?outcome=approved&number=%d" % tid).text
+    trace = client.get(f"/audit/tickets/{tid}").text
+    assert "How this decision was made" in trace and "FOR UPDATE" in trace and "Return window" in trace
+
+
+# --------------------------------------------------------------------------- managers (run last)
+
+
+def test_manager_saves_a_policy_version_and_resolves_the_holiday_conflict(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "holiday_conflict", cid)
+    login(client, conn, uid)
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {
+        "intent": "return", "lines": "1", "key": "hol1", "accurate": "true", "attested_unused": "true",
+        "attested_packaging": "true"}, page=f"/orders/{oid}/help"))
+    assert conn.execute("SELECT escalation_code FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone()[0] == "POLICY_CONFLICT"
+
+    login(client, conn, staff(conn, "manager"))
+    page = client.get("/manager/policies/POL-08").text
+    assert "Unresolved conflict with POL-01" in page and f"T-{tid}" in page
+    assert page.index("Period starts") < page.index("Period ends") < page.index("Return window")
+
+    r = post(client, "/manager/precedence", {"choice": "a"}, page="/manager/policies/POL-08")
+    assert r.status_code == 303
+    assert conn.execute("SELECT status, outcome FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone() == (
+        "resolved", "approved")
+    try:
+        body = conn.execute("""SELECT v.body FROM policy_versions v JOIN policies p USING (policy_id)
+                               WHERE p.code = 'POL-02' AND v.is_active""").fetchone()[0]
+        bad = post(client, "/manager/policies/POL-02", {"body": body, "param_window_days": "0",
+                                                         "param_auto_approve_limit": "500",
+                                                         "param_required_evidence": ["damage_photo", "packaging_photo"]},
+                   page="/manager/policies/POL-02")
+        assert bad.status_code == 303
+        assert "Not saved" in client.get("/manager/policies/POL-02").text
+        post(client, "/manager/policies/POL-02", {"body": body, "param_window_days": "10", "param_auto_approve_limit": "600",
+                                                  "param_required_evidence": ["damage_photo", "packaging_photo"]},
+             page="/manager/policies/POL-02")
+        page = client.get("/manager/policies/POL-02").text
+        assert "Version 2" in page and "Save as version 3" in page and "window_days=10" in page
+    finally:
+        post(client, "/manager/precedence", {"choice": "escalate"}, page="/manager/policies/POL-08")
+        post(client, "/manager/policies/POL-02", {"body": body, "param_window_days": "7", "param_auto_approve_limit": "500",
+                                                  "param_required_evidence": ["damage_photo", "packaging_photo"]},
+             page="/manager/policies/POL-02")
+    params = conn.execute("""SELECT v.params FROM policy_versions v JOIN policies p USING (policy_id)
+                             WHERE p.code = 'POL-02' AND v.is_active""").fetchone()[0]
+    assert params["window_days"] == 7 and params["auto_approve_limit"] == 500
+
+
+def test_the_models_reading_is_recorded_from_the_session(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "damage_electronics_day14", cid)
+    login(client, conn, uid)
+    client.app.state.llm = FakeLLM([Reply('{"intent": "damage", "order_id": %d, "remedy_requested": "refund", '
+                                          '"confidence": 0.93}' % oid)])
+    post(client, f"/orders/{oid}/help/read", {"message": "cracked ear cup", "key": "rd1"}, page=f"/orders/{oid}/help")
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {"intent": "damage", "lines": "1", "remedy": "refund",
+                                                            "key": "rd1", "accurate": "true", "message": "cracked ear cup"},
+                           page=f"/orders/{oid}/help"))
+    trace = conn.execute("SELECT rule_trace FROM audit_events WHERE ticket_id = %s AND action = 'classified'",
+                         (tid,)).fetchone()[0]
+    assert trace["intent"] == "damage" and trace["confidence"] == 0.93 and trace["source"] == "request_form"
+    assert "Read as a damaged-item claim" in client.get(f"/tickets/{tid}").text

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import pols %}
+{% block title %}Escalation queue{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="head">
+    <div><h1>Escalation queue</h1>
+      <p>Tickets the rules could not settle. Oldest first. Each one lists the rule that sent it here.</p></div>
+    <span class="badge warn">{{ total }} open</span>
+  </div>
+  <nav class="chips" aria-label="Filter by reason">
+    <a class="chip {{ 'on' if not reason }}" href="/agent/queue">All reasons</a>
+    {% for code, n in counts %}
+    <a class="chip {{ 'on' if reason == code }}" href="/agent/queue?reason={{ code }}">{{ code | escalation }} ({{ n }})</a>
+    {% endfor %}
+  </nav>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Ticket</th><th>Customer and order</th><th>Why it needs a person</th><th>Policy</th><th>Amount</th><th>Waiting</th></tr></thead>
+      <tbody>
+      {% for t in tickets %}
+      <tr class="clickable">
+        <td class="nowrap"><a href="/agent/tickets/{{ t.ticket_id }}">T-{{ t.ticket_id }}</a>
+          {% if t.customer_replied %}<div><span class="badge info">Customer replied</span></div>{% endif %}</td>
+        <td>{{ t.customer }}<div class="small muted">{% if t.order_id %}#{{ t.order_id }}, {{ (t.products or "") | lower }}{% else %}no order{% endif %}</div></td>
+        <td><span class="badge warn">{{ t.escalation_code | escalation }}</span><div class="small soft" style="margin-top:4px">{{ t.reason or (t.intent | intent) }}</div></td>
+        <td>{{ pols(t.policy_codes[:3] if t.policy_codes else []) }}</td>
+        <td class="nowrap">{{ t.amount | money }}</td>
+        <td class="nowrap">{{ (t.escalated_at or t.created_at) | waited }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">Nothing waiting. Every request was settled by the rules or an agent.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">Agents decide escalated tickets and can ask customers for more information. Policies are read-only here; managers change them.</p>
+</div>
+{% endblock %}

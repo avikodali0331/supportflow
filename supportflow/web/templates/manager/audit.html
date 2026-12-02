@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros.html" import pols %}
+{% block title %}Decision audit log{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="head"><div><h1>Decision audit log</h1>
+    <p>Every outcome, the policies it cited and who made it. Open any row to see the full trace.</p></div>
+    {% if summary %}<div class="row small muted">
+      <span><strong class="soft">{{ "{:,}".format(summary.by_rules) }}</strong> by the rules</span>
+      <span><strong class="soft">{{ "{:,}".format(summary.by_agents) }}</strong> by agents</span>
+      <span><strong class="soft">{{ "{:,}".format(summary.last_7_days) }}</strong> in the last 7 days</span></div>{% endif %}
+  </div>
+
+  <form class="card tight filters" method="get" action="/audit">
+    <label>Ticket or order number <input type="search" name="number" value="{{ filters.number }}" placeholder="58842 or #104287"></label>
+    <label>Outcome <select name="outcome">
+      {% for v, l in [("", "All outcomes"), ("approved", "Approved"), ("denied", "Denied"), ("answered", "Answered"), ("escalated", "Escalated"), ("waiting", "Waiting for evidence or verification")] %}
+      <option value="{{ v }}" {{ "selected" if filters.outcome == v }}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Policy <select name="policy"><option value="">All policies</option>
+      {% for c in codes %}<option {{ "selected" if filters.policy == c }}>{{ c }}</option>{% endfor %}</select></label>
+    <label>Decided by <select name="by">
+      {% for v, l in [("", "Rules or agent"), ("rules", "Rules engine"), ("agent", "Agent")] %}
+      <option value="{{ v }}" {{ "selected" if filters.by == v }}>{{ l }}</option>{% endfor %}</select></label>
+    <button class="btn">Filter</button>
+  </form>
+
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Time</th><th>Ticket</th><th>Request</th><th>Outcome</th><th>Policies cited</th><th>Decided by</th></tr></thead>
+      <tbody>
+      {% for e in events %}
+      {% set out = {
+        "auto_approve": ("Approved", "ok"), "auto_deny": ("Denied", "bad"), "auto_answer": ("Answered", "info"),
+        "escalate": ("Escalated", "warn"), "evidence_requested": ("Waiting for photos", "warn"),
+        "verification_requested": ("Waiting for verification", "warn"),
+      }.get(e.action) or {"approved": ("Approved", "ok"), "denied": ("Denied", "bad"), "answered": ("Answered", "info")}.get(e.agent_outcome, ("Decided", "neutral")) %}
+      <tr class="clickable">
+        <td class="nowrap">{{ e.created_at | when }}</td>
+        <td class="nowrap"><a href="/audit/tickets/{{ e.ticket_id }}">T-{{ e.ticket_id }}</a>{% if e.order_id %}<div class="small muted">#{{ e.order_id }}</div>{% endif %}</td>
+        <td>{{ e.intent | intent }}{% if e.reason_codes %}<div class="small muted">{{ e.reason_codes | map("reason") | join(", ") }}</div>{% endif %}</td>
+        <td><span class="badge {{ out[1] }}">{{ out[0] }}</span>
+          <div class="small muted">{% if e.refund_amount %}Refund {{ e.refund_amount | money }}{% elif e.agent_remedy and e.agent_outcome == "approved" %}{{ e.agent_remedy | remedy }}{% elif e.file_from %}Can file from {{ e.file_from[:10] }}{% endif %}</div></td>
+        <td>{{ pols(e.policy_codes) }}</td>
+        <td>{{ e.actor if e.actor_user_id else "Rules engine" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No decisions match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pager">
+    {% if not first_page %}<a href="/audit?{{ filters | urlencode }}">Newest</a>{% else %}<span></span>{% endif %}
+    {% if next_cursor %}<a href="/audit?{{ dict(filters, after=next_cursor) | urlencode }}">Older decisions</a>{% endif %}
+  </div>
+  <p class="small muted">Audit entries are written in the same transaction as the decision and are never edited.</p>
+</div>
+{% endblock %}

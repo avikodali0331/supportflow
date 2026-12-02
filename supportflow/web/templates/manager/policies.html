@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field %}
+{% block title %}Policies{% endblock %}
+{% block content %}
+<div class="stack">
+  <div class="head"><div><h1>Policies</h1>
+    <p>The rules engine decides from these. Saving a change creates a new version, re-checks open tickets and re-indexes it for search.</p></div></div>
+
+  <div class="split">
+    <aside class="side" style="flex: 0 1 280px">
+      <nav class="card tight" aria-label="Policies">
+        {% for item in policies %}
+        <a class="ticket-link" href="/manager/policies/{{ item.code }}" {% if item.code == p.code %}aria-current="page" style="border-color: var(--accent)"{% endif %}>
+          <span class="row between"><span><span class="pol">{{ item.code }}</span> {{ item.title }}</span>
+            {% if item.code in conflicted %}<span class="badge warn">Conflict</span>{% else %}<span class="small muted">v{{ item.version }}</span>{% endif %}</span>
+        </a>
+        {% endfor %}
+      </nav>
+    </aside>
+
+    <section class="main">
+      <form class="card" method="post" action="/manager/policies/{{ p.code }}">
+        {{ csrf_field(csrf) }}
+        <div class="row between">
+          <h2><span class="pol">{{ p.code }}</span> {{ p.title }}</h2>
+          <span class="small muted">Version {{ p.version }}{% if p.indexed %}, indexed for search{% endif %}{% if p.created_by %}, saved by {{ p.created_by }} {{ p.created_at | when }}{% endif %}</span>
+        </div>
+        <label>Policy text <textarea name="body" required minlength="20" style="min-height: 130px">{{ p.body }}</textarea></label>
+        {% if p.params %}
+        <div class="choices">
+          {% for key, value in p.params.items() %}
+          {% if value is sameas true or value is sameas false %}
+          <label class="check" style="flex: 1 1 100%"><input type="checkbox" name="param_{{ key }}" value="true" {{ "checked" if value }}> <span>{{ labels.get(key, key) }}</span></label>
+          {% elif value is iterable and value is not string %}
+          <fieldset style="flex: 1 1 100%"><legend class="small">{{ labels.get(key, key) }}</legend>
+            <div class="row">{% for option in choices.get(key, value) %}
+              <label class="check"><input type="checkbox" name="param_{{ key }}" value="{{ option }}" {{ "checked" if option in value }}> <span>{{ option | replace("_", " ") }}</span></label>
+            {% endfor %}</div></fieldset>
+          {% elif value is number %}
+          <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="number" name="param_{{ key }}" value="{{ value }}" min="1" required></label>
+          {% else %}
+          <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="text" name="param_{{ key }}" value="{{ value }}" required></label>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+        <div class="row"><button class="btn">Save as version {{ p.version + 1 }}</button>
+          <span class="hint">Open tickets that cited {{ p.code }} are re-checked under the new version. Past decisions keep pointing at the version they used.</span></div>
+      </form>
+
+      {% if show_conflict and conflict_rule %}
+      <form class="card {{ 'warn' if conflict_rule.resolution == 'escalate' }}" method="post" action="/manager/precedence">
+        {{ csrf_field(csrf) }}<input type="hidden" name="back" value="/manager/policies/{{ p.code }}">
+        <h2>{% if conflict_rule.resolution == "escalate" %}Unresolved conflict with {{ "POL-01" if p.code == "POL-08" else "POL-08" }}{% else %}POL-08 and POL-01 precedence{% endif %}</h2>
+        <p class="soft">For holiday-period orders, POL-01 allows returns until day 30 and POL-08 until day 45.
+          {% if conflict_rule.resolution == "escalate" %}With no precedence rule, every return on days 31 to 45 goes to an agent.{% endif %}
+          {% if waiting %}{{ waiting | length }} ticket{{ "s are" if waiting | length != 1 else " is" }} waiting now ({% for id in waiting[:5] %}<a href="/agent/tickets/{{ id }}">T-{{ id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}{% if waiting | length > 5 %}, ...{% endif %}).{% endif %}</p>
+        <fieldset><legend>When both apply, decide by</legend>
+          {% set current = "escalate" if conflict_rule.resolution == "escalate" else ("a" if conflict_rule.policy == "POL-08" else "b") %}
+          <div class="choices">
+            <label class="choice"><input type="radio" name="choice" value="a" {{ "checked" if current == "a" }}><span>POL-08 wins: 45-day window<small>Days 31 to 45 are approved automatically if the other checks pass.</small></span></label>
+            <label class="choice"><input type="radio" name="choice" value="b" {{ "checked" if current == "b" }}><span>POL-01 wins: 30-day window<small>Days 31 to 45 are denied.</small></span></label>
+            <label class="choice"><input type="radio" name="choice" value="escalate" {{ "checked" if current == "escalate" }}><span>Keep sending these to agents<small>{{ "Current behavior." if current == "escalate" else "Undo the precedence rule." }}</small></span></label>
+          </div>
+        </fieldset>
+        <div class="row"><button class="btn">Save precedence</button><span class="hint">Waiting tickets are re-checked under the rule you choose.</span></div>
+      </form>
+      {% endif %}
+
+      <div class="card">
+        <h2>Version history</h2>
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Version</th><th>Saved</th><th>By</th><th>Settings</th><th>Decisions citing it</th></tr></thead>
+          <tbody>{% for h in history %}
+          <tr><td>v{{ h.version }}{% if h.is_active %} <span class="badge ok">active</span>{% endif %}</td>
+            <td class="nowrap">{{ h.created_at | when }}</td><td>{{ h.created_by or "seeded" }}</td>
+            <td class="mono">{% for k, val in h.params.items() %}{{ k }}={{ val | join(",") if val is iterable and val is not string else val }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+            <td>{{ "{:,}".format(h.decisions) }}</td></tr>
+          {% endfor %}</tbody>
+        </table></div>
+      </div>
+
+      <div class="card">
+        <h2>Precedence rules in effect</h2>
+        {% for r in precedence %}
+        <div class="row between"><span><span class="pol">{{ r.policy }}</span> {{ "over" if r.resolution == "prefer" else "vs" }} <span class="pol">{{ r.over }}</span> <span class="muted small">{{ r.scope | replace("_", " ") }}</span></span>
+          {% if r.resolution == "escalate" %}<span class="badge warn">to agents</span>{% endif %}</div>
+        {% if r.note %}<p class="small muted" style="margin-top:-6px">{{ r.note }}{% if r.created_by %} ({{ r.created_by }}){% endif %}</p>{% endif %}
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}

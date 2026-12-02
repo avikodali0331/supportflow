@@ -31,6 +31,7 @@ pricing and deprecation pages on 2026-12-01, the day `gemini-2.5-flash` was shut
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Chat assistant turns (tool calling) |
 | `GEMINI_FAST_MODEL` | `gemini-3.5-flash-lite` | Intent reading, escalation summaries |
 | `GEMINI_EMBED_MODEL` | `gemini-embedding-2` | Embeddings, requested at 768 dimensions to match `vector(768)` |
+| `GEMINI_THINKING_LEVEL` | `low` | Thinking level for every generate call. `low` cut a chat turn from 3 to 6 s to about 2 s with no change in tool choice in the live tests |
 
 All three are stable models on the free tier. Sources:
 - https://ai.google.dev/gemini-api/docs/models
@@ -100,14 +101,22 @@ the form. The reading only pre-fills the form; the customer confirms it before s
 | Table | Rows | Index | Used by |
 |---|---|---|---|
 | `policy_embeddings` | 10 (one per active version) | none (an exact scan of 10 rows beats any index) | `search_policies` |
-| `ticket_embeddings` | one per ticket with request text | HNSW, `vector_cosine_ops` | `similar_tickets` (agent workspace) |
+| `ticket_embeddings` | 20,141 at full scale (one per ticket with request text) | HNSW, `vector_cosine_ops`, built but not used (see below) | `similar_tickets` (agent workspace) |
 
 - Vectors are normalized to unit length, so similarity is `1 - (a <=> b)`.
 - Rows record the model that made them. Changing `GEMINI_EMBED_MODEL` makes
   `embed_policies` / `embed_tickets` re-embed instead of mixing vector spaces.
 - `embed_tickets` is resumable: it only sends tickets with no embedding for the current
-  model, embeds each distinct text once per batch of 100, and stops after 3 failed batches.
-  Run it again to continue.
+  model, and embeds each distinct text once (the generated history has about 10K distinct
+  texts among 20K tickets), 100 per batch. A failed batch is retried after 30 seconds; it
+  stops after 5 failures. Run it again to continue.
+- `similar_tickets` returns the nearest past decided tickets, one entry per wording, with how
+  many tickets used that wording and how they were decided. It scans all ticket vectors
+  exactly (about 140 ms at 20K tickets, mostly reading the 3 KB vectors from TOAST).
+  The HNSW index gave wrong answers on this data: the generated history repeats wordings (one
+  appears 485 times), and that many identical vectors break the HNSW graph. For T-60140 it
+  returned 6 rows, best match 0.80, while the exact scan found 0.87. The benchmark will
+  compare the two; storing one vector per distinct text would let HNSW work again.
 - Keyword fallback: word overlap with light stemming and a short synonym list ("broken" →
   damaged, "christmas" → holiday, "headphones" → electronics). It finds the right policy in
   the top 3 for every question in `test_keyword_fallback_finds_the_right_policy`.
@@ -158,3 +167,7 @@ Two problems the fake model couldn't show, now fixed in `llm.py`:
 2. **Gemini 3 needs thought signatures sent back with tool calls.** Rebuilding the model's
    tool calls from plain data dropped them, and the second call of every tool loop failed
    with 400. The model's original reply content (`Reply.raw`) is now sent back unchanged.
+
+Embedding every ticket at full scale (20,141 tickets, 10,242 distinct texts) finished in one
+run. The quota counts each text as a request (3,000 per minute on our key's tier), so the run
+hit 429 twice; the 30-second pause and retry recovered both times.

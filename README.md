@@ -12,12 +12,15 @@ Team: Avi Kodali, Rugved Walvekar, Vatsal Malkari (Rutgers MSDS, Data Management
 - `docs/rules-engine.md`: how POL-01 to POL-10 are decided, and the interpretations we chose
 - `docs/decision-service.md`: transactions, locking, idempotency and payouts around the engine
 - `docs/ai-layer.md`: Gemini chat assistant, intent reading, summaries and pgvector search
+- `docs/web-app.md`: the pages for customers, agents and managers, security, deployment
 - `db/schema.sql`, `db/indexes.sql`: the database
 - `db/tests/`: constraint tests and a size probe
 - `supportflow/data/`: the data pipeline
 - `supportflow/rules/`: the rules engine
 - `supportflow/decisions/`: the decision service
 - `supportflow/ai/`: the Gemini layer
+- `supportflow/web/`: the FastAPI + Jinja web app
+- `render.yaml`: Render deployment
 - `docs/mockups/`: midterm HTML mockups (open `index.html`)
 
 ## Setup
@@ -61,6 +64,20 @@ Requires Python 3.12 and Docker.
    "today" (see `docs/data-pipeline.md`).
 
    See `docs/data-pipeline.md` for the options and what each stage does.
+
+6. Optional, for similar-ticket search in the agent workspace (needs `GOOGLE_API_KEY`):
+
+   ```
+   .venv/Scripts/python -m supportflow.ai embed --policies --tickets
+   ```
+
+## Run the web app
+
+```
+.venv/Scripts/python -m supportflow.web
+```
+
+Open http://127.0.0.1:8000 and sign in with a demo account listed on the sign-in page.
 
 ## Tests
 

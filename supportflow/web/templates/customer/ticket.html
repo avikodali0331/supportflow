@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, csrf_field %}
+{% block title %}Ticket T-{{ t.ticket_id }}{% endblock %}
+{% block content %}
+{% set products = v.items | map(attribute="product") | list or v.lines | map(attribute="product") | list %}
+{% set paid = v.payouts | selectattr("status", "equalto", "succeeded") | list %}
+<div class="split">
+  <section class="main">
+    <a class="back" href="/tickets">Back to my tickets</a>
+    <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %} for order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | join(", ") | lower }}{% endif %}</p>
+
+    <div class="card {{ 'accent' if t.status == 'resolved' and t.outcome == 'approved' else ('warn' if t.status != 'resolved' else '') }}">
+      <div>{{ badge(t.status, t.outcome) }}</div>
+      {% if t.status == "resolved" and t.outcome == "approved" %}
+        {% if t.refund_amount %}
+        <h1>{% if paid %}Your refund of {{ t.refund_amount | money }} was issued{% else %}Your refund of {{ t.refund_amount | money }} is approved{% endif %}</h1>
+        <p class="soft">It goes back to your original payment method{% if paid %} ({{ paid[-1].completed_at | day }}){% endif %}. Banks usually show it within a few business days.</p>
+        {% elif t.remedy_granted == "replacement" %}<h1>A replacement is on its way</h1><p class="soft">It ships to the same address. You don't need to send the damaged item back.</p>
+        {% elif t.remedy_granted == "reshipment" %}<h1>We'll send your order again</h1><p class="soft">It ships to the same address at no cost.</p>
+        {% else %}<h1>Your request is approved</h1>{% endif %}
+      {% elif t.status == "resolved" and t.outcome == "denied" %}
+        <h1>We can't approve this request</h1><p class="soft">The reasons are below. If something looks wrong, reply on this ticket and an agent will review it.</p>
+      {% elif t.status == "resolved" %}
+        <h1>Here's what we found</h1>
+      {% elif t.status == "evidence_pending" %}
+        <h1>We need photos to decide</h1>
+        <p class="soft">Upload them below{% if t.respond_by %} by {{ t.respond_by | day }}{% endif %}. Your request is checked again as soon as they arrive.</p>
+      {% elif t.status == "verification_pending" %}
+        <h1>Confirm your email and phone to continue</h1>
+        <p class="soft">Refunds above R$ 1,000 need both confirmed (POL-05){% if t.respond_by %}. If they aren't confirmed by {{ t.respond_by | day }}, an agent will review the request{% endif %}.</p>
+      {% else %}
+        <h1>A support agent is reviewing this</h1>
+        <p class="soft">The store's rules couldn't settle it automatically, so a person will decide. You'll see the decision here.</p>
+      {% endif %}
+    </div>
+
+    {% if v.why %}
+    <div class="card">
+      <h2>{{ {"approved": "Why this was approved", "denied": "Why this wasn't approved"}.get(t.outcome or "", "What we found" if t.status == "resolved" else "Where this stands") }}</h2>
+      <ul class="why">{% for line in v.why %}<li>{{ line }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+
+    {% if t.status == "evidence_pending" %}
+    <form class="card" method="post" action="/tickets/{{ t.ticket_id }}/evidence" enctype="multipart/form-data">
+      {{ csrf_field(csrf) }}
+      <h2>Add photos</h2>
+      {% if "damage_photo" in required %}<label>Photo of the damage <input type="file" name="damage_photo" accept="image/*"></label>{% endif %}
+      {% if "packaging_photo" in required %}<label>Photo of the outer box or packaging <input type="file" name="packaging_photo" accept="image/*"></label>{% endif %}
+      {% if "delivery_description" in required %}<label>Photo of the delivery area <input type="file" name="delivery_photo" accept="image/*"></label>{% endif %}
+      <div><button class="btn">Upload and check again</button></div>
+    </form>
+    {% endif %}
+
+    {% if t.status == "verification_pending" and verification %}
+    <div class="card">
+      <h2>Verification</h2>
+      <div class="kv"><span>Email</span><span>{{ "Verified" if verification.email_verified_at else "Not verified" }}</span></div>
+      <div class="kv"><span>Phone</span><span>{{ "Confirmed" if verification.phone_confirmed_at else "Not confirmed" }}</span></div>
+      {% for what, done in [("email", verification.email_verified_at), ("phone", verification.phone_confirmed_at)] if not done %}
+      <form method="post" action="/account/verify">{{ csrf_field(csrf) }}<input type="hidden" name="what" value="{{ what }}">
+        <input type="hidden" name="back" value="/tickets/{{ t.ticket_id }}"><button class="btn ghost small">Confirm my {{ what }}</button></form>
+      {% endfor %}
+      <p class="hint">Demo: the button stands in for the email link or SMS code.</p>
+    </div>
+    {% endif %}
+
+    {% if v.request_text or v.evidence %}
+    <div class="card">
+      <h2>Your request</h2>
+      {% if v.request_text %}<p class="soft" style="white-space: pre-wrap">{{ v.request_text }}</p>{% endif %}
+      {% if v.evidence %}<div class="small muted">Files: {% for e in v.evidence %}{{ e.file_name }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card" id="conversation">
+      <h2>Messages</h2>
+      {% for n in v.conversation %}
+      <div class="sub"><div class="small muted">{{ "Support agent" if n.kind == "agent_message" else "You" }}, {{ n.created_at | when }}</div>
+        <p style="white-space: pre-wrap">{{ n.body }}</p></div>
+      {% else %}
+      <p class="muted small">Something look wrong? Reply here and an agent will review it.</p>
+      {% endfor %}
+      <form method="post" action="/tickets/{{ t.ticket_id }}/reply" class="stack">
+        {{ csrf_field(csrf) }}
+        <textarea name="text" maxlength="4000" required placeholder="Write to the support team"></textarea>
+        <div><button class="btn ghost">Reply on this ticket</button></div>
+      </form>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>Ticket history</h2>
+      <ol class="timeline">
+        {% for ts, text in history %}<li><time>{{ ts | when }}</time><span>{{ text }}</span></li>{% endfor %}
+      </ol>
+    </div>
+    {% if v.order %}
+    <div class="card">
+      <h2>Order #{{ v.order.order_id }}</h2>
+      <div class="kv"><span>Placed</span><span>{{ v.order.purchased_at | day }}</span></div>
+      {% if v.order.delivered_at %}<div class="kv"><span>Delivered</span><span>{{ v.order.delivered_at | day }}</span></div>
+      {% elif v.order.estimated_delivery_date %}<div class="kv"><span>Expected</span><span>{{ v.order.estimated_delivery_date | day }}</span></div>{% endif %}
+      {% for l in v.lines %}<div class="kv"><span>{{ l.product }}</span><span>{{ l.price | money }}</span></div>{% endfor %}
+      {% if v.lines %}<div class="kv"><span>Category</span><span>{{ v.lines[0].category | capitalize }}</span></div>{% endif %}
+    </div>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

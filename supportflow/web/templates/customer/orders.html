@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "macros.html" import icon, badge, csrf_field %}
+{% block title %}My orders{% endblock %}
+{% block content %}
+<div class="split">
+  <section class="main">
+    <div class="head">
+      <div>
+        <h1>My orders</h1>
+        <p>Choose an order to ask about a delivery, a return or a refund.</p>
+      </div>
+      <a class="btn ghost" href="/chat">Ask a question</a>
+    </div>
+
+    {% for o in orders %}
+    {% set state = order_state(o) %}
+    <article class="card order">
+      <div class="icon">{{ icon(o.policy_class) }}</div>
+      <div class="body">
+        <div class="row">
+          <span class="title">{{ o.names[0] }}{% if o.lines > 1 %} <span class="muted small">+ {{ o.lines - 1 }} more</span>{% endif %}</span>
+          <span class="badge {{ state[1] }}">{{ state[0] }}</span>
+          {% if o.ticket_id and o.ticket_status != "resolved" %}<span class="badge warn">Request open</span>{% endif %}
+        </div>
+        <div class="small muted">Order #{{ o.order_id }}, {{ o.category or "uncategorized" }}, {{ o.total | money }}{% if o.freight %} plus {{ o.freight | money }} shipping{% endif %}</div>
+        <div class="small soft">{{ state[2] }}</div>
+      </div>
+      <div class="row">
+        {% if o.ticket_id %}<a class="btn ghost small" href="/tickets/{{ o.ticket_id }}">View ticket</a>{% endif %}
+        {% if state[0] != "Refunded" and o.status not in ("canceled", "unavailable") %}
+        <a class="btn{{ ' ghost' if o.ticket_id else '' }}" href="/orders/{{ o.order_id }}/help">Get help with this order</a>
+        {% endif %}
+      </div>
+    </article>
+    {% else %}
+    <div class="card"><p class="muted">No orders yet.</p></div>
+    {% endfor %}
+
+    <div class="pager">
+      {% if not first_page %}<a href="/orders">Newest orders</a>{% else %}<span></span>{% endif %}
+      {% if next_cursor %}<a href="/orders?after={{ next_cursor | urlencode }}">Older orders</a>{% endif %}
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>Your support tickets</h2>
+      {% for t in tickets %}
+      <a class="ticket-link" href="/tickets/{{ t.ticket_id }}">
+        <span class="row between"><strong>Ticket T-{{ t.ticket_id }}</strong>{{ badge(t.status, t.outcome) }}</span>
+        <span class="small muted">{{ t.intent | intent }}{% if t.products %}, {{ t.products }}{% endif %}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}</span>
+      </a>
+      {% else %}
+      <p class="muted small">No tickets yet.</p>
+      {% endfor %}
+      {% if tickets %}<a class="small" href="/tickets">All tickets</a>{% endif %}
+      <p class="small muted">Every decision comes with the reason and the policy it was based on.</p>
+    </div>
+    <div class="card">
+      <h2>Your account</h2>
+      {% set ev = verification.email_verified_at if verification else None %}
+      {% set pc = verification.phone_confirmed_at if verification else None %}
+      <div class="kv"><span>Email</span><span>{{ "Verified" if ev else "Not verified" }}</span></div>
+      <div class="kv"><span>Phone</span><span>{{ "Confirmed" if pc else "Not confirmed" }}</span></div>
+      <p class="small muted">Refunds above R$ 1,000 need both confirmed (POL-05).</p>
+      {% if not ev or not pc %}
+      <form method="post" action="/account/verify" class="row">
+        {{ csrf_field(csrf) }}
+        <input type="hidden" name="what" value="{{ 'email' if not ev else 'phone' }}">
+        <button class="btn ghost small">Confirm my {{ "email" if not ev else "phone" }}</button>
+        <span class="hint">Demo: stands in for the email link or SMS code.</span>
+      </form>
+      {% endif %}
+    </div>
+  </aside>
+</div>
+<a class="fab" href="/chat">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0D1728" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+  Chat with support
+</a>
+{% endblock %}

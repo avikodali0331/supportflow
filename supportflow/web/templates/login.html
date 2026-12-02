@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block main_class %}{% endblock %}
+{% block content %}
+<div class="top"><div class="top-inner"><span class="brand">SupportFlow</span></div></div>
+<div class="login">
+  <section class="pitch">
+    <h1>Every support answer shows its evidence.</h1>
+    <p class="soft">Customers describe a problem in their own words. SupportFlow finds the order, checks the
+      refund policy, and approves, denies or hands the case to an agent, with the reasoning written down.</p>
+    <ul>
+      <li>Customers get a decision tied to their actual order.</li>
+      <li>Agents get escalations with the facts already gathered.</li>
+      <li>Managers control the policies the rules run on.</li>
+    </ul>
+  </section>
+  <section class="box stack">
+    <form class="card" method="post" action="/login">
+      <h2>Sign in</h2>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      <label>Email <input type="email" name="email" id="email" value="{{ email }}" autocomplete="username" required></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+      <button class="btn">Sign in</button>
+    </form>
+    <div class="card tight">
+      <h3>Demo accounts for the class</h3>
+      {% for role, name, email, what in demo %}
+      <div class="row between">
+        <span><strong>{{ role }}</strong> <span class="soft">{{ name }}</span><br><span class="muted small">{{ what }}</span></span>
+        <button type="button" class="btn ghost small" data-email="{{ email }}">Use</button>
+      </div>
+      {% endfor %}
+      <p class="hint">The demo password is shared in class. Twenty customer accounts (lucas.pereira@, juliana.alves@, ...) have the same orders, so everyone can try every case.</p>
+    </div>
+  </section>
+</div>
+<script>
+document.querySelectorAll('[data-email]').forEach(b => b.addEventListener('click', () => {
+  document.getElementById('email').value = b.dataset.email;
+  document.querySelector('[name=password]').focus();
+}));
+</script>
+{% endblock %}

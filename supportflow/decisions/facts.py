@@ -35,6 +35,20 @@ def load_policies(conn: psycopg.Connection) -> PolicySet:
         tuple(Precedence(r["policy"], r["over"], r["scope"], r["resolution"]) for r in rules))
 
 
+# The order facts every decision starts from (shown on the manager's decision trace page).
+LOCK_ORDER_SQL = """SELECT order_id, customer_id, status::text AS status, purchased_at, shipped_at,
+       delivered_at, last_tracking_at, estimated_delivery_date
+FROM orders WHERE order_id = %s FOR UPDATE"""
+
+ORDER_LINES_SQL = """SELECT oi.line_no, p.name, oi.price, oi.freight, c.name_en,
+       coalesce(c.policy_class::text, 'unknown') AS policy_class
+FROM order_items oi
+JOIN products p USING (product_id)
+LEFT JOIN categories c USING (category_id)
+WHERE oi.order_id = %s
+ORDER BY oi.line_no"""
+
+
 def lock_order(conn: psycopg.Connection, order_id: int) -> Order | None:
     """Load an order and its lines, locking the order row until the transaction ends.
 
@@ -43,20 +57,10 @@ def lock_order(conn: psycopg.Connection, order_id: int) -> Order | None:
     unique index on full refunds is the backstop if a writer ever skips the lock.
     """
     with conn.cursor(row_factory=dict_row) as cur:
-        row = cur.execute("""
-            SELECT order_id, customer_id, status::text AS status, purchased_at, shipped_at,
-                   delivered_at, last_tracking_at, estimated_delivery_date
-            FROM orders WHERE order_id = %s FOR UPDATE""", (order_id,)).fetchone()
+        row = cur.execute(LOCK_ORDER_SQL, (order_id,)).fetchone()
         if row is None:
             return None
-        lines = cur.execute("""
-            SELECT oi.line_no, p.name, oi.price, oi.freight, c.name_en,
-                   coalesce(c.policy_class::text, 'unknown') AS policy_class
-            FROM order_items oi
-            JOIN products p USING (product_id)
-            LEFT JOIN categories c USING (category_id)
-            WHERE oi.order_id = %s
-            ORDER BY oi.line_no""", (order_id,)).fetchall()
+        lines = cur.execute(ORDER_LINES_SQL, (order_id,)).fetchall()
     return Order(**row, lines=tuple(
         Line(r["line_no"], r["name"], r["price"], r["freight"], r["name_en"], r["policy_class"])
         for r in lines))

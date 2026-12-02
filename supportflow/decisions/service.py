@@ -280,6 +280,39 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
     return load_result(conn, ticket_id)
 
 
+def request_info(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, message: str, *,
+                 now: datetime | None = None) -> TicketResult:
+    """An agent asks the customer a question. The ticket stays escalated (in the queue)."""
+    now = now or clock.now()
+    require_autocommit(conn)
+    message = (message or "").strip()
+    if not message:
+        raise ValueError("write the question for the customer")
+    with conn.transaction():
+        role = conn.execute("SELECT role::text FROM app_users WHERE user_id = %s", (agent_user_id,)).fetchone()
+        if role is None or role[0] not in ("agent", "manager"):
+            raise NotAllowed("only agents and managers can ask customers for information")
+        ticket = _lock_ticket(conn, ticket_id)
+        if ticket["status"] != "escalated":
+            raise InvalidState(f"ticket {ticket_id} is {ticket['status']}, not escalated")
+        _note(conn, ticket_id, "agent_message", message, agent_user_id, now)
+        _audit(conn, ticket_id, "info_requested", now, actor=agent_user_id)
+    return load_result(conn, ticket_id)
+
+
+def customer_reply(conn: psycopg.Connection, ticket_id: int, requester_customer_id: int, text: str, *,
+                   now: datetime | None = None) -> None:
+    """The ticket's owner adds a message for the agents (an answer, or "this looks wrong")."""
+    now = now or clock.now()
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("write a message")
+    owner = conn.execute("SELECT customer_id FROM support_tickets WHERE ticket_id = %s", (ticket_id,)).fetchone()
+    if owner is None or owner[0] != requester_customer_id:
+        raise NotFound(f"ticket {ticket_id} does not exist")
+    _note(conn, ticket_id, "customer_reply", text[:4000], user_for_customer(conn, requester_customer_id), now)
+
+
 # --------------------------------------------------------------------------- reading
 
 
@@ -410,5 +443,5 @@ def _audit(conn, ticket_id: int, action: str, now: datetime, *, actor: int | Non
 
 
 __all__ = ["EvidenceFile", "InvalidState", "NewRequest", "NotAllowed", "NotFound", "ServiceError",
-           "TicketResult", "add_evidence", "agent_decide", "load_result", "record_verification",
-           "recheck_overdue", "submit"]
+           "TicketResult", "add_evidence", "agent_decide", "customer_reply", "load_result",
+           "record_verification", "recheck_overdue", "request_info", "submit"]

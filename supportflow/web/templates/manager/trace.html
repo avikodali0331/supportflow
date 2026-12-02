@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, pols, trace_table %}
+{% block title %}Decision trace T-{{ t.ticket_id }}{% endblock %}
+{% block content %}
+{% set products = v.lines | map(attribute="product") | list %}
+<div class="stack" style="max-width: 1000px">
+  <a class="back" href="/audit">Back to audit log</a>
+  <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | join(", ") | lower }}{% endif %}</p>
+  <div class="head"><h1>How this decision was made</h1>
+    <div class="row">{{ badge(t.status, t.outcome) }}
+      <span class="soft">{% if t.refund_amount %}Refund {{ t.refund_amount | money }}, {% endif %}{% if t.decided_by_name %}decided by {{ t.decided_by_name }}{% elif t.status == "resolved" %}decided by rules{% endif %}</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">1</span><h2>Request received and saved</h2></div>
+    <p class="soft">The signed-in customer's request is stored as a ticket before anything else happens, so nothing is lost if a later step fails.</p>
+    <div class="kv"><span>Requester</span><span>{{ t.customer_name }}, signed in</span></div>
+    <div class="kv"><span>Channel</span><span>{{ "Chat with the assistant" if t.channel == "chat" else "Request form" }}</span></div>
+    <div class="kv"><span>Received</span><span>{{ t.created_at | when }}</span></div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">2</span><h2>{{ "Language model reads the request" if classified else "The customer chose the request type" }}</h2></div>
+    <p class="soft">The model turns free text into a labelled request. It cannot approve, deny or move money.</p>
+    {% if v.request_text %}<div class="sub soft" style="white-space: pre-wrap">{{ v.request_text }}</div>{% endif %}
+    {% if classified %}<pre class="sql">{{ classified.rule_trace | tojson(indent=2) }}</pre>
+    {% else %}<p class="small muted">Sent through the form: intent <span class="mono">{{ t.intent }}</span>{% if t.remedy_requested %}, remedy <span class="mono">{{ t.remedy_requested }}</span>{% endif %}.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">3</span><h2>Evidence pulled from PostgreSQL</h2></div>
+    {% if v.order %}
+    <h3>Order facts (SQL, run inside the decision's transaction)</h3>
+    <pre class="sql">{{ lock_sql }};
+
+{{ lines_sql }};</pre>
+    <div class="kv"><span>Delivered</span><span>{% if v.order.delivered_at %}{{ v.order.delivered_at | day }}, {{ (t.created_at.date() - v.order.delivered_at.date()).days }} days before the request{% else %}no delivery recorded{% endif %}</span></div>
+    {% for l in v.lines %}
+    <div class="kv"><span>{{ l.product }}</span><span>{{ l.category }} ({{ l.policy_class }}), {{ l.price | money }} plus {{ l.freight | money }} freight</span></div>
+    {% endfor %}
+    <div class="kv"><span>Evidence files</span><span>{{ v.evidence | length or "none" }}</span></div>
+    {% endif %}
+    {% if matches %}
+    <h3>Matching policies ({{ "pgvector, " ~ embed_model if method == "vector" else "keyword fallback, no embeddings available" }})</h3>
+    {% if method == "vector" %}<pre class="sql">{{ search_sql }}</pre>{% endif %}
+    {% for m in matches %}<div class="kv"><span><span class="pol">{{ m.code }}</span> {{ m.title }}</span><span class="mono">{{ "%.2f" | format(m.score) }}</span></div>{% endfor %}
+    <p class="small muted">Policy search only shows context. The rules below choose which policies apply.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">4</span><h2>Business rules decide</h2></div>
+    {% if decision %}
+    <p class="soft">Engine decision of {{ decision.created_at | when }}: <strong>{{ decision.rule_trace.outcome | replace("_", " ") }}</strong>{% if decision.governing_policy_code %}, governed by <span class="pol">{{ decision.governing_policy_code }}</span>{% endif %}{% if decision.reason_codes %} ({{ decision.reason_codes | join(", ") }}){% endif %}.</p>
+    {{ trace_table(decision.rule_trace.checks) }}
+    {% for r in precedence %}
+    <p class="small soft">Precedence recorded: <span class="pol">{{ r.policy }}</span> {{ "over" if r.resolution == "prefer" else "vs" }} <span class="pol">{{ r.over }}</span>. {{ r.note }}</p>
+    {% endfor %}
+    {% if versions %}<p class="small muted">Policy versions applied: {% for pv in versions %}{{ pv.code }} v{{ pv.version }}{% if not pv.is_active %} (since replaced){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+    {% else %}<p class="muted">No engine decision recorded for this ticket.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">5</span><h2>Decision written in one transaction</h2></div>
+    <p class="soft">The ticket status, any refund approval and its payout row, and the audit entry are written together. If any statement fails, the whole decision rolls back: no refund without a resolved ticket and an audit entry.</p>
+    <div class="table-wrap"><table class="data">
+      <thead><tr><th>Time</th><th>Audit event</th><th>Actor</th><th>Policies</th><th>Versions</th></tr></thead>
+      <tbody>{% for e in v.events %}
+      <tr><td class="nowrap">{{ e.created_at | when }}</td><td class="mono">{{ e.action }}</td>
+        <td>{{ e.actor or "rules engine" }}</td><td>{{ pols(e.policy_codes) }}</td><td class="mono">{{ e.policy_version_ids | join(", ") }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% for p in v.payouts %}
+    <div class="kv"><span>Payout attempt {{ p.attempt }}</span><span>{{ p.amount | money }}, {{ p.status }}{% if p.completed_at %} {{ p.completed_at | when }}{% endif %}</span></div>
+    {% endfor %}
+    <p class="small muted">The order row is locked (FOR UPDATE) for the whole decision, and a unique index on full refunds per order stops a second full refund even if two requests arrive at the same moment.</p>
+  </div>
+  {% if user.role in ("agent", "manager") %}<p><a href="/agent/tickets/{{ t.ticket_id }}">Open in the ticket workspace</a></p>{% endif %}
+</div>
+{% endblock %}

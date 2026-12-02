@@ -217,7 +217,7 @@ left out of the diagram for readability.
 | `policy_embeddings` | ~12 | Gemini embeddings of each policy version |
 | `support_tickets` | 20,139 | Generated requests (~2% of orders), each decided by the real rules engine |
 | `ticket_items` | 13,746 | Lines covered by each refund-type request |
-| `ticket_notes` | 50,863 | Customer request text, customer-facing reasons, AI summaries, agent notes |
+| `ticket_notes` | 50,863 | Customer request text, customer-facing reasons, AI summaries, agent notes, agent questions (`agent_message`) and customer replies |
 | `ticket_evidence` | 8,070 | Photo metadata on damage claims and disputes |
 | `refund_transactions` | 7,247 | One per approved refund, plus failed attempts and retries |
 | `ticket_embeddings` | ~20,000 | Gemini embeddings of request text (later stage) |

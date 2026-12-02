@@ -49,6 +49,9 @@ def url():
                 cols = ", ".join(rec)
                 conn.execute(f"INSERT INTO {table} ({cols}) OVERRIDING SYSTEM VALUE VALUES "
                              f"({', '.join(['%s'] * len(rec))})", list(rec.values()))
+        for table, column in (("policies", "policy_id"), ("policy_versions", "policy_version_id"),
+                              ("policy_precedence", "precedence_id")):   # as supportflow/data/load.py does
+            conn.execute(f"SELECT setval(pg_get_serial_sequence('{table}', '{column}'), max({column})) FROM {table}")
         for name_, role in (("Rafael Lima", "agent"), ("Ana Costa", "manager")):
             conn.execute("INSERT INTO app_users (email, password_hash, role, display_name) VALUES (%s, 'x', %s, %s)",
                          (f"{role}@supportflow.test", role, name_))

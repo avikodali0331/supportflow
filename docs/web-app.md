@@ -1,0 +1,118 @@
+# Web app (FastAPI + Jinja)
+
+`supportflow/web/` serves the three roles from the midterm mockups (`docs/mockups/`). Pages
+are rendered on the server with Jinja; the only JavaScript is the chat (`static/chat.js`)
+and a few lines on the request form that show the fields for the chosen request type.
+
+```
+.venv/Scripts/python -m supportflow.web            # http://127.0.0.1:8000
+.venv/Scripts/python -m supportflow.web --port 8001
+```
+
+The demo accounts are listed on the sign-in page. Their password is `SUPPORTFLOW_DEMO_PASSWORD`
+from when the database was built.
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `app.py` | `create_app()`: connection pool, sessions, routers, error pages, security headers, `/healthz` |
+| `deps.py` | Signed-in user, role checks, CSRF, `db` connection per request, `render()` |
+| `queries.py` | Every page's SQL, as named constants, so the benchmark can `EXPLAIN` exactly what the pages run |
+| `format.py` | Jinja filters: money (R$), dates relative to the demo date, labels for intents, reasons and statuses |
+| `views/common.py` | Loading a ticket with its notes, evidence, events and payouts; the ticket timeline; paying an approved refund |
+| `views/auth.py` | Sign in, sign out |
+| `views/customer.py` | Orders, request form, ticket, evidence upload, reply, verification |
+| `views/chat.py` | Chat page and its JSON endpoint |
+| `views/agent.py` | Escalation queue, ticket workspace, decisions |
+| `views/manager.py` | Policies, precedence, audit log, decision trace |
+| `templates/`, `static/` | One template per mockup screen; `app.css` uses the mockups' colours |
+
+## Pages
+
+| Role | Path | Mockup | Notes |
+|---|---|---|---|
+| all | `/login` | Main | Throttled: 10 failed attempts per 15 minutes per IP |
+| customer | `/orders` | Orders | Keyset pagination, 10 per page, each order's latest ticket |
+| customer | `/orders/{id}/help` | Request | "Read my message" asks Gemini to fill in the form; the customer can change anything before sending |
+| customer | `/chat` | Question | Chat assistant; the side panel shows each tool call and the SQL it ran |
+| customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, photo upload while evidence is pending, reply to an agent |
+| agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason |
+| agent | `/agent/tickets/{id}` | Workspace | Order facts, customer history, rule checks, AI summary, similar past tickets (pgvector), decision form |
+| manager | `/manager/policies/{code}` | Policies | Save a new version; resolve the POL-08 vs POL-01 holiday conflict |
+| agent, manager | `/audit` | Audit | Filters (ticket or order number, outcome, policy, rules or agent), keyset pagination, 25 per page |
+| agent, manager | `/audit/tickets/{id}` | Trace | The five steps of a decision, with the SQL that ran and the policy versions it used |
+
+Agents see the audit log read-only; only managers change policies.
+
+## What each form does
+
+All of them call the decision service (`docs/decision-service.md`), so each is one
+transaction with its audit event.
+
+| Form | Service call |
+|---|---|
+| Request form | `submit` with the order lines, attestations and photos. If the customer used "Read my message", Gemini's reading is stored as the ticket's classification. The idempotency key is a hidden field, so a double click or a resubmitted form returns the same ticket. |
+| Photo upload | `add_evidence`, then a re-check |
+| Verification button | `record_verification`, then a re-check of tickets waiting for it |
+| Customer reply | `customer_reply` (a note on the ticket) |
+| Agent: ask the customer | `request_info`: an `agent_message` note and an `info_requested` event; the ticket stays escalated |
+| Agent: refund, replacement, reshipment, answer, deny | `agent_decide` with the agent's note (required) |
+| Manager: save version | `save_policy_version`: deactivates the old version, inserts the new one, re-checks open tickets that cited the policy, then re-embeds the policy text |
+| Manager: precedence | `set_precedence`: records which policy wins (or keeps sending to agents) and re-checks waiting tickets |
+
+An approved refund is paid right after the decision commits, through the simulated payment
+provider. A failed payout stays on the ticket for a retry; it never undoes the approval.
+
+## Security
+
+- **Sessions**: signed cookie (`itsdangerous`), 8 hours, `SameSite=Lax`, `HttpOnly`, and
+  `Secure` when `SUPPORTFLOW_ENV=production`. The key is `SUPPORTFLOW_SECRET_KEY`; production
+  refuses to start without it. In development a missing key gets a random one (sessions end on restart).
+- **Identity**: the customer ID always comes from the session. Every customer query filters
+  by it, so another customer's order or ticket is a 404, not a 403.
+- **CSRF**: every POST needs the session's token, as a hidden `csrf` field or an
+  `X-CSRF-Token` header (chat).
+- **Roles**: `require("agent", "manager")` on each route; a wrong role gets a 403 page.
+- **Uploads**: images only, 10 MB at most. Only the metadata is stored (the demo has no file storage).
+- **Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin`.
+- Jinja autoescapes everything. Chat activity JSON escapes `<` so it can't close its `<script>` tag.
+
+## Database access
+
+- A `psycopg_pool.ConnectionPool` (size `SUPPORTFLOW_POOL_SIZE`, default 5) opened at startup.
+  Connections are autocommit; the decision service opens its own transactions.
+- One connection per request, checked on checkout, so a Neon compute that went idle is reconnected.
+- Route handlers are plain `def` functions, which FastAPI runs in a thread pool, because psycopg
+  calls block.
+- Lists use keyset pagination (`created_at, id` cursors), never `OFFSET`, so page 50 costs the
+  same as page 1 at 1M orders.
+
+## Deployment (Render)
+
+`render.yaml` describes the service:
+- start command `uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT --proxy-headers`
+- health check `/healthz`, which runs `SELECT 1`; it answers GET and HEAD
+- `SUPPORTFLOW_ENV=production` and a generated `SUPPORTFLOW_SECRET_KEY`
+
+`DATABASE_URL` (Neon, with `sslmode=require`) and `GOOGLE_API_KEY` are entered in the
+Render dashboard. The app runs without `GOOGLE_API_KEY`: the chat page then points to the
+request form, and policy search uses keywords.
+
+## Tests
+
+`tests/test_web.py` drives the app with FastAPI's `TestClient` against the test database:
+- sign-in, role gates, security headers and HEAD on `/healthz`;
+- CSRF on every POST;
+- customers see only their own orders and tickets;
+- a return is decided, paid and idempotent;
+- a damage claim waits for photos, and the upload decides it;
+- verification re-checks a waiting refund;
+- "Read my message" fills the form, and the reading is stored on the ticket;
+- the chat endpoint returns a reply, ticket cards and tool activity;
+- an agent asks the customer a question, then approves a reshipment;
+- the audit log and trace pages;
+- a manager resolves the holiday conflict and saves a policy version.
+
+The language model is replaced by a scripted fake, so these tests make no Gemini calls.

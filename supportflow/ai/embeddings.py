@@ -3,8 +3,11 @@
 - Policy versions are embedded once, when created (`embed_policies`). Ten rows: an exact
   scan is faster than any index, so policy_embeddings has none.
 - Ticket request texts are embedded in batches (`embed_tickets`), resumable: only tickets
-  without an embedding for the current model are sent. `similar_tickets` uses the HNSW index
-  on ticket_embeddings (cosine distance).
+  without an embedding for the current model are sent.
+- `similar_tickets` scans ticket_embeddings exactly and groups tickets with the same wording.
+  The HNSW index is not used: the generated history repeats texts (one wording appears 485
+  times), and that many identical vectors break the HNSW graph. It returned too few rows and
+  missed the nearest wordings, while the exact scan takes about 140 ms at 20K tickets.
 - Vectors are normalized to unit length, so cosine similarity = 1 - (a <=> b).
 
 Without an API key, policy search falls back to keyword overlap over the ten policies, so the
@@ -55,11 +58,17 @@ class PolicyHit:
 
 @dataclass(frozen=True)
 class SimilarTicket:
-    ticket_id: int
+    """Decided past tickets that share one wording, with how they were decided."""
+    ticket_id: int          # the most recent ticket with this wording
     intent: str
     status: str
-    outcome: str | None
+    outcome: str | None     # that ticket's outcome
     similarity: float
+    tickets: int = 1        # decided tickets with this exact wording
+    approved: int = 0
+    denied: int = 0
+    by_agents: int = 0
+    text: str = ""
 
 
 # --------------------------------------------------------------------------- policies
@@ -140,8 +149,12 @@ def keyword_policies(conn: psycopg.Connection, question: str, k: int = 3) -> lis
 
 
 def embed_tickets(conn: psycopg.Connection, llm: LLM, *, limit: int | None = None,
-                  pause_on_error: float = 20.0, max_errors: int = 3, progress=print) -> int:
-    """Embed request texts of tickets that have none for the current model. Resumable."""
+                  pause_on_error: float = 30.0, max_errors: int = 5, progress=print) -> int:
+    """Embed request texts of tickets that have none for the current model. Resumable.
+
+    Generated history repeats texts (about 10K distinct among 20K tickets), so each distinct
+    text is embedded once and its vector stored for every ticket that has it.
+    """
     model = embed_model()
     rows = conn.execute("""
         SELECT t.ticket_id, n.body
@@ -151,39 +164,63 @@ def embed_tickets(conn: psycopg.Connection, llm: LLM, *, limit: int | None = Non
         WHERE NOT EXISTS (SELECT 1 FROM ticket_embeddings e WHERE e.ticket_id = t.ticket_id AND e.model = %s)
         ORDER BY t.ticket_id
         LIMIT %s""", (model, limit)).fetchall()
-    done, errors = 0, 0
-    for start in range(0, len(rows), BATCH):
-        batch = rows[start:start + BATCH]
-        unique = sorted({body for _, body in batch})        # history texts repeat; embed each once
+    tickets_by_text: dict[str, list[int]] = {}
+    for ticket_id, body in rows:
+        tickets_by_text.setdefault(body, []).append(ticket_id)
+    texts = list(tickets_by_text)
+    progress(f"  {len(rows):,} tickets to embed, {len(texts):,} distinct texts")
+    done, errors, start = 0, 0, 0
+    while start < len(texts):
+        batch = texts[start:start + BATCH]
         try:
-            vectors = dict(zip(unique, llm.embed(CallContext("embedding", conn), unique, task="RETRIEVAL_DOCUMENT")))
+            vectors = llm.embed(CallContext("embedding", conn), batch, task="RETRIEVAL_DOCUMENT")
         except LLMError as exc:
             errors += 1
             progress(f"  embedding batch failed ({exc}); {'stopping' if errors >= max_errors else 'waiting'}")
             if errors >= max_errors:
                 break
             time.sleep(pause_on_error)
-            continue
+            continue                                     # retry the same batch
         with conn.transaction(), conn.cursor() as cur:
             cur.executemany("""
                 INSERT INTO ticket_embeddings (ticket_id, model, embedding) VALUES (%s, %s, %s::vector)
                 ON CONFLICT (ticket_id) DO UPDATE SET model = EXCLUDED.model,
                     embedding = EXCLUDED.embedding, created_at = now()""",
-                [(tid, model, vector_literal(vectors[body])) for tid, body in batch])
-        done += len(batch)
-        if done % 1000 < BATCH:
+                [(tid, model, vector_literal(v)) for text, v in zip(batch, vectors) for tid in tickets_by_text[text]])
+        done += sum(len(tickets_by_text[t]) for t in batch)
+        start += BATCH
+        if (start // BATCH) % 10 == 0 or start >= len(texts):
             progress(f"  {done:,} / {len(rows):,} tickets embedded")
     return done
 
 
+SIMILAR_TICKETS_SQL = """
+WITH me AS (SELECT embedding, model FROM ticket_embeddings WHERE ticket_id = %(ticket_id)s),
+near AS (
+    SELECT e.ticket_id, e.embedding <=> me.embedding AS distance
+    FROM ticket_embeddings e CROSS JOIN me
+    WHERE e.model = me.model AND e.ticket_id <> %(ticket_id)s
+),
+groups AS (
+    SELECT n.distance, max(n.ticket_id) AS ticket_id, count(*) AS tickets,
+           count(*) FILTER (WHERE t.outcome = 'approved') AS approved,
+           count(*) FILTER (WHERE t.outcome = 'denied') AS denied,
+           count(*) FILTER (WHERE t.decided_by IS NOT NULL) AS by_agents
+    FROM near n JOIN support_tickets t USING (ticket_id)
+    WHERE t.status = 'resolved'
+    GROUP BY n.distance                -- identical wording, identical vector, identical distance
+    ORDER BY n.distance
+    LIMIT %(k)s
+)
+SELECT g.ticket_id, t.intent::text, t.status::text, t.outcome::text, 1 - g.distance,
+       g.tickets, g.approved, g.denied, g.by_agents,
+       (SELECT body FROM ticket_notes WHERE ticket_id = g.ticket_id AND kind = 'customer_request'
+        ORDER BY note_id LIMIT 1)
+FROM groups g JOIN support_tickets t USING (ticket_id)
+ORDER BY g.distance"""
+
+
 def similar_tickets(conn: psycopg.Connection, ticket_id: int, k: int = 5) -> list[SimilarTicket]:
-    """Resolved tickets whose request reads most like this one (HNSW index scan)."""
-    rows = conn.execute("""
-        WITH me AS (SELECT embedding, model FROM ticket_embeddings WHERE ticket_id = %s)
-        SELECT e.ticket_id, t.intent::text, t.status::text, t.outcome::text,
-               1 - (e.embedding <=> (SELECT embedding FROM me)) AS similarity
-        FROM ticket_embeddings e JOIN support_tickets t USING (ticket_id)
-        WHERE e.ticket_id <> %s AND e.model = (SELECT model FROM me)
-        ORDER BY e.embedding <=> (SELECT embedding FROM me)
-        LIMIT %s""", (ticket_id, ticket_id, k)).fetchall()
-    return [SimilarTicket(r[0], r[1], r[2], r[3], round(float(r[4]), 3)) for r in rows]
+    """Decided tickets whose request reads most like this one, one entry per wording (exact scan)."""
+    rows = conn.execute(SIMILAR_TICKETS_SQL, {"ticket_id": ticket_id, "k": k}).fetchall()
+    return [SimilarTicket(r[0], r[1], r[2], r[3], round(float(r[4]), 3), *r[5:9], r[9] or "") for r in rows]

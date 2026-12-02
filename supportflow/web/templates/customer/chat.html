@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field %}
+{% block title %}Support chat{% endblock %}
+{% block content %}
+<div class="split">
+  <section class="main">
+    <a class="back" href="/orders">Back to my orders</a>
+    <div class="card chat">
+      <div class="chat-head">
+        <div><h2>SupportFlow assistant</h2>
+          <p class="small muted">Tracking, returns, refunds, policy questions and handing you to a person</p></div>
+        <form method="post" action="/chat/new">{{ csrf_field(csrf) }}<button class="btn ghost small">New conversation</button></form>
+      </div>
+      <div class="chat-log" id="log" aria-live="polite">
+        {% if not messages %}
+        <div class="msg assistant">Hi! Tell me what's going on with your order, for example "my headphones arrived cracked" or "where is my desk lamp?".</div>
+        {% endif %}
+        {% for m in messages %}
+        <div class="msg {{ 'customer' if m.sender == 'customer' else 'assistant' }}">{{ m.body }}
+          {% for c in m.cards %}<a class="ticket-link ticket-card" href="/tickets/{{ c.ticket_id }}"><span class="row between"><strong>Ticket T-{{ c.ticket_id }}</strong><span class="badge {{ c.css }}">{{ c.label }}</span></span><span class="small muted">Open the ticket for details and photos</span></a>{% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      {% if not available %}
+      <p class="flash warn" style="margin: 0 16px">The assistant isn't available right now. You can still send a request from <a href="/orders">My orders</a>; the store's rules decide it the same way.</p>
+      {% endif %}
+      <form class="chat-form" id="chat-form">
+        <textarea id="message" name="message" maxlength="2000" placeholder="Message" aria-label="Message" required></textarea>
+        <button class="btn" id="send">Send</button>
+      </form>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="card">
+      <div class="row between"><h2>Agent activity</h2></div>
+      <p class="small muted">The tools the assistant called for this conversation, with what each returned.</p>
+      <div class="stack" id="activity"></div>
+      <p class="small muted">The assistant chooses which tool to call. Refund decisions come from the store's policy rules, not the assistant.</p>
+    </div>
+  </aside>
+</div>
+<script id="activity-data" type="application/json">{{ activity | safe }}</script>
+{% endblock %}
+{% block scripts %}<script src="/static/chat.js"></script>{% endblock %}

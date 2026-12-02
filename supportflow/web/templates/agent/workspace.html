@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "macros.html" import badge, pols, csrf_field, trace_table %}
+{% block title %}Ticket T-{{ t.ticket_id }}{% endblock %}
+{% block content %}
+{% set products = v.lines | map(attribute="product") | list %}
+<div class="split">
+  <section class="main">
+    <a class="back" href="/agent/queue">Back to queue</a>
+    <div class="head">
+      <div>
+        <p class="muted">Ticket T-{{ t.ticket_id }}, {{ t.customer_name }}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}</p>
+        <h1>{{ t.intent | intent }}{% if products %}: {{ products | join(", ") | lower }}{% endif %}</h1>
+      </div>
+      <div class="row">{{ badge(t.status, t.outcome) }}
+        {% if t.escalation_code %}<span class="badge warn">{{ t.escalation_code | escalation }}</span>{% endif %}
+        {% if decision and decision.governing_policy_code %}<span class="pol">{{ decision.governing_policy_code }}</span>{% endif %}</div>
+    </div>
+
+    <div class="card">
+      <div class="row between"><h2>Assistant's summary</h2>
+        {% if not summary and can_summarize and t.status == "escalated" %}
+        <form method="post" action="/agent/tickets/{{ t.ticket_id }}/summary">{{ csrf_field(csrf) }}<button class="btn ghost small">Write summary</button></form>
+        {% endif %}</div>
+      {% if summary %}<p class="soft">{{ summary.body }}</p>
+      {% else %}<p class="muted small">No summary yet. The rules' reasons below have the facts.</p>{% endif %}
+    </div>
+
+    {% if v.request_text %}
+    <div class="card"><h2>Customer's message</h2><p class="soft" style="white-space: pre-wrap">{{ v.request_text }}</p>
+      {% if t.conversation_id %}<p class="small muted">Sent from the chat (conversation {{ t.conversation_id }}).</p>{% endif %}</div>
+    {% endif %}
+
+    {% if v.conversation %}
+    <div class="card"><h2>Messages on this ticket</h2>
+      {% for n in v.conversation %}
+      <div class="sub"><div class="small muted">{{ n.author if n.kind == "agent_message" else t.customer_name }}, {{ n.created_at | when }}</div>
+        <p style="white-space: pre-wrap">{{ n.body }}</p></div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Why the rules {{ "escalated this" if t.status == "escalated" else "decided this way" }}</h2>
+      {% if v.why %}<ul class="why">{% for line in v.why %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+      {% if decision %}{{ trace_table(decision.rule_trace.checks) }}
+      <p class="small muted">Rule trace from the engine decision of {{ decision.created_at | when }}. <a href="/audit/tickets/{{ t.ticket_id }}">Full decision trace</a></p>
+      {% endif %}
+    </div>
+
+    {% if similar %}
+    <div class="card">
+      <h2>Similar past tickets</h2>
+      {% for s in similar %}
+      <div class="sub stack" style="gap: 6px">
+        <div class="row between"><span class="soft">&ldquo;{{ s.text }}&rdquo;</span>
+          <span class="small muted nowrap">similarity {{ "%.2f" | format(s.similarity) }}</span></div>
+        {% if s.tickets > 1 %}<div class="small">{{ "{:,}".format(s.tickets) }} decided tickets with this wording:
+          {{ s.approved }} approved, {{ s.denied }} denied{% if s.tickets - s.approved - s.denied %}, {{ s.tickets - s.approved - s.denied }} answered{% endif %}{% if s.by_agents %}; {{ s.by_agents }} decided by agents{% endif %}.</div>{% endif %}
+        <div class="small soft">{{ "Latest: " if s.tickets > 1 }}<a href="/audit/tickets/{{ s.ticket_id }}">T-{{ s.ticket_id }}</a>, {{ s.intent | intent | lower }}.
+          {{ badge(s.status, s.outcome) }} {% if s.by_agent %}by an agent{% else %}by the rules{% endif %}{% if s.remedy %}, {{ s.remedy | remedy | lower }}{% endif %}{% if s.reason %}. {{ s.reason }}{% endif %}</div>
+      </div>
+      {% endfor %}
+      <p class="small muted">Found with pgvector (cosine distance) over the customers' request texts, one entry per wording.</p>
+    </div>
+    {% endif %}
+
+    {% for p in policies %}
+    <div class="card tight">
+      <div class="row between"><span><span class="pol">{{ p.code }}</span> <strong>{{ p.title }}</strong></span>
+        <span class="small muted">Version {{ p.version }}{{ "" if p.is_active else " (since replaced)" }}, read-only</span></div>
+      <p class="small soft">{{ p.body }}</p>
+    </div>
+    {% endfor %}
+  </section>
+
+  <aside class="side">
+    {% if t.status == "escalated" %}
+    <form class="card" method="post" action="/agent/tickets/{{ t.ticket_id }}/decide">
+      {{ csrf_field(csrf) }}
+      <h2>Your decision</h2>
+      <fieldset class="stack">
+        {% set options = {
+          "return": [("refund", "Refund " ~ (refundable | money))],
+          "damage": [("refund", "Refund " ~ (refundable | money)), ("replacement", "Send a replacement")],
+          "lost_shipment": [("reshipment", "Reship the order"), ("refund", "Refund " ~ (refundable | money))],
+          "disputed_delivery": [("reshipment", "Reship the order"), ("refund", "Refund " ~ (refundable | money))],
+          "order_status": [("answer", "Answer the question")], "other": [("answer", "Answer the question")],
+        }[t.intent] %}
+        <label class="choice"><input type="radio" name="action" value="ask" required><span>Ask customer for more information<small>The ticket stays in the queue</small></span></label>
+        {% for value, label in options %}
+        <label class="choice"><input type="radio" name="action" value="{{ value }}"><span>{{ label }}</span></label>
+        {% endfor %}
+        {% if t.intent not in ("order_status", "other") %}
+        <label class="choice"><input type="radio" name="action" value="deny"><span>Deny</span></label>
+        {% endif %}
+      </fieldset>
+      <label>Reason shown to the customer <textarea name="message" required maxlength="2000" placeholder="We've opened a trace with the carrier..."></textarea></label>
+      <label>Internal note <span class="hint">Only staff see this.</span><textarea name="note" maxlength="2000" style="min-height:60px"></textarea></label>
+      <button class="btn">Record decision</button>
+      <p class="hint">Saves the ticket outcome, any refund and an audit entry with your name in one transaction. Refunds still can't pay an order twice (POL-04).</p>
+    </form>
+    {% else %}
+    <div class="card"><h2>Decision</h2>
+      <p class="soft">{{ badge(t.status, t.outcome) }} {% if t.decided_by_name %}by {{ t.decided_by_name }}{% elif t.status == "resolved" %}by the rules engine{% endif %}{% if t.decided_at %}, {{ t.decided_at | when }}{% endif %}</p>
+      {% if t.refund_amount %}<div class="kv"><span>Refund</span><span>{{ t.refund_amount | money }}</span></div>{% endif %}
+      {% if t.remedy_granted and not t.refund_amount %}<div class="kv"><span>Remedy</span><span>{{ t.remedy_granted | remedy }}</span></div>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Order evidence</h2>
+      {% if v.order %}
+      <div class="kv"><span>Placed</span><span>{{ v.order.purchased_at | day }}</span></div>
+      <div class="kv"><span>Handed to carrier</span><span>{{ v.order.shipped_at | day or "not yet" }}</span></div>
+      <div class="kv"><span>Estimated delivery</span><span>{{ v.order.estimated_delivery_date | day }}</span></div>
+      <div class="kv"><span>Carrier delivery event</span><span>{% if v.order.delivered_at %}{{ v.order.delivered_at | day }}, {{ v.order.delivered_at | clock_time }}{% else %}none{% endif %}</span></div>
+      {% for l in v.lines %}<div class="kv"><span>{{ l.product }} <span class="muted">({{ l.category }})</span></span><span>{{ l.price | money }}</span></div>{% endfor %}
+      <div class="kv"><span>Freight</span><span>{{ v.lines | sum(attribute="freight") | money }}</span></div>
+      {% endif %}
+      <div class="kv"><span>Delivery address</span><span>{{ t.city or "unknown" }}{% if t.state %}, {{ t.state }}{% endif %}</span></div>
+      {% if v.evidence %}<div class="kv"><span>Files</span><span>{% for e in v.evidence %}{{ e.file_name }}{% if not loop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Customer history</h2>
+      <div class="kv"><span>Orders</span><span>{{ customer.orders }}</span></div>
+      <div class="kv"><span>Other tickets</span><span>{{ customer.tickets }}</span></div>
+      <div class="kv"><span>Earlier refunds</span><span>{{ customer.refunds }}{% if customer.refunds %} ({{ customer.refunded_total | money }}){% endif %}</span></div>
+      <div class="kv"><span>Earlier delivery disputes</span><span>{{ customer.disputes }}</span></div>
+      <div class="kv"><span>Email and phone</span><span>{% if verification and verification.email_verified_at and verification.phone_confirmed_at %}Verified{% elif verification and verification.email_verified_at %}Email only{% else %}Not verified{% endif %}</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Ticket history</h2>
+      <ol class="timeline">{% for ts, text in history %}<li><time>{{ ts | when }}</time><span>{{ text }}</span></li>{% endfor %}</ol>
+      {% for n in v.notes_of("agent_note") %}<div class="sub small"><strong>{{ n.author }}</strong>: {{ n.body }}</div>{% endfor %}
+    </div>
+  </aside>
+</div>
+{% endblock %}
