@@ -1,0 +1,74 @@
+# Deployment
+
+The live site runs on two free plans:
+
+| Piece | Service | Free plan |
+|---|---|---|
+| Database | Neon (PostgreSQL 17 with pgvector), AWS US East 1 | 1 GB storage per project, 100 compute-hours a month, compute sleeps after 5 idle minutes |
+| Web app | Render web service (`render.yaml`), Virginia | 512 MB RAM, 0.1 CPU, sleeps after 15 idle minutes and takes about a minute to wake |
+
+The full 1M-order database is 432 MB, well inside Neon's 1 GB. Both services are in the
+same AWS region so each query is a short hop.
+
+Connection strings and keys never go on a command line or into the repository: commands
+that need the Neon URL take the *name* of an environment variable (`--database-env`,
+`--to-env`, `--url-env`) and read it from `.env`.
+
+## 1. Create the Neon project
+
+1. At https://console.neon.tech create a project: PostgreSQL 17, region **AWS US East 1
+   (N. Virginia)**.
+2. On the project dashboard, open **Connect**, turn **Connection pooling off** (the direct
+   connection: the load uses `COPY` and DDL, and the app keeps its own small pool), and
+   copy the connection string. It ends in `?sslmode=require...`.
+3. Add it to `.env` as a new line:
+
+   ```
+   NEON_DATABASE_URL=postgresql://...
+   ```
+
+## 2. Load the data
+
+```
+.venv/Scripts/python -m supportflow.data build --scale full --seed 42 --database-env NEON_DATABASE_URL --yes
+.venv/Scripts/python -m supportflow.ai copy --to-env NEON_DATABASE_URL
+```
+
+- The build drops and recreates everything in the target database, so it asks for `--yes`
+  on anything that isn't local. The demo accounts get `SUPPORTFLOW_DEMO_PASSWORD` from `.env`.
+- `copy` gives the hosted policies and tickets the vectors their texts already have in the
+  local database (same seed, same texts), so no Gemini calls are needed.
+
+## 3. Create the Render service
+
+1. At https://dashboard.render.com choose **New > Blueprint** and connect the GitHub
+   repository. Render reads `render.yaml`.
+2. When asked for the values marked `sync: false`, enter:
+   - `DATABASE_URL`: the same Neon connection string as `NEON_DATABASE_URL`
+   - `GOOGLE_API_KEY`: the Gemini key (without it the site still works, with the request
+     form instead of the chat assistant)
+3. Render generates `SUPPORTFLOW_SECRET_KEY`, installs `requirements.txt` and starts
+   `uvicorn`. The service is live when `/healthz` answers `ok`.
+
+## 4. Check it
+
+- `https://<service>.onrender.com/healthz` returns `ok` (it runs `SELECT 1` on Neon).
+- Sign in with a demo account from the sign-in page.
+- The hosted database can be benchmarked without changing it (sizes, page queries and page
+  loads only):
+
+  ```
+  .venv/Scripts/python -m supportflow.bench run --url-env NEON_DATABASE_URL --label neon
+  ```
+
+## Redeploying
+
+- Code: push to `main`; Render rebuilds and restarts automatically.
+- Schema or data: rerun step 2. It rebuilds the hosted database from scratch, so tickets
+  created on the live site are lost.
+
+## Cold starts
+
+After 15 idle minutes Render stops the app, and after 5 Neon suspends the database. The
+first visit after that waits about a minute while Render starts the app; the database
+wakes in under a second. Before a demo, open the site a minute early.

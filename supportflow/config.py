@@ -38,6 +38,21 @@ def database_url() -> str:
     return os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL)
 
 
+def url_from_env(name: str) -> str:
+    """A connection string kept in an environment variable (or .env), for example
+    NEON_DATABASE_URL, so it never appears on a command line, in shell history or in output."""
+    url = os.environ.get(name)
+    if not url:
+        raise SystemExit(f"{name} is not set (add it to .env)")
+    return url
+
+
+def describe(url: str) -> str:
+    """Where a connection string points, without the user name or password."""
+    parsed = urlparse(url)
+    return f"{parsed.hostname}/{parsed.path.lstrip('/')}"
+
+
 def is_local_database(url: str) -> bool:
     host = urlparse(url).hostname or ""
     return host in {"localhost", "127.0.0.1", "::1"}

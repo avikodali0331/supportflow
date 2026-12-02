@@ -23,7 +23,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m supportflow.bench")
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
-    r.add_argument("--url", required=True, help="a benchmark copy, never the app's own database")
+    target = r.add_mutually_exclusive_group(required=True)
+    target.add_argument("--url", help="a benchmark copy, never the app's own database")
+    target.add_argument("--url-env", metavar="NAME", help="read the URL from this environment variable / .env entry")
     r.add_argument("--label", required=True, help="10k, 100k, 1m ...")
     r.add_argument("--only", default=",".join(SECTIONS))
     r.add_argument("--runs", type=int, default=15)
@@ -36,9 +38,17 @@ def main() -> None:
         path = report.write(args.out)
         print(f"wrote {path}")
         return
+    if args.url_env:
+        args.url = config.url_from_env(args.url_env)
     if args.url == config.database_url():
         raise SystemExit("--url is the app's own database; benchmark a copy (see docs/scale-report.md)")
     only = [s.strip() for s in args.only.split(",") if s.strip()]
+    if not config.is_local_database(args.url):
+        # A hosted database is the live app's: measure it, never change it.
+        skipped = [s for s in only if s in ("vector", "variants", "writes")]
+        only = [s for s in only if s not in skipped]
+        if skipped:
+            print(f"not local: skipping {', '.join(skipped)} (they change the database)")
     bench = Bench(args.url, args.label, args.out, runs=args.runs)
     meta_path = bench.dir / "meta.json"
     meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}

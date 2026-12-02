@@ -21,6 +21,7 @@ import time
 import psycopg
 
 from supportflow import config, db
+from supportflow.ai.embeddings import copy_embeddings
 
 SAMPLES = 30
 K = 5
@@ -45,33 +46,18 @@ SELECT distance FROM (
 WHERE NOT (distance < 1e-6 AND tickets = 1)           -- the query ticket's own wording, if only it uses it
 ORDER BY 1 LIMIT %(k)s"""
 
-TEXTS = """
-SELECT t.ticket_id, n.body FROM support_tickets t
-JOIN LATERAL (SELECT body FROM ticket_notes WHERE ticket_id = t.ticket_id AND kind = 'customer_request'
-              ORDER BY note_id LIMIT 1) n ON true"""
-
-
-def copy_embeddings(source_url: str, conn: psycopg.Connection, log=print) -> dict:
-    """Give every ticket here the vector its text has in the source database."""
-    with db.connect(source_url) as src:
-        by_text = dict(src.execute("""
-            SELECT DISTINCT ON (n.body) n.body, e.embedding::text
-            FROM ticket_embeddings e JOIN ticket_notes n ON n.ticket_id = e.ticket_id AND n.kind = 'customer_request'
-            ORDER BY n.body, e.ticket_id""").fetchall())
-        model = src.execute("SELECT model FROM ticket_embeddings LIMIT 1").fetchone()[0]
-    tickets = conn.execute(TEXTS).fetchall()
-    found = [(tid, model, by_text[body]) for tid, body in tickets if body in by_text]
+def load_vectors(source_url: str, conn: psycopg.Connection, log=print) -> dict:
+    """Replace this database's ticket vectors with the source's (by text), then time an HNSW build."""
     conn.execute("DROP INDEX IF EXISTS ticket_embeddings_hnsw")
     conn.execute("TRUNCATE ticket_embeddings")
-    with conn.cursor() as cur, cur.copy("COPY ticket_embeddings (ticket_id, model, embedding) FROM STDIN") as cp:
-        for row in found:
-            cp.write_row(row)
+    with db.connect(source_url) as src:
+        done = copy_embeddings(src, conn)
     start = time.perf_counter()
     conn.execute("CREATE INDEX ticket_embeddings_hnsw ON ticket_embeddings USING hnsw (embedding halfvec_cosine_ops)")
     build = time.perf_counter() - start
     conn.execute("ANALYZE ticket_embeddings")
-    log(f"  copied {len(found):,} of {len(tickets):,} ticket vectors; HNSW built in {build:.1f} s")
-    return dict(tickets=len(tickets), with_vector=len(found), hnsw_build_s=round(build, 2))
+    log(f"  copied {done['tickets']:,} of {done['tickets_with_text']:,} ticket vectors; HNSW built in {build:.1f} s")
+    return dict(tickets=done["tickets_with_text"], with_vector=done["tickets"], hnsw_build_s=round(build, 2))
 
 
 def build_wordings(conn: psycopg.Connection) -> dict:
@@ -94,7 +80,7 @@ def run(url: str, label: str, log=print) -> tuple[list[dict], dict]:
         raise SystemExit("the vector benchmark replaces ticket_embeddings; point --url at a benchmark copy")
     facts: dict = {}
     with db.connect(url) as conn:
-        facts |= copy_embeddings(config.database_url(), conn, log)
+        facts |= load_vectors(config.database_url(), conn, log)
         facts |= build_wordings(conn)
         facts["hnsw_mb"] = round(conn.execute("SELECT pg_relation_size('ticket_embeddings_hnsw')").fetchone()[0]
                                  / 1048576, 2)

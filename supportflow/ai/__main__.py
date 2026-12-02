@@ -12,9 +12,11 @@ import sys
 
 from dotenv import load_dotenv
 
+from supportflow import config
 from supportflow.db import connect
 
-from . import (CallContext, ChatAgent, GeminiLLM, LLMError, Turn, chat_model, embed_model, embed_policies,
+from . import (CallContext, ChatAgent, GeminiLLM, LLMError, Turn, chat_model, copy_embeddings, embed_model,
+               embed_policies,
                embed_tickets, fast_model)
 
 
@@ -53,10 +55,20 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--limit", type=int)
     c = sub.add_parser("chat")
     c.add_argument("--customer", type=int, required=True)
+    cp = sub.add_parser("copy", help="copy embeddings from DATABASE_URL to another database, by text")
+    cp.add_argument("--to-env", required=True, metavar="NAME",
+                    help="environment variable (or .env entry) holding the target database URL")
     args = ap.parse_args(argv)
 
     if args.cmd == "check":
         return check()
+    if args.cmd == "copy":
+        target_url = config.url_from_env(args.to_env)
+        with connect() as source, connect(target_url) as target:
+            done = copy_embeddings(source, target)
+        print(f"copied to {config.describe(target_url)}: {done['policies']} of {done['policy_versions']} "
+              f"policy versions, {done['tickets']:,} of {done['tickets_with_text']:,} tickets")
+        return 0
     llm = GeminiLLM()
     with connect() as conn:
         if args.cmd == "embed":

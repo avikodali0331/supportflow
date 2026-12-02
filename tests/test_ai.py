@@ -13,7 +13,7 @@ import pytest
 
 from supportflow.ai import (EMBED_DIM, CallContext, ChatAgent, FakeLLM, Reply, ToolCall, embed_policies,
                             embed_tickets, escalation_summary, fake_json, read_request, search_policies,
-                            similar_tickets, summarize_ticket)
+                            similar_tickets, summarize_ticket, copy_embeddings)
 from supportflow.ai.agent import FALLBACK_TEXT, UNAVAILABLE, decision_message
 from supportflow.decisions import submit
 
@@ -270,3 +270,17 @@ def test_tool_results_are_json_serializable(conn):
 ])
 def test_keyword_fallback_finds_the_right_policy(conn, question, expected):
     assert expected in [h.code for h in search_policies(conn, None, question)]
+
+
+def test_copy_embeddings_restores_vectors_by_text(conn):
+    cid = customer(conn)
+    first, second = (submit(conn, request(cid, order(conn, "in_transit", cid), "order_status",
+                                          customer_text="Has my kettle shipped yet?"), now=NOW).ticket_id
+                     for _ in range(2))
+    embed_policies(conn, FakeLLM())
+    embed_tickets(conn, FakeLLM(), progress=lambda _: None)
+    vector = "SELECT embedding::text FROM ticket_embeddings WHERE ticket_id = %s"
+    conn.execute("DELETE FROM ticket_embeddings WHERE ticket_id = %s", (second,))
+    done = copy_embeddings(conn, conn)      # the first ticket's identical text still has a vector
+    assert conn.execute(vector, (second,)).fetchone()[0] == conn.execute(vector, (first,)).fetchone()[0]
+    assert done["policies"] == done["policy_versions"] and done["tickets"] >= 2

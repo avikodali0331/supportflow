@@ -195,6 +195,46 @@ def embed_tickets(conn: psycopg.Connection, llm: LLM, *, limit: int | None = Non
     return done
 
 
+# --------------------------------------------------------------------------- copying
+
+TICKET_TEXTS_SQL = """
+SELECT t.ticket_id, n.body FROM support_tickets t
+JOIN LATERAL (SELECT body FROM ticket_notes WHERE ticket_id = t.ticket_id AND kind = 'customer_request'
+              ORDER BY note_id LIMIT 1) n ON true"""
+
+
+def copy_embeddings(source: psycopg.Connection, target: psycopg.Connection) -> dict:
+    """Give the target database's policies and tickets the vectors their texts have in the source.
+
+    A vector depends only on the text and the model, so a freshly built database (for example
+    the hosted one) can reuse the embeddings already paid for instead of calling Gemini again.
+    Rows the target already has are kept.
+    """
+    policies = dict(source.execute("""
+        SELECT DISTINCT ON (v.body, e.model) v.body, (e.model, e.embedding::text)
+        FROM policy_embeddings e JOIN policy_versions v USING (policy_version_id)""").fetchall())
+    tickets = dict(source.execute("""
+        SELECT DISTINCT ON (n.body) n.body, (e.model, e.embedding::text)
+        FROM ticket_embeddings e JOIN ticket_notes n ON n.ticket_id = e.ticket_id AND n.kind = 'customer_request'
+        ORDER BY n.body, e.ticket_id""").fetchall())
+    target_policies = target.execute("SELECT policy_version_id, body FROM policy_versions").fetchall()
+    target_tickets = target.execute(TICKET_TEXTS_SQL).fetchall()
+    p_rows = [(vid, *policies[body]) for vid, body in target_policies if body in policies]
+    t_rows = [(tid, *tickets[body]) for tid, body in target_tickets if body in tickets]
+    with target.transaction(), target.cursor() as cur:
+        for table, key, rows, kind in (("policy_embeddings", "policy_version_id", p_rows, "vector"),
+                                       ("ticket_embeddings", "ticket_id", t_rows, "halfvec")):
+            cur.execute(f"CREATE TEMP TABLE copy_{table} ({key} integer, model text, embedding text) ON COMMIT DROP")
+            with cur.copy(f"COPY copy_{table} FROM STDIN") as cp:
+                for row in rows:
+                    cp.write_row(row)
+            cur.execute(f"""INSERT INTO {table} ({key}, model, embedding)
+                            SELECT {key}, model, embedding::{kind} FROM copy_{table}
+                            ON CONFLICT ({key}) DO NOTHING""")
+    return dict(policies=len(p_rows), policy_versions=len(target_policies),
+                tickets=len(t_rows), tickets_with_text=len(target_tickets))
+
+
 SIMILAR_TICKETS_SQL = """
 WITH me AS (SELECT e.embedding, e.model, t.intent FROM ticket_embeddings e
             JOIN support_tickets t USING (ticket_id) WHERE ticket_id = %(ticket_id)s),

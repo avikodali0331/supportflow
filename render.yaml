@@ -6,7 +6,7 @@ services:
     name: supportflow
     runtime: python
     plan: free
-    region: oregon
+    region: virginia           # same AWS region as the Neon project (us-east-1)
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
     healthCheckPath: /healthz

@@ -20,6 +20,7 @@ later stage.
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import sys
 import time
@@ -313,6 +314,12 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--no-indexes", action="store_true", help="skip db/indexes.sql (for benchmarks)")
     b.add_argument("--no-history", action="store_true", help="skip the support-ticket history")
     b.add_argument("--yes", action="store_true", help="allow rebuilding a non-local database")
+    b.add_argument("--database-env", metavar="NAME",
+                   help="build the database whose URL is in this environment variable (for example "
+                        "NEON_DATABASE_URL in .env) instead of DATABASE_URL")
     args = parser.parse_args(argv)
+    if args.command == "build" and args.database_env:
+        os.environ["DATABASE_URL"] = config.url_from_env(args.database_env)
+        print(f"Building {config.describe(config.database_url())} (from {args.database_env})")
     if args.command == "build":
         build(args)

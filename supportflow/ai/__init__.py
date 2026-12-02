@@ -4,7 +4,7 @@ None of it decides anything. Decisions come from `supportflow.rules` via `suppor
 """
 
 from .agent import AgentReply, ChatAgent, decision_message
-from .embeddings import (PolicyHit, SimilarTicket, embed_policies, embed_tickets, keyword_policies,
+from .embeddings import (PolicyHit, SimilarTicket, copy_embeddings, embed_policies, embed_tickets, keyword_policies,
                          search_policies, similar_tickets)
 from .llm import (EMBED_DIM, LLM, CallContext, FakeLLM, GeminiLLM, LLMError, Reply, ToolCall, ToolSpec,
                   Turn, chat_model, embed_model, fake_json, fast_model)
@@ -21,6 +21,6 @@ def default_llm() -> LLM | None:
 
 __all__ = ["AgentReply", "CallContext", "ChatAgent", "EMBED_DIM", "FakeLLM", "GeminiLLM", "LLM", "LLMError",
            "PolicyHit", "Reading", "Reply", "SimilarTicket", "ToolCall", "ToolSpec", "Turn", "chat_model",
-           "decision_message", "default_llm", "embed_model", "embed_policies", "embed_tickets",
+           "copy_embeddings", "decision_message", "default_llm", "embed_model", "embed_policies", "embed_tickets",
            "escalation_summary", "fake_json", "fast_model", "keyword_policies", "read_request",
            "search_policies", "similar_tickets", "summarize_ticket"]

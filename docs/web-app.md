@@ -91,6 +91,8 @@ provider. A failed payout stays on the ticket for a retry; it never undoes the a
 
 ## Deployment (Render)
 
+Step by step in `docs/deployment.md`.
+
 `render.yaml` describes the service:
 - start command `uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT --proxy-headers`
 - health check `/healthz`, which runs `SELECT 1`; it answers GET and HEAD
