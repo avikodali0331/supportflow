@@ -8,12 +8,13 @@ Stages (each one is timed; the timings go into the build report):
   3. synthetic  generate orders, customers and items up to the target scale
   4. demo       demo accounts and scenario orders
   5. assemble   pick the rows for this scale, assign final IDs, names and verification
-  6. load       reset the schema and COPY every table
-  7. index      build performance indexes (skip with --no-indexes), VACUUM ANALYZE
-  8. report     row counts, sizes per table and index, realism statistics
+  6. history    ~2% of orders get support requests, decided by the rules engine
+  7. load       reset the schema and COPY every table
+  8. index      build performance indexes (skip with --no-indexes), VACUUM ANALYZE
+  9. report     row counts, sizes per table and index, realism statistics
 
-The same seed and as-of date always produce the same data. Support-ticket history and
-embeddings are added by later stages once the rules engine and Gemini integration exist.
+The same seed and as-of date always produce the same data. Gemini embeddings are added by a
+later stage.
 """
 
 from __future__ import annotations
@@ -29,9 +30,11 @@ import numpy as np
 import pandas as pd
 
 from supportflow import config
+from supportflow.rules import PolicySet
 
 from . import catalog as catalog_mod
 from . import demo as demo_mod
+from . import history as history_mod
 from . import load as db
 from . import olist as olist_mod
 from . import policies as policies_mod
@@ -185,7 +188,7 @@ def build(args: argparse.Namespace) -> dict:
     target = parse_scale(args.scale)
     as_of = pd.Timestamp(args.as_of) + pd.Timedelta(hours=config.AS_OF_HOUR)
     seeds = np.random.SeedSequence(args.seed).spawn(6)
-    rng_olist, rng_catalog, rng_syn, rng_demo, rng_assemble, _ = (np.random.default_rng(s) for s in seeds)
+    rng_olist, rng_catalog, rng_syn, rng_demo, rng_assemble, rng_history = (np.random.default_rng(s) for s in seeds)
     timer = Timer()
 
     with timer.stage("olist"):
@@ -228,13 +231,22 @@ def build(args: argparse.Namespace) -> dict:
         frames.update(policies_mod.build(config.SEED_DIR / "policies.json"))
         manifest = frames.pop("_demo_manifest")
 
+    history_summary = None
+    with timer.stage("history"):
+        if not args.no_history:
+            policies = PolicySet.from_seed(config.SEED_DIR / "policies.json")
+            frames.update(history_mod.generate(rng_history, frames, as_of, policies, manifest))
+            history_summary = history_mod.summarize(frames)
+
     load_order = ["categories", "products", "customers", "customer_verification", "orders",
-                  "order_items", "app_users", "policies", "policy_versions", "policy_precedence"]
+                  "order_items", "app_users", "policies", "policy_versions", "policy_precedence",
+                  "conversations", "messages", "support_tickets", "ticket_items", "ticket_notes",
+                  "ticket_evidence", "refund_transactions", "audit_events"]
     conn = db.connect(url)
     try:
         with timer.stage("load"):
             db.reset_schema(conn, config.DB_DIR / "schema.sql")
-            for table in load_order:
+            for table in [t for t in load_order if t in frames]:
                 start = time.perf_counter()
                 db.copy_frame(conn, table, frames[table])
                 timer.seconds[f"copy_{table}"] = round(time.perf_counter() - start, 2)
@@ -260,7 +272,7 @@ def build(args: argparse.Namespace) -> dict:
         "seconds": timer.seconds,
         "load_seconds": round(sum(timer.seconds[k] for k in ("load", "index", "analyze")), 2),
         "olist_fixes": olist.fixes, "skipped": demo.skipped,
-        "sizes": sizes, "realism": realism,
+        "sizes": sizes, "realism": realism, "history": history_summary,
         "demo_scenarios": manifest[manifest["email"] == manifest["email"].iloc[0]][
             ["scenario", "order_id", "demonstrates"]].to_dict("records"),
     }
@@ -277,6 +289,14 @@ def build(args: argparse.Namespace) -> dict:
     print(f"  database total: {db.mb(sizes['database_bytes'])}")
     print(f"\nLoad time (schema + COPY + indexes + VACUUM ANALYZE): {report['load_seconds']}s")
     print("Realism:\n" + stats_mod.describe(realism))
+    if history_summary:
+        h = history_summary
+        print(f"\nSupport history: {h['tickets']:,} tickets, {h['audit_events_per_ticket']} audit events each")
+        print(f"  status:   {h['by_status']}")
+        print(f"  outcomes: {h['by_outcome']} (decided by the engine: {h['decided_by_engine_share']:.0%})")
+        print(f"  escalations: {h['escalation_codes']}")
+        print(f"  agent queue now: {h['agent_queue']}; refunds approved: {h['refunds_approved']:,} "
+              f"(R$ {h['refund_total']}); payouts: {h['payouts']}")
     print(f"\nReport written to {report_path}")
     return report
 
@@ -291,6 +311,7 @@ def main(argv: list[str] | None = None) -> None:
                    help="the demo's 'today' (YYYY-MM-DD; default: the configured demo date, "
                         f"{config.DEFAULT_DEMO_DATE}); nothing happens after it")
     b.add_argument("--no-indexes", action="store_true", help="skip db/indexes.sql (for benchmarks)")
+    b.add_argument("--no-history", action="store_true", help="skip the support-ticket history")
     b.add_argument("--yes", action="store_true", help="allow rebuilding a non-local database")
     args = parser.parse_args(argv)
     if args.command == "build":

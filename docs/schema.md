@@ -215,14 +215,14 @@ left out of the diagram for readability.
 | `policies` / `policy_versions` | 10 / ~12 | The policy corpus from the proposal |
 | `policy_precedence` | ~4 | The precedence rules from the proposal |
 | `policy_embeddings` | ~12 | Gemini embeddings of each policy version |
-| `support_tickets` | ~20,000 | Generated requests (~2% of orders), each decided by the real rules engine |
-| `ticket_items` | ~26,000 | Lines covered by each request |
-| `ticket_notes` | ~30,000 | Customer request text, AI summaries, agent notes |
-| `ticket_evidence` | ~6,000 | Photo metadata on damage claims |
-| `refund_transactions` | ~12,000 | One per approved refund, plus failed attempts and retries |
-| `ticket_embeddings` | ~20,000 | Gemini embeddings of request text |
-| `audit_events` | ~100,000 | About five events per ticket |
-| `conversations` / `messages` | ~8,000 / ~40,000 | Chat-channel tickets |
+| `support_tickets` | 20,139 | Generated requests (~2% of orders), each decided by the real rules engine |
+| `ticket_items` | 13,746 | Lines covered by each refund-type request |
+| `ticket_notes` | 50,863 | Customer request text, customer-facing reasons, AI summaries, agent notes |
+| `ticket_evidence` | 8,070 | Photo metadata on damage claims and disputes |
+| `refund_transactions` | 7,247 | One per approved refund, plus failed attempts and retries |
+| `ticket_embeddings` | ~20,000 | Gemini embeddings of request text (later stage) |
+| `audit_events` | 60,839 | About three events per ticket |
+| `conversations` / `messages` | 8,088 / 32,352 | Chat-channel tickets |
 | `llm_calls` | grows with use | Live app only |
 
 ## Measured size (size probe, 2026-12-01)
@@ -242,8 +242,9 @@ placeholder data, built the indexes and measured (PostgreSQL 17.12 + pgvector):
 ~20K 768-dimension embeddings (~60 MB plus the HNSW index) should bring the full database
 to roughly 450 MB, within Neon's 1 GB free plan.
 
-The real full build (see `docs/data-pipeline.md`) measured 308.7 MB for the commerce data:
-orders 136 MB, order_items 90 MB, customers 63 MB.
+The real full build (see `docs/data-pipeline.md`) measured 308.7 MB for the commerce data
+(orders 136 MB, order_items 90 MB, customers 63 MB) and 376.9 MB with the support history
+(audit_events 38 MB, ticket_notes 13 MB, messages 8 MB). Embeddings will add ~60 MB.
 
 ## Design decisions
 

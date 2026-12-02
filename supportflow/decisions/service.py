@@ -26,7 +26,7 @@ from psycopg.types.json import Jsonb
 
 from supportflow import clock
 from supportflow.db import require_autocommit
-from supportflow.rules import Decision, Facts, Request, decide
+from supportflow.rules import Decision, Facts, RefundNotAllowed, Request, decide, resolve_by_agent
 
 from .facts import load_policies, lock_order, prior_tickets, user_for_customer, verification
 
@@ -240,20 +240,17 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
         if ticket["status"] != "escalated":
             raise InvalidState(f"ticket {ticket_id} is {ticket['status']}, not escalated")
 
-        items = conn.execute("""SELECT line_no, requested_amount FROM ticket_items
-                                WHERE ticket_id = %s ORDER BY line_no""", (ticket_id,)).fetchall()
-        granted = (remedy or ticket["remedy_requested"] or "refund") if approve else None
-        if granted == "refund" and ticket["intent"] == "order_status":
-            granted = None
-        kind = amount = None
-        if granted == "refund":
-            if not items:
-                raise InvalidState("this ticket has no order items to refund")
-            order = lock_order(conn, ticket["order_id"])
-            kind, amount = _refund_allowed(conn, ticket_id, order, [r[0] for r in items],
-                                           sum((r[1] for r in items), Decimal("0")))
-
-        outcome = "approved" if approve else "denied"
+        line_nos = tuple(r[0] for r in conn.execute(
+            "SELECT line_no FROM ticket_items WHERE ticket_id = %s ORDER BY line_no", (ticket_id,)))
+        order = lock_order(conn, ticket["order_id"]) if ticket["order_id"] else None
+        try:
+            res = resolve_by_agent(
+                intent=ticket["intent"], approve=approve, requested_remedy=ticket["remedy_requested"],
+                remedy=remedy, order=order, line_nos=line_nos,
+                prior_tickets=prior_tickets(conn, order.order_id, exclude_ticket=ticket_id) if order else ())
+        except RefundNotAllowed as exc:
+            raise NotAllowed(str(exc)) from exc
+        outcome, granted, kind, amount = res.outcome, res.remedy_granted, res.refund_kind, res.refund_amount
         conn.execute("""
             UPDATE support_tickets SET status = 'resolved', outcome = %s, remedy_granted = %s,
                 refund_kind = %s, refund_amount = %s, decided_by = %s, decided_at = %s, respond_by = NULL
@@ -263,9 +260,10 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
         if amount is not None:
             _new_payout(conn, ticket_id, 1, amount, now)
 
-        message = customer_message or (
-            f"An agent reviewed your request and approved it ({granted})." if approve
-            else "An agent reviewed your request and could not approve it.")
+        message = customer_message or {
+            "approved": f"An agent reviewed your request and approved it ({granted}).",
+            "denied": "An agent reviewed your request and could not approve it.",
+            "answered": "An agent reviewed your question and replied."}[outcome]
         _note(conn, ticket_id, "customer_facing_reason", message, agent_user_id, now)
         if internal_note:
             _note(conn, ticket_id, "agent_note", internal_note, agent_user_id, now)
@@ -280,20 +278,6 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
                trace={"decision": outcome, "remedy": granted,
                       "refund_amount": str(amount) if amount is not None else None})
     return load_result(conn, ticket_id)
-
-
-def _refund_allowed(conn, ticket_id: int, order, line_nos: list[int], amount: Decimal
-                    ) -> tuple[str, Decimal]:
-    """POL-04 for agent approvals: one full refund, no line twice, never above the item total."""
-    refunds = [t for t in prior_tickets(conn, order.order_id, exclude_ticket=ticket_id) if t.refund_kind]
-    if any(t.refund_kind == "full" for t in refunds):
-        raise NotAllowed("this order already has a full refund (POL-04)")
-    if set(line_nos) & set().union(*(t.refunded_lines for t in refunds)):
-        raise NotAllowed("an item on this ticket was already refunded (POL-04)")
-    if sum((t.refund_amount for t in refunds), Decimal("0")) + amount > order.items_total:
-        raise NotAllowed("this refund would exceed the order's item total (POL-04)")
-    kind = "full" if set(line_nos) == {ln.line_no for ln in order.lines} else "partial"
-    return kind, amount
 
 
 # --------------------------------------------------------------------------- reading

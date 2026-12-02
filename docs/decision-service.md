@@ -12,7 +12,7 @@ not at all, so there is never a refund without a decided ticket and an audit ent
 | `add_evidence` | the ticket's customer | evidence, then a re-check (`recheck` + decision events) |
 | `record_verification` | customer | email/phone verification, then a re-check of every ticket waiting for it |
 | `recheck_overdue` | scheduled job | re-checks tickets whose 7-day verification deadline passed; POL-05 sends them to an agent |
-| `agent_decide` | agent or manager | resolves an escalated ticket (approve with a remedy, or deny), agent note, `agent_decision` event |
+| `agent_decide` | agent or manager | resolves an escalated ticket: approve with a remedy, deny, or (questions) answer; agent note, `agent_decision` event |
 | `execute_refund` / `retry_refund` | payout worker | payout result and `refund_executed` / `refund_failed` events; a new attempt after a failure |
 
 Identity always comes from the server session (`requester_customer_id`, `agent_user_id`),
@@ -31,6 +31,10 @@ that skipped the lock could not commit a second full refund. Agents can't overri
 either: `agent_decide` refuses a refund that would pay an order twice.
 
 Requests on different orders never wait for each other: the lock is one row.
+
+What an agent's approval amounts to is decided by `supportflow.rules.resolve_by_agent`, a
+pure function shared with the history generator, so generated agent decisions follow
+exactly the rules the live app enforces.
 
 ## Idempotency
 

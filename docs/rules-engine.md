@@ -101,6 +101,13 @@ These are our choices where the policies are silent. Each one is tested.
 - **Lost-shipment approvals have no reason code**: none of the schema's codes describes
   "lost"; the trace row records "N days past the estimate, threshold 15".
 
+## Agent decisions
+
+`resolve_by_agent` turns an agent's approve or deny on an escalated ticket into an outcome,
+remedy and refund. Questions (status, other) are answered. Refunds still obey POL-04: no
+second full refund, no line refunded twice, never above the item total. The decision
+service and the history generator both call it.
+
 ## Not the engine's job
 
 - **Idempotency** (POL-04 "retrying returns the existing result") is enforced by the decision

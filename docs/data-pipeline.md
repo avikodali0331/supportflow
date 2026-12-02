@@ -37,13 +37,65 @@ in each demo account exercises which scenario).
 | synthetic | `synthetic.py` | ~900K orders with realistic timing, customer and product skew, and shipping outcomes |
 | demo | `demo.py` | 20 demo customers with 19 scenario orders each, 3 agents and 2 managers |
 | assemble | `build.py` | Samples whole customers down to the target scale, assigns final IDs, names and verification |
+| history | `history.py` | ~2% of orders get support requests, replayed as events and decided by the rules engine (skip with `--no-history`) |
 | load | `load.py` | Drops and recreates the schema, then `COPY` for every table |
 | index | `db/indexes.sql` | Performance indexes, built once after the load |
 | analyze | `load.py` | `VACUUM (ANALYZE)` so the planner has statistics and index-only scans work |
-| report | `stats.py`, `load.py` | Exact row counts, sizes, realism statistics |
+| report | `stats.py`, `load.py` | Exact row counts, sizes, realism statistics, support-history summary |
 
-Support-ticket history (decided by the rules engine) and Gemini embeddings are added as
-later stages once those components exist.
+Gemini embeddings are added as a later stage.
+
+## Support-ticket history
+
+`supportflow/data/history.py` gives the app a past: an audit log to search, an agent queue,
+refunds that were paid or failed, and conversations. Every decision in it is made by the
+real rules engine (`supportflow/rules/`), never invented.
+
+**Planning.** About 2% of orders get a request (20,139 at full scale, including each demo
+account's past). Each request picks an intent (30% status questions, 27% returns, 18% damage
+claims, 12% lost shipments, 7% disputed deliveries, 6% other), then an order where it makes
+sense, and a moment relative to that order:
+
+| Intent | Order | When |
+|---|---|---|
+| status question | any | between purchase and delivery |
+| return | delivered | gamma-distributed day 0-30 after delivery; 15% after day 30 (so some are denied) |
+| damage claim | delivered | mostly the first days after delivery; 20% after day 7 |
+| lost shipment | 60% never delivered, 40% delivered late | after the estimate, before delivery: early claims are denied with a filing date |
+| disputed delivery | delivered | within 4 days of delivery |
+
+Then 6% of returns and damage claims are followed by another request on the same order
+(second damage claims, returns after a refund), and 1% are sent from a different account.
+40% arrive by chat (with a conversation and messages), the rest by form. Customers send all
+photos 75% of the time, attest to unused returns 92% of the time.
+
+**Replay.** Every event runs in time order: submissions, photo uploads (85% of customers
+asked for photos send them), completed verifications (55% within the deadline),
+verification deadlines, agent decisions (lognormal response time, median about 20 hours)
+and payouts (3% fail first and are retried). Each decision sees the facts **as they were at
+that moment**: an order delivered later is still in transit when the customer asks where it
+is, earlier tickets on the order count, verification counts only once it happened. Events
+after the as-of moment never happen, so the database ends with a realistic present.
+
+**Why not through the decision service?** ~100K events would be ~100K transactions of
+several round trips each: minutes locally, hours against a hosted database. The history uses
+the same engine and the same agent rules (`resolve_by_agent`), and COPY into the real schema
+re-checks every row against its constraints.
+
+### Measured (full scale, seed 42, as of 2027-01-20)
+
+| | |
+|---|---|
+| Tickets | 20,139: 19,953 resolved, 179 waiting for photos, 7 in the agent queue |
+| Outcomes | 8,245 approved, 7,252 answered, 4,456 denied; 84% decided by the engine alone |
+| Escalations | disputed delivery 1,287, out of scope 1,202, missing data 547, repeat request 57, holiday conflict 48, over the automatic limit 43, second damage claim 13, verification 9 |
+| Refunds | 7,060 approved (R$ 795,638); payouts 7,056 succeeded, 187 failed and retried, 4 pending |
+| Audit events | 60,839 (3.0 per ticket); notes 50,863; conversations 8,088 with 32,352 messages |
+| Time | 8.8 s to generate; database grows from 309 MB to 377 MB |
+
+Checked on the loaded database: no event after the as-of moment, no ticket before its order,
+no order refunded above its item total, no order line refunded twice, every resolved ticket
+has a decision event, every approved refund has a paid or pending payout.
 
 ## How the generated data stays realistic
 
@@ -118,3 +170,12 @@ distribution matches the full build: 43-45% ordered once, median 2.
   (`WHERE olist_order_id IS NOT NULL`) shrank it to 7.7 MB and enforces the same rule.
 - **Sampling orders for smaller scales** destroyed the repeat-customer pattern (see above).
 - **No rare products** with proportional popularity (see above).
+- **A zero refund the database refused.** The first full build with history failed in COPY:
+  `support_tickets_refund_amount_check` rejected an approved full refund of R$ 0.00. The
+  ticket was a lost-shipment claim on one of Olist's 775 orders with no items; the engine's
+  return and damage paths sent such orders to an agent, the lost-shipment path didn't. Fixed
+  in the engine (escalate, and never approve a refund of zero), with a regression test.
+  The schema's CHECK constraints caught a logic bug that the 10K build hadn't hit.
+- **An empty agent queue.** With agents answering within 0.5-48 hours, only 3 tickets were
+  waiting at the as-of moment. A lognormal response time (median ~20 hours, a few days in
+  the tail) leaves 7, close to the Queue mockup's 6.

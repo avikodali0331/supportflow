@@ -285,3 +285,11 @@ def test_reason_codes_match_the_schema():
     sql = (config.DB_DIR / "schema.sql").read_text(encoding="utf-8")
     block = re.search(r"audit_known_reason_codes CHECK \(reason_codes <@ ARRAY\[(.*?)\]", sql, re.S)
     assert set(re.findall(r"'([A-Z_]+)'", block.group(1))) == REASON_CODES
+
+
+def test_lost_shipment_on_order_without_items_goes_to_an_agent():
+    """Found by the database during the full history build: Olist has 775 orders with no
+    items, and a lost-shipment approval on one meant a R$ 0.00 refund."""
+    order = replace(scenario_order("lost_shipment"), lines=())
+    d = decide(facts("x", "lost_shipment", order=order), POLICIES)
+    assert (d.outcome, d.escalation_code, d.refund_amount) == ("escalate", "MISSING_REQUIRED_DATA", None)

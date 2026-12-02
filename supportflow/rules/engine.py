@@ -20,13 +20,14 @@ delivery day as day 0.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from supportflow.clock import BUSINESS_ZONE
 from supportflow.holidays import thanksgiving
 
-from .model import Check, Decision, Facts, Line, Order, PolicySet
+from .model import Check, Decision, Facts, Line, Order, PolicySet, PriorTicket
 
 # Combination order: the first of these that any check produced decides the outcome.
 PRIORITY = ("deny", "evidence_pending", "escalate", "verification_pending")
@@ -441,6 +442,11 @@ class _Evaluation:
                            "This order has no estimated delivery date, so an agent will check "
                            "the shipment (POL-03)."), primary=True)
             return
+        if not self.lines:   # Olist has orders with no items: nothing to refund or reship
+            self.add(Check("items", "Order has items", (), "0 items on the order", "escalate",
+                           "MISSING_REQUIRED_DATA",
+                           "This order has no items on record, so an agent will check it.",
+                           cited=False))
         self.remedy = self.remedy if self.remedy in ("refund", "reshipment") else "refund"
         after = self.pol.params("POL-03")["lost_after_days"]
         est = o.estimated_delivery_date
@@ -568,7 +574,7 @@ class _Evaluation:
         asked = self.req.verification_requested_at
         need = " and ".join({"email": "verify your email", "phone": "confirm your phone number"}[m]
                             for m in missing)
-        if asked is not None and self.now > asked + timedelta(days=days):
+        if asked is not None and self.now >= asked + timedelta(days=days):
             self.add(Check("verification", "Extra verification", ("POL-05",),
                            f"{' and '.join(missing)} not verified after {days} days", "escalate",
                            "VERIFICATION_REQUIRED",
@@ -617,9 +623,11 @@ class _Evaluation:
             if c.reason and c.reason not in reasons:
                 reasons.append(c.reason)
 
+        amount = sum((ln.price for ln in self.lines), Decimal("0"))
+        if outcome == "approve" and self.remedy == "refund" and amount <= 0:
+            raise AssertionError("the engine must never approve a refund of R$ 0")  # caught by tests
         approved = outcome == "approve"
         refund = approved and self.remedy == "refund"
-        amount = sum((ln.price for ln in self.lines), Decimal("0"))
         is_full = {ln.line_no for ln in self.lines} == {ln.line_no for ln in self.order.lines} \
             if self.order else False
         return Decision(
@@ -639,3 +647,49 @@ class _Evaluation:
             respond_by=self.respond_by if outcome in ("evidence_pending", "verification_pending") else None,
             file_from=self.file_from if outcome == "deny" else None,
         )
+
+
+# --------------------------------------------------------------------------- agent decisions
+
+
+class RefundNotAllowed(ValueError):
+    """An agent tried to approve a refund that POL-04 forbids."""
+
+
+@dataclass(frozen=True)
+class AgentResolution:
+    outcome: str                      # approved, denied or answered
+    remedy_granted: str | None
+    refund_kind: str | None
+    refund_amount: Decimal | None
+
+
+def resolve_by_agent(*, intent: str, approve: bool, requested_remedy: str | None,
+                     remedy: str | None, order: Order | None,
+                     prior_tickets: tuple[PriorTicket, ...], line_nos: tuple[int, ...]) -> AgentResolution:
+    """What an agent's approve/deny on an escalated ticket amounts to.
+
+    Agents decide what the engine could not (amounts over the automatic limit, disputes,
+    policy conflicts), but POL-04 still binds them: no second full refund, no line refunded
+    twice, never more than the order's item total. Questions are answered, not approved.
+    """
+    if intent in ("order_status", "other"):
+        return AgentResolution("answered", None, None, None)
+    if not approve:
+        return AgentResolution("denied", None, None, None)
+    granted = remedy or requested_remedy or "refund"
+    if granted != "refund":
+        return AgentResolution("approved", granted, None, None)
+    if order is None or not line_nos:
+        raise RefundNotAllowed("this ticket has no order items to refund")
+    lines = [order.line(n) for n in line_nos]
+    amount = sum((ln.price for ln in lines), Decimal("0"))
+    refunds = [t for t in prior_tickets if t.refund_kind]
+    if any(t.refund_kind == "full" for t in refunds):
+        raise RefundNotAllowed("this order already has a full refund (POL-04)")
+    if set(line_nos) & set().union(*(t.refunded_lines for t in refunds)):
+        raise RefundNotAllowed("an item on this ticket was already refunded (POL-04)")
+    if sum((t.refund_amount or Decimal("0") for t in refunds), Decimal("0")) + amount > order.items_total:
+        raise RefundNotAllowed("this refund would exceed the order's item total (POL-04)")
+    kind = "full" if set(line_nos) == {ln.line_no for ln in order.lines} else "partial"
+    return AgentResolution("approved", "refund", kind, amount)
