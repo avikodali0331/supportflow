@@ -19,7 +19,7 @@ from datetime import date, timedelta
 import numpy as np
 import pandas as pd
 
-from supportflow.holidays import thanksgiving
+from supportflow.holidays import holiday_period
 from supportflow.security import hash_password
 
 from .names import slug
@@ -125,7 +125,7 @@ def holiday_purchase_date(as_of: date, days_since_delivery: int = 38) -> tuple[d
     or None when no holiday period fits (e.g. as of early December)."""
     delivered = as_of - timedelta(days=days_since_delivery)
     for year in (delivered.year, delivered.year - 1):
-        start, end = thanksgiving(year), date(year, 12, 31)
+        start, end = holiday_period({}, year)          # POL-08 as seeded
         purchased = min(max(delivered - timedelta(days=6), start), end)
         if start <= purchased <= end and timedelta(days=1) <= delivered - purchased <= timedelta(days=30):
             return purchased, delivered

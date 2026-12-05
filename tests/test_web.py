@@ -79,6 +79,18 @@ def test_sign_in_and_role_gates(client, conn):
     assert r.headers["x-frame-options"] == "DENY" and r.headers["x-content-type-options"] == "nosniff"
 
 
+@pytest.mark.parametrize("target, lands_on", [
+    ("/tickets/5", "/tickets/5"), ("//evil.example", "/orders"), ("/\\evil.example", "/orders"),
+    ("https://evil.example/", "/orders"), ("orders", "/orders")])
+def test_sign_in_only_returns_to_pages_on_this_site(client, conn, target, lands_on):
+    _, uid = customer_user(conn)
+    email = conn.execute("UPDATE app_users SET password_hash = %s WHERE user_id = %s RETURNING email",
+                         (hash_password(PASSWORD), uid)).fetchone()[0]
+    client.cookies.clear()
+    r = client.post("/login", data={"email": email, "password": PASSWORD, "next": target, "csrf": csrf(client)})
+    assert r.headers["location"] == lands_on
+
+
 def test_posts_need_the_session_csrf_token(client, conn):
     cid, uid = customer_user(conn)
     login(client, conn, uid)
@@ -165,20 +177,35 @@ def test_read_my_message_prefills_the_form(client, conn):
     assert re.search(r'value="damage"\s+checked', page) and re.search(r'value="replacement"\s+checked', page)
 
 
-def test_chat_endpoint_returns_reply_cards_and_activity(client, conn):
+def test_chat_proposes_and_the_customer_presses_submit(client, conn):
     cid, uid = customer_user(conn)
     oid = order(conn, "return_in_window", cid)
     login(client, conn, uid)
     client.app.state.llm = FakeLLM([Reply("", (ToolCall("submit_request", {
-        "order_id": oid, "request_type": "return", "item_unused": True, "original_packaging": True}),))])
+        "order_id": oid, "request_type": "return", "remedy": "refund"}),))])
     token = csrf(client, "/chat")
     r = client.post("/chat/messages", json={"message": "return my towels"}, headers={"X-CSRF-Token": token})
     body = r.json()
-    assert r.status_code == 200 and body["cards"][0]["label"] == "Approved"
-    assert body["tool_calls"][0]["name"] == "submit_request" and body["text"].startswith("Approved: a refund")
+    card = body["proposal"]
+    assert r.status_code == 200 and body["tool_calls"][0]["name"] == "submit_request"
+    assert card["attest"] and card["ticket"] is None and "Bath towel set" in card["details"][1]
+    assert conn.execute("SELECT count(*) FROM support_tickets WHERE customer_id = %s", (cid,)).fetchone()[0] == 0
+    assert 'data-confirm' in client.get("/chat").text                  # the card survives a reload
+
+    confirm = {"message_id": card["message_id"], "item_unused": True, "original_packaging": True}
+    assert client.post("/chat/confirm", json=confirm).status_code == 403                    # no token
+    done = client.post("/chat/confirm", json=confirm, headers={"X-CSRF-Token": token}).json()
+    assert done["cards"][0]["label"] == "Approved" and done["text"].startswith("Approved: a refund")
+    tid = done["cards"][0]["ticket_id"]
+    assert conn.execute("SELECT status::text FROM refund_transactions WHERE ticket_id = %s", (tid,)).fetchone() == (
+        "succeeded",)
     page = client.get("/chat").text
-    assert "return my towels" in page and f"T-{body['cards'][0]['ticket_id']}" in page
-    assert client.post("/chat/messages", json={"message": "hi"}).status_code == 403      # no token
+    assert "return my towels" in page and f"T-{tid}" in page and "data-confirm" not in page
+
+    other, other_uid = customer_user(conn)
+    login(client, conn, other_uid)
+    r = client.post("/chat/confirm", json=confirm, headers={"X-CSRF-Token": csrf(client, "/chat")})
+    assert r.status_code == 404                                          # someone else's proposal
 
 
 # --------------------------------------------------------------------------- agents
@@ -200,6 +227,8 @@ def test_agent_queue_workspace_and_decision(client, conn):
     page = client.get(f"/agent/tickets/{tid}").text
     assert "Front desk has nothing" in page and "Your decision" in page and "POL-10" in page
 
+    post(client, f"/agent/tickets/{tid}/decide", {"action": "approve", "message": "Sure"}, page=f"/agent/tickets/{tid}")
+    assert conn.execute("SELECT status FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone()[0] == "escalated"
     post(client, f"/agent/tickets/{tid}/decide", {"action": "ask", "message": "Which entrance?"}, page=f"/agent/tickets/{tid}")
     assert "Which entrance?" in client.get(f"/agent/tickets/{tid}").text
     r = post(client, f"/agent/tickets/{tid}/decide", {"action": "reshipment", "message": "We'll send it again.",
@@ -225,6 +254,8 @@ def test_audit_log_and_trace(client, conn):
     assert f"T-{tid}" in log and "Denied" in log and "POL-01" in log
     assert f"T-{tid}" in client.get("/audit?outcome=denied&policy=POL-01&by=rules").text
     assert f"T-{tid}" not in client.get("/audit?outcome=approved&number=%d" % tid).text
+    for odd in ("99999999999", "٣٤", "T-", "#"):     # too big for integer, Arabic digits, no digits
+        assert client.get("/audit", params={"number": odd}).status_code == 200
     trace = client.get(f"/audit/tickets/{tid}").text
     assert "How this decision was made" in trace and "FOR UPDATE" in trace and "Return window" in trace
 
@@ -250,6 +281,8 @@ def test_manager_saves_a_policy_version_and_resolves_the_holiday_conflict(client
     assert r.status_code == 303
     assert conn.execute("SELECT status, outcome FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone() == (
         "resolved", "approved")
+    assert conn.execute("SELECT status::text FROM refund_transactions WHERE ticket_id = %s",
+                        (tid,)).fetchall() == [("succeeded",)]          # the re-check's refund is paid
     try:
         body = conn.execute("""SELECT v.body FROM policy_versions v JOIN policies p USING (policy_id)
                                WHERE p.code = 'POL-02' AND v.is_active""").fetchone()[0]

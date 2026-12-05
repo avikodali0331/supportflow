@@ -10,27 +10,23 @@ import logging
 import os
 import secrets
 from contextlib import asynccontextmanager
+from urllib.parse import quote
 
-from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
 from starlette.middleware.sessions import SessionMiddleware
 
-from supportflow import config
+from supportflow import config, db
 from supportflow.ai import LLM, default_llm
-from supportflow.decisions import NotAllowed, NotFound
+from supportflow.decisions import InvalidState, NotAllowed, NotFound
 
 from .deps import Forbidden, LoginRequired, current_user, render
 from .paths import STATIC
 from .views import agent, auth, chat, customer, manager
 
 log = logging.getLogger("supportflow.web")
-
-
-def _configure(conn) -> None:
-    conn.execute(f"SET TIME ZONE '{config.BUSINESS_TZ}'")
 
 
 def is_production() -> bool:
@@ -40,7 +36,6 @@ def is_production() -> bool:
 def create_app(database_url: str | None = None, llm: LLM | None | str = "default",
                secret_key: str | None = None) -> FastAPI:
     """`llm='default'` uses Gemini when GOOGLE_API_KEY is set; tests pass a FakeLLM or None."""
-    load_dotenv()
     secret = secret_key or os.environ.get("SUPPORTFLOW_SECRET_KEY")
     if not secret:
         if is_production():
@@ -52,7 +47,7 @@ def create_app(database_url: str | None = None, llm: LLM | None | str = "default
     async def lifespan(app: FastAPI):
         pool = ConnectionPool(database_url or config.database_url(), min_size=1,
                               max_size=int(os.environ.get("SUPPORTFLOW_POOL_SIZE", "5")),
-                              kwargs={"autocommit": True}, configure=_configure,
+                              kwargs={"autocommit": True}, configure=db.set_time_zone,
                               check=ConnectionPool.check_connection, open=False)
         pool.open(wait=True, timeout=30)
         app.state.pool = pool
@@ -90,7 +85,7 @@ def create_app(database_url: str | None = None, llm: LLM | None | str = "default
 
     @app.exception_handler(LoginRequired)
     async def login_required(request: Request, exc: LoginRequired):
-        return RedirectResponse(f"/login?next={request.url.path}", status_code=303)
+        return RedirectResponse(f"/login?next={quote(request.url.path)}", status_code=303)
 
     @app.exception_handler(Forbidden)
     async def forbidden(request: Request, exc: Forbidden):
@@ -105,10 +100,14 @@ def create_app(database_url: str | None = None, llm: LLM | None | str = "default
     async def not_allowed(request: Request, exc: NotAllowed):
         return render(request, "error.html", 403, title="Not allowed", message=str(exc))
 
+    @app.exception_handler(InvalidState)
+    async def invalid_state(request: Request, exc: InvalidState):
+        return render(request, "error.html", 409, title="Already changed",
+                      message=f"Something changed while the page was open: {exc}. Reload to see the latest.")
+
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
         if request.headers.get("accept", "").startswith("application/json"):
-            from fastapi.responses import JSONResponse
             return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
         title = {404: "Not found", 403: "Not allowed", 429: "Too many attempts"}.get(exc.status_code, "Something went wrong")
         message = exc.detail if exc.status_code != 404 else "We couldn't find that page."

@@ -4,10 +4,15 @@
 message into a request, a chat assistant with tools, short summaries of escalated tickets
 for agents, and pgvector search over policies and past tickets.
 
-**The model never decides.** Every approval, denial, amount and escalation comes from the
-rules engine through `supportflow.decisions.submit`. The model chooses which tool to call
-and words its small talk. After a request is submitted, the server writes the reply from
-the engine's explanations, not the model.
+**The model never decides, never acts and never states an unchecked fact.** None of this
+rests on the prompt:
+- Every approval, denial, amount and escalation comes from the rules engine through
+  `supportflow.decisions.submit`, and the server writes that reply from the engine's
+  explanations.
+- The model can only *propose* a request or a handoff. The customer sees a card built from
+  the database and nothing is created until they press its button.
+- Every reply the model writes is checked against the database results of the conversation
+  before the customer sees it.
 
 ## Files
 
@@ -15,9 +20,10 @@ the engine's explanations, not the model.
 |---|---|
 | `llm.py` | The `LLM` interface (`generate`, `embed`), `GeminiLLM` (google-genai), `FakeLLM` (scripted, for tests and keyless runs), call logging to `llm_calls` |
 | `reading.py` | `read_request` (message → validated `Reading`), `escalation_summary`, `summarize_ticket` (writes the `ai_summary` note) |
-| `agent.py` | `ChatAgent`: the tool loop, conversation storage, the server-written decision reply |
-| `embeddings.py` | `embed_policies`, `search_policies` (vector, keyword fallback), `embed_tickets`, `similar_tickets` |
-| `__main__.py` | `python -m supportflow.ai check / embed / chat` |
+| `agent.py` | `ChatAgent`: the tool loop, proposals and `confirm`, conversation storage, the server-written replies |
+| `grounding.py` | The fact check: `build_evidence` (what the tools returned and the customer said), `unsupported_claims` |
+| `embeddings.py` | `embed_policies`, `search_policies` (vector, keyword fallback), `embed_tickets`, `similar_tickets`, `copy_embeddings` |
+| `__main__.py` | `python -m supportflow.ai check / embed / chat / copy` |
 
 Only `llm.py` imports the Gemini SDK. Switching provider means one new class.
 
@@ -54,20 +60,37 @@ Each customer message runs one `ChatAgent.respond` turn:
    can run several workers and restart without losing a chat.
 2. Call Gemini with the tools below. Automatic function calling is off, so the server runs
    each tool itself and decides what the model sees. The loop stops after 6 model calls.
-3. When a tool creates a ticket, the reply is `decision_message(ticket)`. That is a fixed
-   headline per outcome plus the engine's "why" bullets. If the model also wrote "you'll
-   get double your money back", it is discarded (`test_chat_return_is_decided_by_the_rules_and_worded_by_the_server`).
-4. Store the reply with its tool calls (name, arguments, result) in `messages.tool_calls`.
+3. When the model calls `submit_request` or `talk_to_agent`, the turn ends with a fixed
+   reply and a **proposal** (below). Anything else the model wanted to say is discarded.
+4. Otherwise the model wrote the reply, and it is fact-checked first (below).
+5. Store the reply with its tool calls (name, arguments, result) in `messages.tool_calls`.
    Log every model call to `llm_calls` with the conversation ID.
+
+### Proposals: the customer presses the button, not the model
+
+`submit_request` checks the request against the database and records it as a proposal. It
+checks that the order is the customer's, that the lines exist, and that the request type and
+remedy go together (`decisions.check_remedy`). It creates nothing. The chat shows a card
+built from the stored proposal: the order, its purchase date, the item names and the remedy.
+For a return it also shows two unticked boxes ("unused", "in its original packaging"). Only
+`POST /chat/confirm` (the button) calls `ChatAgent.confirm`, which:
+- submits the stored proposal, not anything the model says afterwards;
+- takes the attestations from the customer's ticks;
+- writes the reply with `decision_message(ticket)`: a fixed headline per outcome plus the
+  engine's "why" bullets.
+
+`talk_to_agent` works the same way: the button opens the `other` ticket. A model that
+"submits" without asking, or escalates a question it can't answer, produces at most a card
+the customer can ignore (`test_the_model_alone_never_creates_a_ticket`).
 
 | Tool | What it does |
 |---|---|
 | `find_my_orders(product_words?, limit?)` | The signed-in customer's recent orders, optionally filtered by product name |
 | `get_order(order_id)` | Dates, status, items with category and policy class, earlier tickets. Someone else's order answers exactly like a missing one. |
 | `search_policies(question)` | The three closest active policies |
-| `submit_request(order_id, request_type, line_numbers?, remedy?, item_unused?, original_packaging?)` | `decisions.submit` with `channel='chat'` |
+| `submit_request(order_id, request_type, line_numbers?, remedy?)` | Proposes the request; the customer's Submit sends it to `decisions.submit` with `channel='chat'` |
 | `my_tickets()` | The customer's last 10 tickets |
-| `talk_to_agent(summary, order_id?)` | Opens an `other` ticket, which always goes to an agent |
+| `talk_to_agent(summary, order_id?)` | Proposes a handoff; the customer's button opens an `other` ticket, which always goes to an agent |
 
 The rules hold even when the model misbehaves or is tricked into trying something, because
 the server enforces them:
@@ -75,11 +98,41 @@ the server enforces them:
 | Rule | How it is enforced |
 |---|---|
 | A customer only sees their own data | Every query filters on the customer ID from the session. No tool takes a customer ID; passing one is rejected as a bad argument (`test_tools_only_see_the_signed_in_customer`). Another customer's conversation ID raises `PermissionError`. |
-| Submitting twice makes one ticket | The idempotency key is `chat:{conversation}:{order}:{type}:{lines}`, so a repeated submit returns the existing ticket. |
+| Nothing happens without the customer | Tools only propose; tickets come from the customer's button (`/chat/confirm`), and only for their own proposals (404 otherwise). |
+| Pressing twice makes one ticket | The idempotency key is `chat:{conversation}:{order}:{type}:{lines}:{remedy}`, so a second press returns the existing ticket. |
 | Unknown tools and bad arguments are harmless | They come back to the model as `{"error": ...}`; nothing runs. |
 | Photos are never sent through the chat | The assistant tells the customer to upload them on the ticket page (`add_evidence`). |
 | The model has a limited budget | 6 model calls per turn. After that the customer gets a fixed "tell me more or use the form" reply. |
 | The model being down doesn't break the chat | Any API error, after retries on 429 and 5xx, gives a fixed reply pointing to the request form. |
+
+### Fact check: every reply comes from the database
+
+Proposals and decisions are worded by the server. Every other reply is the model's wording,
+so before the customer sees it, `unsupported_claims` compares it with the evidence: every
+tool result of the conversation (earlier turns are read back from `messages.tool_calls`),
+the customer's own messages and today's date. It checks, in English and Portuguese:
+
+| Claim | Must match |
+|---|---|
+| Numbers in digits or words: order and ticket numbers, prices, day counts (`R$ 1,234.50`, `R$ 1.234,50`, "thirty days", "trinta dias") | a number in the evidence |
+| Dates: `January 16`, `16 de janeiro`, `2027-01-16` | a date in the evidence |
+| Policy codes | a code `search_policies` returned |
+| Statuses: "order 109806 was delivered", "hasn't shipped yet", "ticket 40213 was approved" | that order's or ticket's record (the nearest order or ticket number before the word) |
+| Product names (catalog names of two or more words, looked up in `products`) | a product in the evidence |
+| Decision language: eligible, qualifies, will be refunded, elegível, será reembolsado... | never allowed: only the rules engine decides |
+
+A reply that fails goes back to the model once, with the claims listed. If the rewrite
+still fails, the server answers itself from the records this turn's tools returned
+(`records_reply`: orders, tickets or the policy text), or with a fixed message if there are
+none. So the deterministic check, not the model's self-correction, decides what reaches the
+customer. Each check is logged with the tool calls as `fact_check`, so the activity panel
+shows it. The same check guards the agent summaries (a failing summary is replaced by the
+template), and the item named in a request-form reading is dropped unless the message or the
+customer's orders mention it.
+
+What it can't check: a status said without an order or ticket number before it ("it has
+shipped"), single-word or translated product names, and whether a paraphrase of a policy
+keeps its meaning. The activity panel shows the tool results each reply was based on.
 
 When a chat request escalates, `summarize_ticket` writes one `ai_summary` note for the
 agent queue. The summary only restates the given facts (customer text, request type, items,
@@ -141,14 +194,19 @@ the form. The reading only pre-fills the form; the customer confirms it before s
 `tests/test_ai.py` runs against `FakeLLM` and the test database, with no key or network.
 It covers:
 - reading: validation, dropping orders the customer doesn't own, and three ways of failing;
-- a full chat return: tools, the ticket, the stored messages and `llm_calls`, and the
-  server-written reply;
+- a full chat return: tools, the proposal (no ticket yet), the customer's confirmation, the
+  ticket, the stored messages and `llm_calls`, and the server-written reply;
+- proposals: the model alone never creates a ticket, pressing twice makes one ticket, only
+  the owner can confirm, and return attestations come from the customer's ticks;
 - ownership: another customer's order, an injected customer ID, an unknown tool, another
   customer's conversation;
-- a repeated submit making one ticket;
 - the history sent on the second turn;
 - the model being down and the 6-step limit;
 - an escalation summary written exactly once, with the template fallback;
+- the fact check: claims it accepts and flags (numbers, number words, dates, policy codes,
+  statuses, product names), an invented price rewritten, a reply that stays wrong answered
+  from the records, facts from an earlier turn, a summary and a reading with invented details;
+- malformed tool arguments coming back as errors, with no ticket;
 - policy search by vector and by keyword;
 - similar-ticket search.
 
@@ -173,6 +231,25 @@ Two problems the fake model couldn't show, now fixed in `llm.py`:
 2. **Gemini 3 needs thought signatures sent back with tool calls.** Rebuilding the model's
    tool calls from plain data dropped them, and the second call of every tool loop failed
    with 400. The model's original reply content (`Reply.raw`) is now sent back unchanged.
+
+### Fact check, live (2026-12-05)
+
+Seventeen questions as two demo customers: order details, delivery and ship dates, "how many
+days do I have left", "how much will I get back", "do I qualify", a stranger's order number,
+tickets, a tracking number that isn't stored, a total, a discount code, Portuguese, and a
+summary of ten orders with prices. Besides the app's own check, each reply was checked
+straight against the database (order and ticket numbers belong to the customer, amounts are
+real prices, totals or refunds, dates are real order or ticket dates). Three runs: every
+reply passed. The check caught the model inventing a price twice ("38.00" and "29.99" for a
+R$ 119.90 yoga mat) and computing a return deadline once; the rewrites were correct. The
+runs also showed the assistant opening agent tickets for questions it simply can't answer
+(a spending total, a discount code), and earlier it had submitted a return without a
+confirmation turn. Both were prompt rules, so they are now enforced in code: tools only
+propose, and the customer's button creates the ticket.
+
+After that change (same day): the full live suite passed 41 of 41, including "no proposing
+message created a ticket" over 5 cards. The grounding probe, with status, product and
+"talk to a person" questions added, passed 20 of 20 against the database with no rewrites.
 
 Embedding every ticket at full scale (20,141 tickets, 10,242 distinct texts) finished in one
 run. The quota counts each text as a request (3,000 per minute on our key's tier), so the run

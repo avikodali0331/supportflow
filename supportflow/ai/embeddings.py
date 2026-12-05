@@ -97,6 +97,16 @@ def embed_policies(conn: psycopg.Connection, llm: LLM) -> int:
     return len(rows)
 
 
+# Shown on the decision trace page as the search that ran.
+POLICY_SEARCH_SQL = """SELECT p.code, p.title, v.policy_version_id, v.body, 1 - (e.embedding <=> %(q)s::vector)
+FROM policy_embeddings e
+JOIN policy_versions v USING (policy_version_id)
+JOIN policies p USING (policy_id)
+WHERE v.is_active AND e.model = %(model)s
+ORDER BY e.embedding <=> %(q)s::vector
+LIMIT %(k)s"""
+
+
 def search_policies(conn: psycopg.Connection, llm: LLM | None, question: str, k: int = 3,
                     ctx: CallContext | None = None) -> list[PolicyHit]:
     """The k active policies closest to the question (vector search, keyword fallback)."""
@@ -106,14 +116,7 @@ def search_policies(conn: psycopg.Connection, llm: LLM | None, question: str, k:
     if llm is not None and has_vectors:
         try:
             [q] = llm.embed(ctx or CallContext("embedding", conn), [question], task="RETRIEVAL_QUERY")
-            rows = conn.execute("""
-                SELECT p.code, p.title, v.policy_version_id, v.body, 1 - (e.embedding <=> %s::vector)
-                FROM policy_embeddings e
-                JOIN policy_versions v USING (policy_version_id)
-                JOIN policies p USING (policy_id)
-                WHERE v.is_active AND e.model = %s
-                ORDER BY e.embedding <=> %s::vector
-                LIMIT %s""", (vector_literal(q), model, vector_literal(q), k)).fetchall()
+            rows = conn.execute(POLICY_SEARCH_SQL, {"q": vector_literal(q), "model": model, "k": k}).fetchall()
             return [PolicyHit(*r[:4], round(float(r[4]), 3), "vector") for r in rows]
         except LLMError:
             pass

@@ -1,3 +1,4 @@
+{% from "macros.html" import csrf_field -%}
 <!doctype html>
 <html lang="en">
 <head>
@@ -28,7 +29,7 @@
     <div class="who">
       <span class="demo-date" title="The app runs on a fixed demo date so day-counting policies give the same answers every day">Today: {{ today | day }}, {{ today.year }}</span>
       <span>{{ user.name }}</span>
-      <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="linkish">Sign out</button></form>
+      <form method="post" action="/logout">{{ csrf_field(csrf) }}<button class="linkish">Sign out</button></form>
     </div>
   </div>
 </header>

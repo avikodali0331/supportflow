@@ -54,7 +54,9 @@ def test_damaged_headphones_approved_in_one_transaction(conn):
     assert payout == [(1, Decimal("389.90"), "pending")]
     versions = conn.execute("""SELECT policy_version_ids FROM audit_events
                                WHERE ticket_id = %s AND action = 'auto_approve'""", (r.ticket_id,)).fetchone()[0]
-    assert versions == [9, 2, 4]
+    active = dict(conn.execute("""SELECT p.code, v.policy_version_id FROM policy_versions v
+                                  JOIN policies p USING (policy_id) WHERE v.is_active"""))
+    assert versions == [active["POL-09"], active["POL-02"], active["POL-04"]]
 
 
 def test_retry_with_same_key_returns_the_same_ticket(conn):
@@ -108,6 +110,16 @@ def test_status_question_changes_nothing(conn):
     r = submit(conn, request(cid, oid, "order_status"), now=NOW)
     assert (r.status, r.outcome, r.policies) == ("resolved", "answered", ("POL-07",))
     assert conn.execute("SELECT status::text FROM orders WHERE order_id = %s", (oid,)).fetchone()[0] == "shipped"
+
+
+def test_requests_must_ask_for_a_remedy_their_type_allows(conn):
+    cid = customer(conn)
+    oid = order(conn, "damage_electronics_day14", cid)
+    with pytest.raises(ValueError, match="reshipment"):
+        submit(conn, request(cid, oid, "damage", remedy="reshipment", evidence=PHOTOS), now=NOW)
+    with pytest.raises(ValueError, match="unknown request type"):
+        submit(conn, request(cid, oid, "warranty"), now=NOW)
+    assert conn.execute("SELECT count(*) FROM support_tickets WHERE order_id = %s", (oid,)).fetchone()[0] == 0
 
 
 # --------------------------------------------------------------------------- re-checks
@@ -167,6 +179,8 @@ def test_agent_approves_escalated_claim_as_replacement(conn):
     assert (done.status, done.outcome, done.remedy_granted, done.refund_amount) == \
         ("resolved", "approved", "replacement", None)
     assert done.governing_policy == "POL-02"     # cites the engine decision it resolved
+    with pytest.raises(InvalidState):
+        agent_decide(conn, r.ticket_id, agent, approve=True, remedy="reshipment", now=NOW)
     last = events(conn, r.ticket_id)[-1]
     assert last[:2] == ("agent_decision", agent)
     assert conn.execute("SELECT decided_by FROM support_tickets WHERE ticket_id = %s",
@@ -180,6 +194,8 @@ def test_customers_cannot_decide_and_resolved_tickets_stay_resolved(conn):
     customer_user = conn.execute("SELECT user_id FROM app_users WHERE customer_id = %s", (cid,)).fetchone()[0]
     with pytest.raises(NotAllowed):
         agent_decide(conn, r.ticket_id, customer_user, approve=True, now=NOW)
+    with pytest.raises(ValueError, match="reshipment"):     # damage is refunded or replaced, not reshipped
+        agent_decide(conn, r.ticket_id, staff(conn, "agent"), approve=True, remedy="reshipment", now=NOW)
     agent_decide(conn, r.ticket_id, staff(conn, "agent"), approve=False, now=NOW)
     with pytest.raises(InvalidState):
         agent_decide(conn, r.ticket_id, staff(conn, "manager"), approve=True, now=NOW)

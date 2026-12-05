@@ -34,7 +34,3 @@ def now(real: datetime | None = None) -> datetime:
     clock_time = max(real.timetz().replace(tzinfo=None), floor)
     return datetime.combine(today(), clock_time, tzinfo=BUSINESS_ZONE)
 
-
-def is_demo_clock() -> bool:
-    """True when the demo date differs from the real date (the UI then labels it)."""
-    return today() != datetime.now(BUSINESS_ZONE).date()

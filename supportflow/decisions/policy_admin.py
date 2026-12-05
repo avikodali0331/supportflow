@@ -20,7 +20,7 @@ from psycopg.types.json import Jsonb
 from supportflow import clock
 from supportflow.db import require_autocommit
 
-from .service import InvalidState, NotAllowed, NotFound, TicketResult, _lock_ticket, _recheck, load_result
+from .service import InvalidState, NotFound, TicketResult, _require_role, _recheck_each
 
 OPEN = ("escalated", "evidence_pending", "verification_pending")
 POLICY_CLASSES = {"standard", "electronics", "perishable", "custom", "digital", "gift_card", "unknown"}
@@ -36,12 +36,6 @@ class PolicyChange:
     policy_version_id: int | None = None
     version: int | None = None
     rechecked: list[TicketResult] = field(default_factory=list)
-
-
-def _require_manager(conn, user_id: int) -> None:
-    role = conn.execute("SELECT role::text FROM app_users WHERE user_id = %s", (user_id,)).fetchone()
-    if role is None or role[0] != "manager":
-        raise NotAllowed("only managers can change policies")
 
 
 def validate_params(current: dict, new: dict) -> dict:
@@ -91,7 +85,7 @@ def save_policy_version(conn: psycopg.Connection, code: str, manager_user_id: in
     if len(body) < 20:
         raise ValueError("the policy text is too short")
     with conn.transaction():
-        _require_manager(conn, manager_user_id)
+        _require_role(conn, manager_user_id, ("manager",), "only managers can change policies")
         row = conn.execute("SELECT policy_id FROM policies WHERE code = %s FOR UPDATE", (code,)).fetchone()
         if row is None:
             raise NotFound(f"policy {code} does not exist")
@@ -125,7 +119,7 @@ def set_precedence(conn: psycopg.Connection, policy: str, over: str, scope: str,
     if resolution not in ("prefer", "escalate"):
         raise ValueError("resolution must be prefer or escalate")
     with conn.transaction():
-        _require_manager(conn, manager_user_id)
+        _require_role(conn, manager_user_id, ("manager",), "only managers can change policies")
         ids = dict(conn.execute("SELECT code, policy_id FROM policies WHERE code = ANY(%s)",
                                 ([policy, over],)).fetchall())
         if len(ids) != 2 or policy == over:
@@ -164,22 +158,4 @@ def recheck_open(conn: psycopg.Connection, codes: list[str], trigger: str, actor
             ORDER BY a.event_id DESC LIMIT 1) last
         WHERE t.status = ANY(%s::ticket_status[]) AND last.policy_codes && %s
         ORDER BY t.ticket_id""", (list(OPEN), codes))]
-    results = []
-    for ticket_id in due:
-        with conn.transaction():
-            ticket = _lock_ticket(conn, ticket_id)
-            if ticket["status"] in OPEN:
-                _recheck(conn, ticket, trigger, actor, now)
-        results.append(load_result(conn, ticket_id))
-    return results
-
-
-def conflicts(conn: psycopg.Connection) -> list[dict]:
-    """Active 'escalate' rules (unresolved conflicts) with the number of tickets waiting on each."""
-    return [dict(policy=r[0], over=r[1], scope=r[2], note=r[3], waiting=r[4]) for r in conn.execute("""
-        SELECT a.code, b.code, r.scope, r.note,
-               (SELECT count(*) FROM support_tickets t
-                WHERE t.status = 'escalated' AND t.escalation_code = 'POLICY_CONFLICT')
-        FROM policy_precedence r JOIN policies a ON a.policy_id = r.policy_id
-        JOIN policies b ON b.policy_id = r.over_policy_id
-        WHERE r.is_active AND r.resolution = 'escalate' ORDER BY r.precedence_id""")]
+    return _recheck_each(conn, due, OPEN, trigger, actor, now)

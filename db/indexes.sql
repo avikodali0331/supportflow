@@ -9,7 +9,7 @@
 --     ~25 MB and slow every insert for no reader.
 --   * orders (status), orders (purchased_at) alone: no page filters all orders by these; the
 --     customer's own orders are always reached through customer_id first.
---   * policy_embeddings: ~20 rows; an exact scan beats any vector index.
+--   * policy_embeddings: 10 rows (one per active policy); an exact scan beats any vector index.
 --   * ticket_embeddings (HNSW): similar-ticket search scans exactly. The generated history
 --     repeats wordings, and hundreds of identical vectors break the HNSW graph (recall@5 0.91
 --     at 1M orders, and some queries return too few rows). See docs/scale-report.md.
@@ -24,8 +24,8 @@ CREATE INDEX support_tickets_order ON support_tickets (order_id);
 -- Support tickets list (customer): WHERE customer_id = $1 ORDER BY created_at DESC.
 CREATE INDEX support_tickets_customer_recent ON support_tickets (customer_id, created_at DESC);
 
--- Escalation queue (agent): WHERE status = 'escalated' ORDER BY created_at.
--- Partial: escalated tickets are a small slice, so the index stays tiny.
+-- Escalation queue and its counts (agent): WHERE status = 'escalated'. Partial: escalated
+-- tickets are a small slice, so the index stays tiny and the queue sorts only those rows.
 CREATE INDEX support_tickets_escalated_queue ON support_tickets (created_at) WHERE status = 'escalated';
 
 -- Decision trace and ticket history: WHERE ticket_id = $1 ORDER BY created_at.

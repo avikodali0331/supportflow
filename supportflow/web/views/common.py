@@ -4,19 +4,34 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from datetime import datetime
 
 import psycopg
 from fastapi import Request
 from psycopg.rows import dict_row
 
 from supportflow.ai import summarize_ticket
-from supportflow.decisions import NotFound, SimulatedProvider, TicketResult, execute_refund
+from supportflow.decisions import InvalidState, NotFound, SimulatedProvider, TicketResult, execute_refund
 
 from .. import format as fmt
 from .. import queries as q
 
 log = logging.getLogger("supportflow.web")
 PROVIDER = SimulatedProvider()       # the demo's payment provider (always succeeds)
+
+
+def cursor(ts: datetime, row_id: int) -> str:
+    """The keyset cursor for the page after the row (`ts`, `row_id`): 'timestamp|id'."""
+    return f"{ts.isoformat()}|{row_id}"
+
+
+def keyset(after: str | None) -> tuple[datetime | None, int | None]:
+    """Parse a keyset cursor 'timestamp|id' from the URL; anything else means the first page."""
+    try:
+        ts, row_id = (after or "").split("|")
+        return datetime.fromisoformat(ts), int(row_id)
+    except ValueError:
+        return None, None
 
 
 def rows(conn: psycopg.Connection, sql: str, **params) -> list[dict]:
@@ -27,6 +42,12 @@ def rows(conn: psycopg.Connection, sql: str, **params) -> list[dict]:
 def one(conn: psycopg.Connection, sql: str, **params) -> dict | None:
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(sql, params).fetchone()
+
+
+def policy_params(conn: psycopg.Connection, code: str) -> dict:
+    """The active version's settings of one policy (pages quote the current numbers)."""
+    row = one(conn, q.ACTIVE_POLICY_PARAMS, code=code)
+    return row["params"] if row else {}
 
 
 @dataclass
@@ -64,16 +85,18 @@ class TicketView:
         """Customer replies and agent messages, in order."""
         return [n for n in self.notes if n["kind"] in ("customer_reply", "agent_message")]
 
-    @property
-    def requested_amount(self):
-        return sum((i["requested_amount"] for i in self.items), start=0) or None
 
-
-def load_ticket(conn: psycopg.Connection, ticket_id: int, *, customer_id: int | None = None) -> TicketView:
-    """A ticket with everything the pages show. With customer_id, someone else's ticket is NotFound."""
+def find_ticket(conn: psycopg.Connection, ticket_id: int, *, customer_id: int | None = None) -> dict:
+    """The ticket row. With customer_id, someone else's ticket is NotFound (not Forbidden)."""
     ticket = one(conn, q.TICKET, ticket_id=ticket_id)
     if ticket is None or (customer_id is not None and ticket["customer_id"] != customer_id):
         raise NotFound(f"ticket {ticket_id}")
+    return ticket
+
+
+def load_ticket(conn: psycopg.Connection, ticket_id: int, *, customer_id: int | None = None) -> TicketView:
+    """A ticket with everything the pages show."""
+    ticket = find_ticket(conn, ticket_id, customer_id=customer_id)
     view = TicketView(ticket, rows(conn, q.TICKET_ITEMS, ticket_id=ticket_id), rows(conn, q.TICKET_NOTES, ticket_id=ticket_id),
                       rows(conn, q.TICKET_EVIDENCE, ticket_id=ticket_id), rows(conn, q.TICKET_EVENTS, ticket_id=ticket_id),
                       rows(conn, q.TICKET_PAYOUTS, ticket_id=ticket_id))
@@ -135,15 +158,21 @@ def _trigger(trace: dict | None) -> str:
     return t or "update"
 
 
-def after_decision(request: Request, conn: psycopg.Connection, result: TicketResult) -> None:
-    """Pay an approved refund now (simulated provider), and brief agents on new escalations."""
+def pay_refund(conn: psycopg.Connection, result: TicketResult) -> None:
+    """Pay an approved refund now (simulated provider)."""
+    if result.refund_amount is None:
+        return
     try:
-        pending = conn.execute("SELECT 1 FROM refund_transactions WHERE ticket_id = %s AND status = 'pending'",
-                               (result.ticket_id,)).fetchone()
-        if pending:
-            execute_refund(conn, result.ticket_id, PROVIDER)
-    except Exception:                          # the payout row stays pending; a worker can retry
+        execute_refund(conn, result.ticket_id, PROVIDER)
+    except InvalidState:                       # already paid (an idempotent retry of the same request)
+        pass
+    except Exception:                          # the payout row stays pending (decisions.retry_refund)
         log.exception("payout for ticket %s failed", result.ticket_id)
+
+
+def after_decision(request: Request, conn: psycopg.Connection, result: TicketResult) -> None:
+    """Pay an approved refund, and brief agents on a new escalation."""
+    pay_refund(conn, result)
     llm = request.app.state.llm
     if result.status == "escalated" and llm is not None:
         try:

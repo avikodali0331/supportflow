@@ -26,9 +26,10 @@ from psycopg.types.json import Jsonb
 
 from supportflow import clock
 from supportflow.db import require_autocommit
-from supportflow.rules import Decision, Facts, RefundNotAllowed, Request, decide, resolve_by_agent
+from supportflow.rules import REMEDIES, Decision, Facts, RefundNotAllowed, Request, decide, resolve_by_agent
 
-from .facts import load_policies, lock_order, prior_tickets, user_for_customer, verification
+from .facts import (LATEST_ENGINE_DECISION_SQL, load_policies, lock_order, prior_tickets, user_for_customer,
+                    verification)
 
 WAITING = ("evidence_pending", "verification_pending")
 
@@ -98,6 +99,7 @@ def submit(conn: psycopg.Connection, req: NewRequest, *, now: datetime | None = 
     """Record a new request and decide it. Retrying with the same key returns the same ticket."""
     now = now or clock.now()
     require_autocommit(conn)
+    check_remedy(req.intent, req.remedy)
     # Keys are scoped to the customer, so one customer can never fetch another's ticket by key.
     key = f"{req.requester_customer_id}:{req.idempotency_key}"
     with conn.transaction():
@@ -207,14 +209,7 @@ def recheck_overdue(conn: psycopg.Connection, *, now: datetime | None = None) ->
         SELECT ticket_id FROM support_tickets
         WHERE status = 'verification_pending' AND respond_by <= %s
         ORDER BY respond_by""", (now,))]
-    results = []
-    for ticket_id in due:
-        with conn.transaction():
-            ticket = _lock_ticket(conn, ticket_id)
-            if ticket["status"] == "verification_pending":
-                _recheck(conn, ticket, "deadline_passed", None, now)
-        results.append(load_result(conn, ticket_id))
-    return results
+    return _recheck_each(conn, due, ("verification_pending",), "deadline_passed", None, now)
 
 
 # --------------------------------------------------------------------------- agent actions
@@ -232,14 +227,10 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
     now = now or clock.now()
     require_autocommit(conn)
     with conn.transaction():
-        role = conn.execute("SELECT role::text FROM app_users WHERE user_id = %s",
-                            (agent_user_id,)).fetchone()
-        if role is None or role[0] not in ("agent", "manager"):
-            raise NotAllowed("only agents and managers can decide tickets")
-        ticket = _lock_ticket(conn, ticket_id)
-        if ticket["status"] != "escalated":
-            raise InvalidState(f"ticket {ticket_id} is {ticket['status']}, not escalated")
-
+        _require_role(conn, agent_user_id, ("agent", "manager"), "only agents and managers can decide tickets")
+        ticket = _lock_escalated(conn, ticket_id)
+        if approve:
+            check_remedy(ticket["intent"], remedy)
         line_nos = tuple(r[0] for r in conn.execute(
             "SELECT line_no FROM ticket_items WHERE ticket_id = %s ORDER BY line_no", (ticket_id,)))
         order = lock_order(conn, ticket["order_id"]) if ticket["order_id"] else None
@@ -268,10 +259,7 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
         if internal_note:
             _note(conn, ticket_id, "agent_note", internal_note, agent_user_id, now)
         # Cite the policies of the engine decision the agent resolved, for audit filtering.
-        last = conn.execute("""
-            SELECT governing_policy_code, policy_codes, policy_version_ids FROM audit_events
-            WHERE ticket_id = %s AND actor_user_id IS NULL AND rule_trace ? 'checks'
-            ORDER BY event_id DESC LIMIT 1""", (ticket_id,)).fetchone()
+        last = conn.execute(LATEST_ENGINE_DECISION_SQL, {"ticket_id": ticket_id}).fetchone()
         _audit(conn, ticket_id, "agent_decision", now, actor=agent_user_id,
                governing=last[0] if last else None, policies=last[1] if last else [],
                versions=last[2] if last else [],
@@ -289,12 +277,9 @@ def request_info(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, m
     if not message:
         raise ValueError("write the question for the customer")
     with conn.transaction():
-        role = conn.execute("SELECT role::text FROM app_users WHERE user_id = %s", (agent_user_id,)).fetchone()
-        if role is None or role[0] not in ("agent", "manager"):
-            raise NotAllowed("only agents and managers can ask customers for information")
-        ticket = _lock_ticket(conn, ticket_id)
-        if ticket["status"] != "escalated":
-            raise InvalidState(f"ticket {ticket_id} is {ticket['status']}, not escalated")
+        _require_role(conn, agent_user_id, ("agent", "manager"),
+                      "only agents and managers can ask customers for information")
+        _lock_escalated(conn, ticket_id)
         _note(conn, ticket_id, "agent_message", message, agent_user_id, now)
         _audit(conn, ticket_id, "info_requested", now, actor=agent_user_id)
     return load_result(conn, ticket_id)
@@ -343,6 +328,14 @@ def load_result(conn: psycopg.Connection, ticket_id: int) -> TicketResult:
         explanations=tuple(t["reasons"].split("\n")) if t["reasons"] else ())
 
 
+def check_remedy(intent: str, remedy: str | None) -> None:
+    """Refuse a request type the engine doesn't know, or a remedy that type can't be granted."""
+    if intent not in REMEDIES:
+        raise ValueError(f"unknown request type {intent!r}")
+    if remedy is not None and remedy not in REMEDIES[intent]:
+        raise ValueError(f"a {intent.replace('_', ' ')} request can't be resolved with a {remedy}")
+
+
 # --------------------------------------------------------------------------- internals
 
 
@@ -358,6 +351,32 @@ def _lock_ticket(conn: psycopg.Connection, ticket_id: int) -> dict:
             SELECT ticket_id, customer_id, order_id, intent::text AS intent, status::text AS status,
                    remedy_requested::text AS remedy_requested, attested_unused, attested_packaging
             FROM support_tickets WHERE ticket_id = %s FOR UPDATE""", (ticket_id,)).fetchone()
+
+
+def _lock_escalated(conn: psycopg.Connection, ticket_id: int) -> dict:
+    ticket = _lock_ticket(conn, ticket_id)
+    if ticket["status"] != "escalated":
+        raise InvalidState(f"ticket {ticket_id} is {ticket['status']}, not escalated")
+    return ticket
+
+
+def _require_role(conn: psycopg.Connection, user_id: int, roles: tuple[str, ...], refusal: str) -> None:
+    role = conn.execute("SELECT role::text FROM app_users WHERE user_id = %s", (user_id,)).fetchone()
+    if role is None or role[0] not in roles:
+        raise NotAllowed(refusal)
+
+
+def _recheck_each(conn: psycopg.Connection, ticket_ids: list[int], statuses: tuple[str, ...], trigger: str,
+                 actor: int | None, now: datetime) -> list[TicketResult]:
+    """Re-check each ticket in its own transaction, if it is still in one of `statuses` once locked."""
+    results = []
+    for ticket_id in ticket_ids:
+        with conn.transaction():
+            ticket = _lock_ticket(conn, ticket_id)
+            if ticket["status"] in statuses:
+                _recheck(conn, ticket, trigger, actor, now)
+        results.append(load_result(conn, ticket_id))
+    return results
 
 
 def _recheck(conn: psycopg.Connection, ticket: dict, trigger: str, actor: int | None,
@@ -410,11 +429,12 @@ def _apply(conn: psycopg.Connection, ticket_id: int, decision: Decision, now: da
            reasons=list(decision.reason_codes), trace=decision.rule_trace())
 
 
-def _new_payout(conn, ticket_id: int, attempt: int, amount: Decimal, now: datetime) -> None:
-    conn.execute("""
+def _new_payout(conn, ticket_id: int, attempt: int, amount: Decimal, now: datetime) -> int:
+    """Queue a pending payout. Its key is what the payment provider deduplicates on."""
+    return conn.execute("""
         INSERT INTO refund_transactions (ticket_id, attempt, amount, status, idempotency_key, created_at)
-        VALUES (%s, %s, %s, 'pending', %s, %s)""",
-        (ticket_id, attempt, amount, f"refund:{ticket_id}:{attempt}", now))
+        VALUES (%s, %s, %s, 'pending', %s, %s) RETURNING transaction_id""",
+        (ticket_id, attempt, amount, f"refund:{ticket_id}:{attempt}", now)).fetchone()[0]
 
 
 def _insert_evidence(conn, ticket_id: int, files: tuple[EvidenceFile, ...], now: datetime) -> None:

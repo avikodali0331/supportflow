@@ -11,7 +11,7 @@ ticket_events,"Ticket, workspace, trace",,1.592,2.046,0.065,0.149,8,8,0,Index Sc
 queue,Agent queue,,2.31,3.34,0.293,0.473,7,204,0,Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket)
 queue_counts,Agent queue,,1.201,1.678,0.055,0.089,3,3,0,Index Scan support_tickets (support_tickets_escalated_queue)
 customer_history,Agent workspace,,1.934,3.732,0.114,0.208,1,17,0,Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent)
-latest_engine_decision,Agent workspace,,1.692,3.078,0.04,0.105,1,7,0,Index Scan audit_events (audit_events_ticket)
+latest_engine_decision,Agent decision,,1.692,3.078,0.04,0.105,1,7,0,Index Scan audit_events (audit_events_ticket)
 similar_tickets,Agent workspace,"exact pgvector scan, grouped by wording",23.044,25.36,24.742,0.933,4,4672,0,Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket)
 audit_log,Audit log,newest 25 decisions,2.197,3.032,0.211,0.32,26,98,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)
 audit_log_policy,Audit log,filtered to POL-09,3.095,3.944,0.669,0.387,26,409,0,Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey)

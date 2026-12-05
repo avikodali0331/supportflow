@@ -29,7 +29,7 @@
 | `queue` | Agent queue | 0.07 | 0.06 | 0.29 | 2.31 | 3.34 | Index Scan support_tickets (support_tickets_escalated_queue); Index Scan customers (customers_pkey); Index Scan audit_events (audit_events_ticket); Index Scan order_items (order_items_pkey); Index Scan products (products_pkey); Index Scan ticket_items (ticket_items_pkey); Index Scan ticket_notes (ticket_notes_ticket) |
 | `queue_counts` | Agent queue | 0.03 | 0.03 | 0.06 | 1.20 | 1.68 | Index Scan support_tickets (support_tickets_escalated_queue) |
 | `customer_history` | Agent workspace | 0.14 | 0.10 | 0.11 | 1.93 | 3.73 | Index Only Scan orders (orders_customer_recent); Index Scan support_tickets (support_tickets_customer_recent) |
-| `latest_engine_decision` | Agent workspace | 0.04 | 0.04 | 0.04 | 1.69 | 3.08 | Index Scan audit_events (audit_events_ticket) |
+| `latest_engine_decision` | Agent decision | 0.04 | 0.04 | 0.04 | 1.69 | 3.08 | Index Scan audit_events (audit_events_ticket) |
 | `similar_tickets` | Agent workspace | 0.66 | 1.79 | 24.7 | 23.0 | 25.4 | Index Scan ticket_embeddings (ticket_embeddings_pkey); Seq Scan ticket_embeddings; Seq Scan support_tickets; Index Scan support_tickets (support_tickets_ticket_id_order_id_key); Index Scan ticket_notes (ticket_notes_ticket) |
 | `audit_log` | Audit log | 0.24 | 0.15 | 0.21 | 2.20 | 3.03 | Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey) |
 | `audit_log_policy` | Audit log | 0.18 | 0.47 | 0.67 | 3.10 | 3.94 | Index Scan audit_events (audit_events_recent); Index Scan support_tickets (support_tickets_pkey); Index Scan app_users (app_users_pkey) |

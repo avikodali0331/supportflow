@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import psycopg
 
-from supportflow.config import BUSINESS_TZ
+from supportflow.db import set_time_zone
 
 COPY_CHUNK_ROWS = 200_000
 
@@ -24,8 +24,7 @@ IDENTITY_COLUMNS = {
 
 def connect(url: str) -> psycopg.Connection:
     conn = psycopg.connect(url)
-    # Loaded timestamps are Brazilian local time; let PostgreSQL convert them to UTC.
-    conn.execute(f"SET TIME ZONE '{BUSINESS_TZ}'")
+    set_time_zone(conn)      # loaded timestamps are São Paulo local time; PostgreSQL stores them as UTC
     return conn
 
 

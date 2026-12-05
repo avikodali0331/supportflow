@@ -1,8 +1,10 @@
-"""python -m supportflow.ai check | embed [--policies] [--tickets] [--limit N] | chat --customer ID
+"""python -m supportflow.ai check | embed [--policies] [--tickets] [--limit N] | chat --customer ID | copy --to-env NAME
 
   check   one tiny call to each configured model (needs GOOGLE_API_KEY in .env)
   embed   fill policy_embeddings / ticket_embeddings (resumable)
   chat    talk to the assistant in the terminal as a customer (writes real tickets)
+  copy    give another database (its URL in the named environment variable) the vectors already
+          computed here, matched by text, so it needs no Gemini calls
 """
 
 from __future__ import annotations
@@ -85,6 +87,13 @@ def main(argv: list[str] | None = None) -> int:
             for call in reply.tool_calls:
                 print(f"  [{call['name']}({call['args']})]")
             print(f"assistant> {reply.text}")
+            if reply.proposal:               # the terminal stands in for the chat page's button
+                print(f"  {reply.proposal}")
+                if input("confirm? [y/N] ").strip().lower() == "y":
+                    attest = reply.proposal.get("request_type") == "return" and \
+                        input("unused and in its original packaging? [y/N] ").strip().lower() == "y"
+                    done = agent.confirm(reply.message_id, item_unused=attest, original_packaging=attest)
+                    print(f"assistant> {done.text}")
     return 0
 
 

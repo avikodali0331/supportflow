@@ -11,7 +11,7 @@ not at all, so there is never a refund without a decided ticket and an audit ent
 | `submit` | customer (form or chat) | ticket (stored `open`, then decided), items, evidence, request text, `received` / `classified` / decision audit events, pending payout if approved |
 | `add_evidence` | the ticket's customer | evidence, then a re-check (`recheck` + decision events) |
 | `record_verification` | customer | email/phone verification, then a re-check of every ticket waiting for it |
-| `recheck_overdue` | scheduled job | re-checks tickets whose 7-day verification deadline passed; POL-05 sends them to an agent |
+| `recheck_overdue` | a periodic job (none is scheduled: the demo date never advances, so no deadline passes) | re-checks tickets whose 7-day verification deadline passed; POL-05 sends them to an agent |
 | `agent_decide` | agent or manager | resolves an escalated ticket: approve with a remedy, deny, or (questions) answer; agent note, `agent_decision` event |
 | `request_info` | agent or manager | asks the customer a question on an escalated ticket: `agent_message` note, `info_requested` event; the ticket stays escalated |
 | `customer_reply` | the ticket's customer | the customer's answer, as a `customer_reply` note |

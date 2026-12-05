@@ -302,6 +302,46 @@ A page costs about one round trip per query, so the pages with the most queries 
 decision trace, ticket) lose the most. This is the worst case: on the live site the app runs
 on Render in the same AWS region as Neon, where a round trip is a small fraction of this.
 
+### Under load (2026-12-04)
+
+Signed out, against the live site (Render free plan, 0.1 CPU), from our machine, 20 s per
+level, ms:
+
+| Concurrent requests | `/login` req/s | median | p95 | `/healthz` (runs `SELECT 1` on Neon) req/s | median | p95 |
+|---|---|---|---|---|---|---|
+| 1 | 16 | 59 | 78 | 16 | 50 | 143 |
+| 5 | 93 | 49 | 84 | 61 | 64 | 168 |
+| 10 | 104 | 97 | 132 | 64 | 109 | 235 |
+| 20 | 110 | 192 | 278 | 51 | 318 | 800 |
+| 40 | 112 | 393 | 498 | 68 | 564 | 905 |
+
+No request failed at any level. The app tops out at about 110 pages a second and `/healthz`
+at about 65, so past 5 to 10 concurrent requests extra load only adds queueing time. A single
+`/healthz` (two round trips to Neon) takes the same 50 ms as the static stylesheet, so the hop
+from Render to Neon is too small to see from here. The first request after the app slept took
+over 30 s (Render starting it).
+
+Signed in, read-only page mix (orders, ticket, request form, queue, workspace, audit log,
+trace, policies), with the app on our machine and the same 5-connection pool as Render:
+
+| Users | Pages/s | Median | p95 | Errors |
+|---|---|---|---|---|
+| 1 | 2.1 | 356 | 1,114 | 0 |
+| 5 | 14.2 | 183 | 897 | 0 |
+| 10 | 14.8 | 458 | 985 | 0 |
+| 20 | 10.9 | 917 | 4,290 | 0 |
+
+This one is limited by the network, not by Neon: each page makes 10 to 20 queries, each a
+~30 ms round trip from our machine, through 5 connections, which caps it near 15 pages a
+second. The server time of every query stays under 1 ms except the four listed above.
+
+A signed-in walk-through of every page and form also ran against Neon (minted session cookies,
+real Gemini): returns approved and paid, an expired return denied, a damage claim over R$ 500
+escalated, a claim without photos waiting and then decided by the upload, "Read my message"
+and the chat assistant answering from the database, an agent asking a question and then
+refunding, the audit search and decision trace, and the role and ownership checks (another
+customer's ticket is a 404, staff pages are a 403).
+
 ## Reproducing
 
 ```

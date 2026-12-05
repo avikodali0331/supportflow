@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import csrf_field %}
 {% block title %}Sign in{% endblock %}
 {% block main_class %}{% endblock %}
 {% block content %}
@@ -17,7 +18,7 @@
   <section class="box stack">
     <form class="card" method="post" action="/login">
       <h2>Sign in</h2>
-      <input type="hidden" name="csrf" value="{{ csrf }}">
+      {{ csrf_field(csrf) }}
       {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
       <label>Email <input type="email" name="email" id="email" value="{{ email }}" autocomplete="username" required></label>
       <label>Password <input type="password" name="password" autocomplete="current-password" required></label>

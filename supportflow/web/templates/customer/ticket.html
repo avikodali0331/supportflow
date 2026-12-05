@@ -27,7 +27,7 @@
         <p class="soft">Upload them below{% if t.respond_by %} by {{ t.respond_by | day }}{% endif %}. Your request is checked again as soon as they arrive.</p>
       {% elif t.status == "verification_pending" %}
         <h1>Confirm your email and phone to continue</h1>
-        <p class="soft">Refunds above R$ 1,000 need both confirmed (POL-05){% if t.respond_by %}. If they aren't confirmed by {{ t.respond_by | day }}, an agent will review the request{% endif %}.</p>
+        <p class="soft">Refunds above {{ pol05.high_value_threshold | money }} need both confirmed (POL-05){% if t.respond_by %}. If they aren't confirmed by {{ t.respond_by | day }}, an agent will review the request{% endif %}.</p>
       {% else %}
         <h1>A support agent is reviewing this</h1>
         <p class="soft">The store's rules couldn't settle it automatically, so a person will decide. You'll see the decision here.</p>

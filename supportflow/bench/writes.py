@@ -14,10 +14,10 @@ import statistics
 import threading
 import time
 
-from supportflow import clock, config, db
+from supportflow import clock, db
 from supportflow.decisions import NewRequest, submit
 
-from .run import percentile
+from .run import percentile, require_scratch_copy
 
 ELIGIBLE = """
 SELECT o.order_id, o.customer_id FROM orders o
@@ -46,8 +46,7 @@ def ask(conn, order_id: int, customer_id: int, key: str):
 
 
 def run(url: str, label: str, log=print) -> list[dict]:
-    if url == config.database_url() or not config.is_local_database(url):
-        raise SystemExit("the write benchmark commits tickets; point --url at a local benchmark copy")
+    require_scratch_copy(url)
     with db.connect(url) as conn:
         pool = conn.execute(ELIGIBLE, dict(now=clock.now(),
                                            n=SEQUENTIAL + RACES + PER_LEVEL * len(THREADS))).fetchall()

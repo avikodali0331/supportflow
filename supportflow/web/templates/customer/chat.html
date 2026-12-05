@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% from "macros.html" import csrf_field %}
+{% macro ticket_card(c) -%}
+<a class="ticket-link ticket-card" href="/tickets/{{ c.ticket_id }}"><span class="row between"><strong>Ticket T-{{ c.ticket_id }}</strong><span class="badge {{ c.css }}">{{ c.label }}</span></span><span class="small muted">Open the ticket for details and photos</span></a>
+{%- endmacro %}
 {% block title %}Support chat{% endblock %}
 {% block content %}
 <div class="split">
@@ -17,7 +20,14 @@
         {% endif %}
         {% for m in messages %}
         <div class="msg {{ 'customer' if m.sender == 'customer' else 'assistant' }}">{{ m.body }}
-          {% for c in m.cards %}<a class="ticket-link ticket-card" href="/tickets/{{ c.ticket_id }}"><span class="row between"><strong>Ticket T-{{ c.ticket_id }}</strong><span class="badge {{ c.css }}">{{ c.label }}</span></span><span class="small muted">Open the ticket for details and photos</span></a>{% endfor %}
+          {% for c in m.cards %}{{ ticket_card(c) }}{% endfor %}
+          {% if m.proposal %}{% set p = m.proposal %}<div class="proposal" data-message="{{ p.message_id }}"><strong>{{ p.title }}</strong>
+            <ul class="small soft">{% for d in p.details %}<li>{{ d }}</li>{% endfor %}</ul>
+            {% if p.ticket %}{{ ticket_card(p.ticket) }}{% else %}
+            {% if p.attest %}<label class="check small"><input type="checkbox" data-attest="item_unused"> <span>The item is unused.</span></label>
+            <label class="check small"><input type="checkbox" data-attest="original_packaging"> <span>It's in its original packaging.</span></label>{% endif %}
+            <button class="btn small" type="button" data-confirm>{{ p.button }}</button>{% endif %}
+          </div>{% endif %}
         </div>
         {% endfor %}
       </div>
@@ -35,7 +45,7 @@
       <div class="row between"><h2>Agent activity</h2></div>
       <p class="small muted">The tools the assistant called for this conversation, with what each returned.</p>
       <div class="stack" id="activity"></div>
-      <p class="small muted">The assistant chooses which tool to call. Refund decisions come from the store's policy rules, not the assistant.</p>
+      <p class="small muted">The assistant chooses which tool to call. It can only propose a request: nothing is sent until you press its button, and refund decisions come from the store's policy rules, not the assistant.</p>
     </div>
   </aside>
 </div>

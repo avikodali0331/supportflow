@@ -7,11 +7,12 @@ Models (override in .env; checked against Google's models and deprecations pages
 2026-12-01, the day gemini-2.5-flash was shut down):
   GEMINI_MODEL        gemini-3.8-flash       chat agent turns (tool calling)
   GEMINI_FAST_MODEL   gemini-3.5-flash-lite  intent reading, escalation summaries
-  GEMINI_EMBED_MODEL  gemini-embedding-2     768-dimension embeddings (schema: vector(768))
+  GEMINI_EMBED_MODEL  gemini-embedding-2     768-dimension embeddings (policies vector(768), tickets halfvec(768))
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -127,7 +128,10 @@ def log_call(ctx: CallContext, model: str, started: float, *, ok: bool, error: s
 
 class GeminiLLM:
     """google-genai implementation. Automatic function calling is off: the app runs every
-    tool itself, bound to the signed-in customer, and decides what the model may see."""
+    tool itself, bound to the signed-in customer, and decides what the model may see.
+
+    The SDK is imported inside the methods: it takes over a second to load, and the tests,
+    the benchmark and a web app without a key never need it."""
 
     def __init__(self, api_key: str | None = None, retries: int = 2):
         from google import genai
@@ -250,7 +254,6 @@ class FakeLLM:
     def embed(self, ctx: CallContext, texts: list[str], *, task: str) -> list[list[float]]:
         if self.fail:
             raise LLMError("fake failure")
-        import hashlib
         out = []
         for text in texts:
             v = [0.0] * EMBED_DIM

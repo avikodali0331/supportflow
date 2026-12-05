@@ -11,7 +11,7 @@ from fastapi.responses import RedirectResponse
 
 from supportflow.security import verify_password
 
-from ..deps import check_csrf, current_user, db, render
+from ..deps import User, check_csrf, current_user, db, render, safe_path
 
 router = APIRouter()
 
@@ -25,14 +25,16 @@ _failures: dict[str, deque] = defaultdict(deque)
 
 
 def _throttled(key: str) -> bool:
-    q, cutoff = _failures[key], time.monotonic() - WINDOW_SECONDS
-    while q and q[0] < cutoff:
-        q.popleft()
-    return len(q) >= MAX_FAILURES
-
-
-def _safe_next(target: str | None) -> str | None:
-    return target if target and target.startswith("/") and not target.startswith("//") else None
+    """Too many failed sign-ins from this address in the last WINDOW_SECONDS (per process)."""
+    failures = _failures.get(key)
+    if failures is None:
+        return False
+    cutoff = time.monotonic() - WINDOW_SECONDS
+    while failures and failures[0] < cutoff:
+        failures.popleft()
+    if not failures:
+        del _failures[key]
+    return len(failures) >= MAX_FAILURES
 
 
 @router.get("/login")
@@ -40,7 +42,7 @@ def login_page(request: Request, next: str | None = None):
     user = current_user(request)
     if user:
         return RedirectResponse(user.home, status_code=303)
-    return render(request, "login.html", demo=DEMO_ACCOUNTS, next=_safe_next(next), email="")
+    return render(request, "login.html", demo=DEMO_ACCOUNTS, next=safe_path(next), email="")
 
 
 @router.post("/login", dependencies=[Depends(check_csrf)])
@@ -53,12 +55,12 @@ def login(request: Request, email: str = Form(""), password: str = Form(""), nex
                           WHERE lower(email) = lower(%s) ORDER BY user_id LIMIT 1""", (email.strip(),)).fetchone()
     if row is None or not verify_password(password, row[4]):
         _failures[client].append(time.monotonic())
-        return render(request, "login.html", 401, demo=DEMO_ACCOUNTS, next=_safe_next(next), email=email,
+        return render(request, "login.html", 401, demo=DEMO_ACCOUNTS, next=safe_path(next), email=email,
                       error="That email and password don't match an account.")
+    user = User(*row[:4])
     request.session.clear()                       # new session on sign-in
-    request.session.update(user_id=row[0], role=row[1], name=row[2], customer_id=row[3])
-    home = {"customer": "/orders", "agent": "/agent/queue", "manager": "/manager/policies"}[row[1]]
-    return RedirectResponse(_safe_next(next) or home, status_code=303)
+    request.session.update(user_id=user.user_id, role=user.role, name=user.name, customer_id=user.customer_id)
+    return RedirectResponse(safe_path(next, user.home), status_code=303)
 
 
 @router.post("/logout", dependencies=[Depends(check_csrf)])

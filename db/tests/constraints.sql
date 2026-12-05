@@ -1,6 +1,6 @@
 -- Constraint tests: each block tries something the schema must refuse and fails loudly if
--- the database accepts it. Runs inside one transaction and rolls back, so it is safe to run
--- against any database that has schema.sql applied.
+-- the database accepts it. Runs inside one transaction and rolls back. The fixtures use fixed
+-- ids, so run it on an empty database with schema.sql (and indexes.sql) applied.
 --
 --   psql -v ON_ERROR_STOP=1 -f db/tests/constraints.sql
 

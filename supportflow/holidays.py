@@ -16,6 +16,18 @@ def black_friday(year: int) -> date:
     return thanksgiving(year) + timedelta(days=1)
 
 
-def in_holiday_period(day: date) -> bool:
-    """POL-08 period: Thanksgiving Day through December 31, inclusive."""
-    return thanksgiving(day.year) <= day <= date(day.year, 12, 31)
+def holiday_period(params: dict, year: int) -> tuple[date, date]:
+    """POL-08's period from its params, 'thanksgiving' or 'MM-DD' to 'MM-DD' (by default
+    Thanksgiving Day through December 31)."""
+    def parse(value: str) -> date:
+        if value == "thanksgiving":
+            return thanksgiving(year)
+        month, day = value.split("-")
+        return date(year, int(month), int(day))
+    return parse(params.get("period_start", "thanksgiving")), parse(params.get("period_end", "12-31"))
+
+
+def in_holiday_period(day: date, params: dict | None = None) -> bool:
+    """Whether `day` falls in POL-08's period, inclusive (`params`: POL-08's active params)."""
+    start, end = holiday_period(params or {}, day.year)
+    return start <= day <= end

@@ -89,16 +89,17 @@
         </fieldset>
       </div>
 
-      <div class="card" data-intents="return damage lost_shipment disputed_delivery">
+      {% macro intents_granting(code=None) %}{% for intent, allowed in remedies.items() if allowed and (code is none or code in allowed) %}{{ intent }} {% endfor %}{% endmacro %}
+      <div class="card" data-intents="{{ intents_granting() | trim }}">
         <fieldset>
           <legend>What would you like?</legend>
           <div class="choices">
             {% set total = lines | sum(attribute="price") %}
-            {% for code, label, help, intents in [
-              ("refund", "Refund", "Back to your original payment method. Shipping is not refunded.", "return damage lost_shipment disputed_delivery"),
-              ("replacement", "Replacement", "A new one shipped to the same address.", "damage"),
-              ("reshipment", "Send it again", "The order shipped again to the same address.", "lost_shipment disputed_delivery")] %}
-            <label class="choice" data-intents="{{ intents }}"><input type="radio" name="remedy" value="{{ code }}" {{ "checked" if form.remedy == code }}>
+            {% for code, label, help in [
+              ("refund", "Refund", "Back to your original payment method. Shipping is not refunded."),
+              ("replacement", "Replacement", "A new one shipped to the same address."),
+              ("reshipment", "Send it again", "The order shipped again to the same address.")] %}
+            <label class="choice" data-intents="{{ intents_granting(code) | trim }}"><input type="radio" name="remedy" value="{{ code }}" {{ "checked" if form.remedy == code }}>
               <span>{{ label }}{% if code == "refund" %} <span class="muted">up to {{ total | money }}</span>{% endif %}<small>{{ help }}</small></span></label>
             {% endfor %}
           </div>

@@ -1,9 +1,9 @@
 """Inputs and outputs of the rules engine.
 
 Everything here is a frozen value: the engine reads facts and policies and returns a
-decision, with no database, network or clock access. The decision service (a later
-component) loads the facts from PostgreSQL, calls `decide`, and writes the ticket, ticket
-items, refund and audit event in one transaction.
+decision, with no database, network or clock access. The decision service
+(`supportflow/decisions`) loads the facts from PostgreSQL, calls `decide`, and writes the
+ticket, ticket items, refund and audit event in one transaction.
 """
 
 from __future__ import annotations
@@ -17,6 +17,13 @@ from typing import Any, Literal
 
 Intent = Literal["order_status", "return", "damage", "lost_shipment", "disputed_delivery", "other"]
 Remedy = Literal["refund", "replacement", "reshipment"]
+
+# What each kind of request can be granted, the customer's default first. Questions get an answer.
+REMEDIES: dict[str, tuple[str, ...]] = {
+    "return": ("refund",), "damage": ("refund", "replacement"),
+    "lost_shipment": ("refund", "reshipment"), "disputed_delivery": ("refund", "reshipment"),
+    "order_status": (), "other": (),
+}
 
 # Reason codes the engine can emit. db/schema.sql's audit_known_reason_codes CHECK lists the
 # same set; tests/test_rules.py fails if the two drift apart.

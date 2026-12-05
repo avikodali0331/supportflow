@@ -16,8 +16,13 @@ def connect(url: str | None = None) -> psycopg.Connection:
     writes uncommitted and the order row locked.
     """
     conn = psycopg.connect(url or config.database_url(), autocommit=True)
-    conn.execute(f"SET TIME ZONE '{config.BUSINESS_TZ}'")
+    set_time_zone(conn)
     return conn
+
+
+def set_time_zone(conn: psycopg.Connection) -> None:
+    """Dates and timestamps in the business time zone (São Paulo), as every rule counts days there."""
+    conn.execute(f"SET TIME ZONE '{config.BUSINESS_TZ}'")
 
 
 def require_autocommit(conn: psycopg.Connection) -> None:

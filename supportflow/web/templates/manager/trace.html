@@ -75,6 +75,6 @@
     {% endfor %}
     <p class="small muted">The order row is locked (FOR UPDATE) for the whole decision, and a unique index on full refunds per order stops a second full refund even if two requests arrive at the same moment.</p>
   </div>
-  {% if user.role in ("agent", "manager") %}<p><a href="/agent/tickets/{{ t.ticket_id }}">Open in the ticket workspace</a></p>{% endif %}
+  <p><a href="/agent/tickets/{{ t.ticket_id }}">Open in the ticket workspace</a></p>
 </div>
 {% endblock %}

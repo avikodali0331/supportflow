@@ -140,7 +140,6 @@ table.data tr.clickable:hover td { background: #16294A; }
 /* code */
 pre.sql { margin: 0; background: var(--input); border: 1px solid var(--surface-2); border-radius: 10px; padding: 14px 16px;
   font-family: var(--mono); font-size: 12.5px; line-height: 1.55; color: var(--soft); overflow-x: auto; white-space: pre; }
-.steps { counter-reset: step; display: flex; flex-direction: column; gap: 16px; }
 .step-no { width: 30px; height: 30px; border-radius: 999px; background: var(--accent-bg); color: var(--accent);
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700; flex: 0 0 auto; }
 
@@ -152,6 +151,10 @@ pre.sql { margin: 0; background: var(--input); border: 1px solid var(--surface-2
 .msg.customer { align-self: flex-end; background: var(--accent-bg); border: 1px solid #23606A; }
 .msg.assistant { align-self: flex-start; background: var(--surface-2); }
 .msg .ticket-card { margin-top: 10px; display: block; }
+.proposal { white-space: normal; margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.proposal ul { margin: 0; padding-left: 18px; }
+.proposal .btn { align-self: flex-start; }
 .chat-form { border-top: 1px solid var(--line); padding: 14px 16px; display: flex; gap: 10px; }
 .chat-form textarea { min-height: 46px; height: 46px; }
 .typing { color: var(--muted); font-size: 14px; }

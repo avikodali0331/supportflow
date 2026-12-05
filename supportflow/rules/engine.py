@@ -25,7 +25,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from supportflow.clock import BUSINESS_ZONE
-from supportflow.holidays import thanksgiving
+from supportflow.holidays import holiday_period
 
 from .model import Check, Decision, Facts, Line, Order, PolicySet, PriorTicket
 
@@ -67,16 +67,6 @@ def long_date(day: date, today: date) -> str:
 
 def plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
-
-
-def holiday_period(params: dict, year: int) -> tuple[date, date]:
-    """POL-08's period from its params: 'thanksgiving' or 'MM-DD' to 'MM-DD'."""
-    def parse(value: str) -> date:
-        if value == "thanksgiving":
-            return thanksgiving(year)
-        month, day = value.split("-")
-        return date(year, int(month), int(day))
-    return parse(params.get("period_start", "thanksgiving")), parse(params.get("period_end", "12-31"))
 
 
 # --------------------------------------------------------------------------- decide

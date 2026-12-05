@@ -6,6 +6,7 @@ import hmac
 import secrets
 from dataclasses import dataclass
 from typing import Iterator
+from urllib.parse import urlsplit
 
 import psycopg
 from fastapi import Depends, HTTPException, Request
@@ -80,6 +81,17 @@ async def check_csrf(request: Request) -> None:
     expected = request.session.get("csrf")
     if not expected or not sent or not hmac.compare_digest(str(sent), expected):
         raise HTTPException(403, "Your session expired. Reload the page and try again.")
+
+
+def safe_path(target: str | None, default: str | None = None) -> str | None:
+    """`target` if it is a path on this site, else `default` (for redirects taken from a form or URL).
+
+    Rejects other hosts in every spelling a browser accepts: //host, /\\host, and absolute URLs.
+    """
+    if not target or not target.startswith("/") or "\\" in target:
+        return default
+    parts = urlsplit(target)
+    return default if parts.scheme or parts.netloc else target
 
 
 def flash(request: Request, message: str, kind: str = "ok") -> None:

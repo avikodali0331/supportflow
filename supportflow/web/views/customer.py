@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 import psycopg
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
@@ -11,14 +10,15 @@ from fastapi.responses import RedirectResponse
 
 from supportflow import clock
 from supportflow.ai import CallContext, fast_model, read_request
-from supportflow.decisions import (EvidenceFile, InvalidState, NewRequest, NotAllowed, add_evidence, customer_reply,
-                                   record_verification, submit)
+from supportflow.decisions import (EvidenceFile, InvalidState, NewRequest, NotAllowed, NotFound, add_evidence,
+                                   customer_reply, record_verification, submit)
 from supportflow.holidays import in_holiday_period
+from supportflow.rules import REMEDIES
 
-from .. import format as fmt
 from .. import queries as q
-from ..deps import User, check_csrf, db, flash, render, require
-from .common import after_decision, load_ticket, one, policies_for, rows, timeline
+from ..deps import User, check_csrf, db, flash, render, require, safe_path
+from .common import (after_decision, cursor, find_ticket, keyset, load_ticket, one, policies_for, policy_params, rows,
+                     timeline)
 
 router = APIRouter()
 CUSTOMER = require("customer")
@@ -26,29 +26,21 @@ CSRF = [Depends(check_csrf)]
 PAGE = 10
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic", "image/gif")
-REMEDIES = {"return": ["refund"], "damage": ["refund", "replacement"], "lost_shipment": ["refund", "reshipment"],
-            "disputed_delivery": ["refund", "reshipment"], "order_status": [], "other": []}
-
-
-def _cursor(after: str | None) -> tuple[datetime | None, int | None]:
-    try:
-        ts, oid = (after or "").split("|")
-        return datetime.fromisoformat(ts), int(oid)
-    except ValueError:
-        return None, None
+EVIDENCE_POLICY = {"damage": "POL-02", "disputed_delivery": "POL-10"}      # whose required_evidence applies
 
 
 @router.get("/orders")
 def orders(request: Request, after: str | None = None, user: User = CUSTOMER, conn: psycopg.Connection = Depends(db)):
-    before_ts, before_id = _cursor(after)
+    before_ts, before_id = keyset(after)
     found = rows(conn, q.CUSTOMER_ORDERS, customer_id=user.customer_id, before_ts=before_ts, before_id=before_id,
                  limit=PAGE + 1)
     more = len(found) > PAGE
     found = found[:PAGE]
-    nxt = f"{found[-1]['purchased_at'].isoformat()}|{found[-1]['order_id']}" if more else None
+    nxt = cursor(found[-1]["purchased_at"], found[-1]["order_id"]) if more else None
     return render(request, "customer/orders.html", orders=found, next_cursor=nxt, first_page=after is None,
                   tickets=rows(conn, q.CUSTOMER_TICKETS, customer_id=user.customer_id, limit=5),
-                  verification=one(conn, q.CUSTOMER_VERIFICATION, customer_id=user.customer_id))
+                  verification=one(conn, q.CUSTOMER_VERIFICATION, customer_id=user.customer_id),
+                  pol05=policy_params(conn, "POL-05"))
 
 
 @router.get("/tickets")
@@ -60,7 +52,6 @@ def tickets(request: Request, user: User = CUSTOMER, conn: psycopg.Connection = 
 
 
 def _order_or_404(conn, order_id: int, user: User) -> tuple[dict, list[dict]]:
-    from supportflow.decisions import NotFound
     order = one(conn, q.ORDER_FOR_CUSTOMER, order_id=order_id, customer_id=user.customer_id)
     if order is None:
         raise NotFound(f"order {order_id}")
@@ -69,9 +60,10 @@ def _order_or_404(conn, order_id: int, user: User) -> tuple[dict, list[dict]]:
 
 def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=None, status_code=200):
     classes = {line["policy_class"] for line in lines}
-    holiday = in_holiday_period(order["purchased_at"].astimezone(clock.BUSINESS_ZONE).date())
-    codes = policies_for(form.get("intent") or "other", classes, holiday)
     policies = {r["code"]: r for r in rows(conn, q.ACTIVE_POLICIES)}
+    bought = order["purchased_at"].astimezone(clock.BUSINESS_ZONE).date()
+    holiday = in_holiday_period(bought, policies["POL-08"]["params"] if "POL-08" in policies else None)
+    codes = policies_for(form.get("intent") or "other", classes, holiday)
     return render(request, "customer/request.html", status_code, order=order, lines=lines, form=form, reading=reading,
                   error=error, remedies=REMEDIES, policies=[policies[c] for c in codes if c in policies],
                   earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]))
@@ -81,7 +73,7 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
 def request_form(request: Request, order_id: int, type: str | None = None, user: User = CUSTOMER,
                  conn: psycopg.Connection = Depends(db)):
     order, lines = _order_or_404(conn, order_id, user)
-    intent = type if type in fmt.INTENTS else None
+    intent = type if type in REMEDIES else None
     form = {"intent": intent, "message": "", "lines": [l["line_no"] for l in lines], "remedy": "refund",
             "key": uuid.uuid4().hex}
     return _form_page(request, conn, order, lines, form=form)
@@ -111,7 +103,7 @@ def read_message(request: Request, order_id: int, message: str = Form(""), key: 
         request.session["readings"] = dict(list(saved.items())[-3:])
     if reading.source == "model" and reading.intent != "other":
         form["intent"] = reading.intent
-        if reading.remedy_requested in REMEDIES.get(reading.intent, []):
+        if reading.remedy_requested in REMEDIES.get(reading.intent, ()):
             form["remedy"] = reading.remedy_requested
         if reading.item_mentioned and len(lines) > 1:
             words = reading.item_mentioned.lower().split()
@@ -132,6 +124,14 @@ def _photo(upload: UploadFile | None, kind: str) -> EvidenceFile | None:
     return EvidenceFile(kind, upload.filename[:200], upload.content_type, size)
 
 
+def _photos(damage: UploadFile | None, packaging: UploadFile | None,
+            delivery: UploadFile | None) -> tuple[EvidenceFile, ...]:
+    """The photos a form sent, by the evidence kind each upload field stands for."""
+    found = (_photo(damage, "damage_photo"), _photo(packaging, "packaging_photo"),
+             _photo(delivery, "delivery_description"))
+    return tuple(e for e in found if e)
+
+
 @router.post("/orders/{order_id}/help", dependencies=CSRF)
 def send_request(request: Request, order_id: int, intent: str = Form(...), message: str = Form(""),
                  lines: list[int] = Form([]), remedy: str | None = Form(None), key: str = Form(...),
@@ -144,21 +144,22 @@ def send_request(request: Request, order_id: int, intent: str = Form(...), messa
     form = {"intent": intent, "message": message, "lines": lines, "remedy": remedy, "key": key,
             "attested_unused": attested_unused, "attested_packaging": attested_packaging, "accurate": accurate}
     error = None
-    if intent not in fmt.INTENTS:
+    if intent not in REMEDIES:
         error = "Choose what the request is about."
     elif not accurate:
         error = "Please confirm the description is accurate."
     elif intent in ("return", "damage") and not lines:
         error = "Choose at least one item."
+    elif not set(lines) <= {line["line_no"] for line in order_lines}:
+        error = "Choose items from this order."
     try:
-        evidence = tuple(e for e in (_photo(damage_photo, "damage_photo"), _photo(packaging_photo, "packaging_photo"),
-                                     _photo(delivery_photo, "delivery_description")) if e)
+        evidence = _photos(damage_photo, packaging_photo, delivery_photo)
     except ValueError as exc:
         error, evidence = str(exc), ()
     if error:
         return _form_page(request, conn, order, order_lines, form=form, error=error, status_code=422)
 
-    allowed = REMEDIES.get(intent, [])
+    allowed = REMEDIES[intent]
     reading = request.session.get("readings", {}).get(key[:64])
     result = submit(conn, NewRequest(
         requester_customer_id=user.customer_id, order_id=order_id, intent=intent,
@@ -183,25 +184,25 @@ def ticket_page(request: Request, ticket_id: int, user: User = CUSTOMER, conn: p
     view = load_ticket(conn, ticket_id, customer_id=user.customer_id)
     return render(request, "customer/ticket.html", v=view, t=view.ticket, history=timeline(view),
                   verification=one(conn, q.CUSTOMER_VERIFICATION, customer_id=user.customer_id),
-                  required=_missing_evidence(view))
+                  pol05=policy_params(conn, "POL-05"), required=_missing_evidence(conn, view))
 
 
-def _missing_evidence(view) -> list[str]:
-    if view.ticket["status"] != "evidence_pending":
+def _missing_evidence(conn: psycopg.Connection, view) -> list[str]:
+    """Evidence the ticket still needs, as the active POL-02 (damage) or POL-10 (disputed delivery) asks."""
+    code = EVIDENCE_POLICY.get(view.ticket["intent"])
+    if view.ticket["status"] != "evidence_pending" or code is None:
         return []
     have = {e["kind"] for e in view.evidence}
-    need = ["damage_photo", "packaging_photo"] if view.ticket["intent"] == "damage" else ["delivery_description"]
-    return [k for k in need if k not in have]
+    return [k for k in policy_params(conn, code).get("required_evidence", []) if k not in have]
 
 
 @router.post("/tickets/{ticket_id}/evidence", dependencies=CSRF)
 def upload_evidence(request: Request, ticket_id: int, damage_photo: UploadFile | None = File(None),
                     packaging_photo: UploadFile | None = File(None), delivery_photo: UploadFile | None = File(None),
                     user: User = CUSTOMER, conn: psycopg.Connection = Depends(db)):
-    load_ticket(conn, ticket_id, customer_id=user.customer_id)
+    find_ticket(conn, ticket_id, customer_id=user.customer_id)
     try:
-        files = tuple(e for e in (_photo(damage_photo, "damage_photo"), _photo(packaging_photo, "packaging_photo"),
-                                  _photo(delivery_photo, "delivery_description")) if e)
+        files = _photos(damage_photo, packaging_photo, delivery_photo)
         if not files:
             raise ValueError("Choose a photo to upload.")
         result = add_evidence(conn, ticket_id, user.customer_id, files)
@@ -228,9 +229,13 @@ def reply(request: Request, ticket_id: int, text: str = Form(""), user: User = C
 def verify(request: Request, what: str = Form(...), back: str = Form("/orders"), user: User = CUSTOMER,
            conn: psycopg.Connection = Depends(db)):
     """Demo stand-in for the email link / SMS code: marks email or phone as confirmed now."""
+    back = safe_path(back, "/orders")
+    if what not in ("email", "phone"):
+        flash(request, "Choose email or phone to confirm.", "bad")
+        return RedirectResponse(back, status_code=303)
     results = record_verification(conn, user.customer_id, email=what == "email", phone=what == "phone")
     for result in results:
         after_decision(request, conn, result)
     flash(request, ("Phone" if what == "phone" else "Email") + " confirmed."
           + (f" {len(results)} waiting request{'s were' if len(results) != 1 else ' was'} checked again." if results else ""))
-    return RedirectResponse(back if back.startswith("/") and not back.startswith("//") else "/orders", status_code=303)
+    return RedirectResponse(back, status_code=303)

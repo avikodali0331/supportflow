@@ -15,17 +15,10 @@ import psycopg
 
 from supportflow import clock
 from supportflow.ai.embeddings import SIMILAR_TICKETS_SQL
-from supportflow.decisions.facts import LOCK_ORDER_SQL, ORDER_LINES_SQL
+from supportflow.decisions.facts import (LATEST_ENGINE_DECISION_SQL, LOCK_ORDER_SQL, ORDER_LINES_SQL,
+                                         PRIOR_TICKETS_SQL)
 from supportflow.web import queries as q
 from supportflow.web.views.manager import DECISIONS
-
-PRIOR_TICKETS_SQL = """
-SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
-       t.created_at, t.refund_kind::text AS refund_kind, t.refund_amount, t.decided_at,
-       array(SELECT ti.line_no FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS lines
-FROM support_tickets t
-WHERE t.order_id = %(order_id)s AND t.ticket_id IS DISTINCT FROM %(exclude)s::integer
-ORDER BY t.created_at, t.ticket_id"""
 
 # The audit log with OFFSET instead of a keyset cursor: not used by the app, measured to
 # show why the app pages by cursor.
@@ -71,8 +64,8 @@ CASES: list[Case] = [
     Case("queue_counts", "Agent queue", q.QUEUE_COUNTS, lambda c: {}),
     Case("customer_history", "Agent workspace", q.CUSTOMER_HISTORY,
          lambda c: dict(customer_id=c["heavy_customer"], ticket_id=c["busy_ticket"])),
-    Case("latest_engine_decision", "Agent workspace", q.LATEST_ENGINE_DECISION,
-         lambda c: dict(ticket_id=c["busy_ticket"])),
+    Case("latest_engine_decision", "Agent decision", LATEST_ENGINE_DECISION_SQL,
+         lambda c: dict(ticket_id=c["busy_ticket"]), "the policies an agent's decision cites"),
     Case("similar_tickets", "Agent workspace", SIMILAR_TICKETS_SQL,
          lambda c: dict(ticket_id=c["embedded_ticket"], k=4), "exact pgvector scan, grouped by wording"),
     # manager
@@ -94,9 +87,9 @@ CASES: list[Case] = [
     Case("policy_history", "Policies", q.POLICY_HISTORY, lambda c: dict(code="POL-01"),
          "decision count per version"),
     # decision service
-    Case("lock_order", "Every decision", LOCK_ORDER_SQL.replace("%s", "%(order_id)s"),
+    Case("lock_order", "Every decision", LOCK_ORDER_SQL,
          lambda c: dict(order_id=c["busy_order"]), "SELECT ... FOR UPDATE", lock=True),
-    Case("order_lines_facts", "Every decision", ORDER_LINES_SQL.replace("%s", "%(order_id)s"),
+    Case("order_lines_facts", "Every decision", ORDER_LINES_SQL,
          lambda c: dict(order_id=c["busy_order"])),
     Case("prior_tickets", "Every decision", PRIOR_TICKETS_SQL,
          lambda c: dict(order_id=c["busy_order"], exclude=None)),
@@ -119,8 +112,6 @@ def pick(conn: psycopg.Connection) -> dict:
            ORDER BY count(*) DESC, order_id LIMIT 1""")
     ctx["busy_ticket"] = one("""SELECT ticket_id FROM audit_events GROUP BY ticket_id
                                 ORDER BY count(*) DESC, ticket_id LIMIT 1""")[0]
-    ctx["escalated_ticket"] = (one("SELECT min(ticket_id) FROM support_tickets WHERE status = 'escalated'")[0]
-                               or ctx["busy_ticket"])
     row = one("SELECT min(ticket_id) FROM ticket_embeddings")
     ctx["embedded_ticket"] = row[0] if row else None
     decisions = one("SELECT count(*) FROM audit_events WHERE action = ANY(%s)", DECISIONS)[0]

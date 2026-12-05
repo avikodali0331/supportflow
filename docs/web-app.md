@@ -23,7 +23,7 @@ from when the database was built.
 | `views/common.py` | Loading a ticket with its notes, evidence, events and payouts; the ticket timeline; paying an approved refund |
 | `views/auth.py` | Sign in, sign out |
 | `views/customer.py` | Orders, request form, ticket, evidence upload, reply, verification |
-| `views/chat.py` | Chat page and its JSON endpoint |
+| `views/chat.py` | Chat page, its JSON endpoints (`/chat/messages`, and `/chat/confirm` for the proposal button) and the proposal cards |
 | `views/agent.py` | Escalation queue, ticket workspace, decisions |
 | `views/manager.py` | Policies, precedence, audit log, decision trace |
 | `templates/`, `static/` | One template per mockup screen; `app.css` uses the mockups' colours |
@@ -35,7 +35,7 @@ from when the database was built.
 | all | `/login` | Main | Throttled: 10 failed attempts per 15 minutes per IP |
 | customer | `/orders` | Orders | Keyset pagination, 10 per page, each order's latest ticket |
 | customer | `/orders/{id}/help` | Request | "Read my message" asks Gemini to fill in the form; the customer can change anything before sending |
-| customer | `/chat` | Question | Chat assistant; the side panel shows each tool call and the SQL it ran |
+| customer | `/chat` | Question | Chat assistant. Requests and handoffs appear as cards built from the database, sent only when the customer presses the button; the side panel shows each tool call with its arguments and result |
 | customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, photo upload while evidence is pending, reply to an agent |
 | agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason |
 | agent | `/agent/tickets/{id}` | Workspace | Order facts, customer history, rule checks, AI summary, similar past tickets (pgvector), decision form |
@@ -57,7 +57,7 @@ transaction with its audit event.
 | Verification button | `record_verification`, then a re-check of tickets waiting for it |
 | Customer reply | `customer_reply` (a note on the ticket) |
 | Agent: ask the customer | `request_info`: an `agent_message` note and an `info_requested` event; the ticket stays escalated |
-| Agent: refund, replacement, reshipment, answer, deny | `agent_decide` with the agent's note (required) |
+| Agent: refund, replacement, reshipment, answer, deny | `agent_decide` with the reason shown to the customer (required) and an internal note (optional); only the remedies the request type allows are offered, and the service refuses any other |
 | Manager: save version | `save_policy_version`: deactivates the old version, inserts the new one, re-checks open tickets that cited the policy, then re-embeds the policy text |
 | Manager: precedence | `set_precedence`: records which policy wins (or keeps sending to agents) and re-checks waiting tickets |
 
@@ -94,7 +94,8 @@ provider. A failed payout stays on the ticket for a retry; it never undoes the a
 Step by step in `docs/deployment.md`.
 
 `render.yaml` describes the service:
-- start command `uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT --proxy-headers`
+- start command `uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'`
+  (Render's proxy sets the client address the sign-in throttle counts)
 - health check `/healthz`, which runs `SELECT 1`; it answers GET and HEAD
 - `SUPPORTFLOW_ENV=production` and a generated `SUPPORTFLOW_SECRET_KEY`
 

@@ -33,8 +33,8 @@ the policies.
 | Web app | Render free web service | Free, named in the course handout. 512 MB RAM / 0.1 CPU, sleeps after 15 idle minutes, so nothing heavy runs in-process (embeddings come from the Gemini API). |
 | LLM | Gemini API (`google-genai`) | Chat agent, intent extraction, summaries and `gemini-embedding-2` embeddings (768 dimensions). |
 
-Neon uses two branches: `main` (production) and `dev` (testing). Benchmarks run with the
-compute size pinned so autoscaling does not distort timings.
+Benchmarks run on local PostgreSQL copies at each scale. The hosted Neon database is only
+measured read-only, never changed (see `docs/scale-report.md`).
 
 ## 1. Database (PostgreSQL + pgvector)
 
@@ -43,7 +43,7 @@ compute size pinned so autoscaling does not distort timings.
 | Commerce | `customers`, `orders` (primary, 1M+), `order_items`, `products`, `categories` | Integer surrogate keys, narrow rows. Olist hex IDs kept only for the real rows. `categories.policy_class` drives POL-06 / POL-09. |
 | Identity | `app_users`, `customer_verification` | Customers and staff (agent, manager) with roles; seeded demo logins. |
 | Support | `conversations`, `messages`, `support_tickets`, `ticket_evidence` | Long text lives in its own tables so large tables stay narrow; evidence is metadata only. |
-| Refunds | `refund_items`, `refund_transactions` | Approval is separate from execution; unique idempotency key stops duplicate retries. |
+| Refunds | `ticket_items`, `refund_transactions` | Approved amount per line; approval is separate from payment, and a unique idempotency key per attempt stops duplicate payouts. |
 | Policy | `policies`, `policy_versions`, `policy_precedence` | Windows and limits are data, so a manager's edit changes engine behavior. |
 | Vectors | `policy_embeddings`, `ticket_embeddings` | `vector(768)` for policies, `halfvec(768)` for tickets; exact search (no HNSW, see `docs/scale-report.md`). |
 | Audit | `audit_events` | Append-only: policy versions, reason codes, rule trace (JSONB), actor. |
@@ -60,7 +60,7 @@ amount CHECK constraints, row locks (`FOR UPDATE`) during decisions, append-only
 2. **Category mapping**: hand-curated CSV assigning each Olist category a policy class (standard, electronics, perishable, custom, digital, gift_card, unknown).
 3. **Synthetic commerce**: customers with power-law repeat ordering, Zipf product popularity, hour/weekday/holiday purchase timing, empirical delivery lags, late and lost shipments.
 4. **Support history**: generated requests are decided by the real rules engine, so the audit log is consistent with policy.
-5. **Demo seeder**: ~20 demo customers, each with every scenario order dated relative to load time, plus "reset my demo".
+5. **Demo seeder**: 20 demo customers, each with every scenario order (19) dated relative to the demo date.
 6. **Embeddings**: after the build, `python -m supportflow.ai embed` fills the vector tables (resumable; see `docs/ai-layer.md`).
 7. **Load**: `COPY`, build indexes after loading, `ANALYZE`; logs load time and per-table data/index size.
 
@@ -77,17 +77,18 @@ build day.
 
 ## 4. Decision service
 
-Gathers facts with one SQL query (the SQL and its timing are kept for the trace page), runs
-the engine, then writes ticket status, refund rows, refund transaction and audit event in a
-single transaction. Re-evaluates tickets when verification completes, evidence arrives or a
-policy version changes.
+Locks the order, loads the facts with a few indexed queries (the order and its lines are
+shown on the trace page), runs the engine, then writes the ticket, its items, the pending
+refund payout and the audit event in a single transaction. Re-evaluates waiting tickets when
+verification completes, evidence arrives or a policy version or precedence rule changes.
+Details in `docs/decision-service.md`.
 
 ## 5. AI layer (Gemini)
 
 Details in `docs/ai-layer.md`.
 
 - **Intent reading**: structured output validated by a Pydantic schema (intent, order, item, remedy, confidence); orders the customer doesn't own are dropped.
-- **Chat assistant**: tools (`find_my_orders`, `get_order`, `search_policies`, `submit_request`, `my_tickets`, `talk_to_agent`) run by the server, conversation stored in Postgres, every call logged in `llm_calls`.
+- **Chat assistant**: tools (`find_my_orders`, `get_order`, `search_policies`, `submit_request`, `my_tickets`, `talk_to_agent`) run by the server; requests and handoffs are only proposed until the customer presses the card's button; every reply the model writes is fact-checked against the tool results; conversation stored in Postgres, every call logged in `llm_calls`.
 - **Identity** always comes from the server session; no tool takes a customer ID.
 - **Explanations**: once a request is submitted, the reply is written by the server from the engine's explanations, never by the model.
 - **Retrieval**: pgvector similarity for policies and similar past tickets.
@@ -117,14 +118,16 @@ the duplicate-refund race and concurrent decisions.
 ## 8. Testing
 
 - Rules engine: table-driven pytest cases, including every scenario in the audit-log mockup.
-- Integration tests against the Neon `dev` branch.
-- AI evaluation: labelled messages scoring intent accuracy and tool choice.
+- Decision service, web app, AI layer (with a fake model) and benchmark: pytest against a
+  throwaway local `supportflow_test` database built from the real schema.
+- Schema constraints: `db/tests/constraints.sql` tries each thing the database must refuse.
+- Live Gemini checks: opt-in (`SUPPORTFLOW_LIVE_AI=1`), a few free-tier calls.
 
 ## 9. Deployment and operations
 
 `render.yaml`, environment variables (`DATABASE_URL`, `GOOGLE_API_KEY`, `SUPPORTFLOW_SECRET_KEY`,
-`SUPPORTFLOW_ENV=production`), a `/healthz` endpoint that runs `SELECT 1`, numbered SQL migrations, an uptime
-pinger during class testing, and a timed full load into Neon.
+`SUPPORTFLOW_ENV=production`), a `/healthz` endpoint that runs `SELECT 1`, and a timed full load
+into Neon (see `docs/deployment.md`).
 
 ## 10. Deliverables
 

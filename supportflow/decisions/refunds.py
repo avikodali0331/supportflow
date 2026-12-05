@@ -29,7 +29,7 @@ from psycopg.types.json import Jsonb
 from supportflow import clock
 from supportflow.db import require_autocommit
 
-from .service import InvalidState, NotFound
+from .service import InvalidState, NotFound, _new_payout
 
 
 @dataclass(frozen=True)
@@ -110,19 +110,8 @@ def retry_refund(conn: psycopg.Connection, ticket_id: int, *, now: datetime | No
             ORDER BY attempt DESC LIMIT 1""", (ticket_id,)).fetchone()
         if last is None or last[1] != "failed":
             raise InvalidState("only a failed payout can be retried")
-        attempt = last[0] + 1
-        transaction_id = conn.execute("""
-            INSERT INTO refund_transactions (ticket_id, attempt, amount, status, idempotency_key, created_at)
-            VALUES (%s, %s, %s, 'pending', %s, %s) RETURNING transaction_id""",
-            (ticket_id, attempt, ticket[0], f"refund:{ticket_id}:{attempt}", now)).fetchone()[0]
+        transaction_id = _new_payout(conn, ticket_id, last[0] + 1, ticket[0], now)
     return get_payout(conn, transaction_id)
-
-
-def pending_refunds(conn: psycopg.Connection, limit: int = 100) -> list[int]:
-    """Tickets with a payout waiting, oldest first (for a worker loop)."""
-    return [r[0] for r in conn.execute("""
-        SELECT ticket_id FROM refund_transactions WHERE status = 'pending'
-        ORDER BY created_at LIMIT %s""", (limit,))]
 
 
 def get_payout(conn: psycopg.Connection, transaction_id: int) -> Payout:

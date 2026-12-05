@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 
 from supportflow import clock
@@ -51,13 +51,6 @@ def day(value) -> str:
         return ""
     d = _local(value).date() if isinstance(value, datetime) else value
     return f"{d:%B} {d.day}" + ("" if d.year == clock.today().year else f", {d.year}")
-
-
-def short_day(value) -> str:
-    if value is None:
-        return ""
-    d = _local(value).date() if isinstance(value, datetime) else value
-    return f"{d:%b} {d.day}"
 
 
 def when(ts: datetime | None) -> str:
@@ -129,13 +122,8 @@ def order_state(o: dict) -> tuple[str, str, str]:
 
 
 def install(env) -> None:
-    env.filters.update(money=money, day=day, short_day=short_day, when=when, clock_time=clock_time,
+    env.filters.update(money=money, day=day, when=when, clock_time=clock_time,
                        days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
                        remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
                        status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c))
-    env.globals.update(ticket_badge=ticket_badge, order_state=order_state, INTENTS=INTENTS,
-                       INTENT_PHRASE=INTENT_PHRASE, ESCALATIONS=ESCALATIONS)
-
-
-def isoday(d: date) -> str:
-    return d.isoformat()
+    env.globals.update(ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE)

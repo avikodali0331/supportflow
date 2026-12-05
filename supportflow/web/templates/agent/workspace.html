@@ -79,18 +79,13 @@
       {{ csrf_field(csrf) }}
       <h2>Your decision</h2>
       <fieldset class="stack">
-        {% set options = {
-          "return": [("refund", "Refund " ~ (refundable | money))],
-          "damage": [("refund", "Refund " ~ (refundable | money)), ("replacement", "Send a replacement")],
-          "lost_shipment": [("reshipment", "Reship the order"), ("refund", "Refund " ~ (refundable | money))],
-          "disputed_delivery": [("reshipment", "Reship the order"), ("refund", "Refund " ~ (refundable | money))],
-          "order_status": [("answer", "Answer the question")], "other": [("answer", "Answer the question")],
-        }[t.intent] %}
+        {% set labels = {"answer": "Answer the question", "refund": "Refund " ~ (refundable | money),
+                         "replacement": "Send a replacement", "reshipment": "Reship the order"} %}
         <label class="choice"><input type="radio" name="action" value="ask" required><span>Ask customer for more information<small>The ticket stays in the queue</small></span></label>
-        {% for value, label in options %}
-        <label class="choice"><input type="radio" name="action" value="{{ value }}"><span>{{ label }}</span></label>
+        {% for value in remedies or ["answer"] %}
+        <label class="choice"><input type="radio" name="action" value="{{ value }}"><span>{{ labels[value] }}</span></label>
         {% endfor %}
-        {% if t.intent not in ("order_status", "other") %}
+        {% if remedies %}
         <label class="choice"><input type="radio" name="action" value="deny"><span>Deny</span></label>
         {% endif %}
       </fieldset>

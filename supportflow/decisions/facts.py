@@ -38,15 +38,31 @@ def load_policies(conn: psycopg.Connection) -> PolicySet:
 # The order facts every decision starts from (shown on the manager's decision trace page).
 LOCK_ORDER_SQL = """SELECT order_id, customer_id, status::text AS status, purchased_at, shipped_at,
        delivered_at, last_tracking_at, estimated_delivery_date
-FROM orders WHERE order_id = %s FOR UPDATE"""
+FROM orders WHERE order_id = %(order_id)s FOR UPDATE"""
 
 ORDER_LINES_SQL = """SELECT oi.line_no, p.name, oi.price, oi.freight, c.name_en,
        coalesce(c.policy_class::text, 'unknown') AS policy_class
 FROM order_items oi
 JOIN products p USING (product_id)
 LEFT JOIN categories c USING (category_id)
-WHERE oi.order_id = %s
+WHERE oi.order_id = %(order_id)s
 ORDER BY oi.line_no"""
+
+
+# Earlier tickets on the order, with the lines each covered (POL-04, POL-06).
+PRIOR_TICKETS_SQL = """SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status,
+       t.outcome::text AS outcome, t.created_at, t.refund_kind::text AS refund_kind,
+       t.refund_amount, t.decided_at,
+       array(SELECT ti.line_no FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS lines
+FROM support_tickets t
+WHERE t.order_id = %(order_id)s AND t.ticket_id IS DISTINCT FROM %(exclude)s::integer
+ORDER BY t.created_at, t.ticket_id"""
+
+# The rules engine's latest decision on a ticket (agent decisions cite its policies).
+LATEST_ENGINE_DECISION_SQL = """SELECT governing_policy_code, policy_codes, policy_version_ids
+FROM audit_events
+WHERE ticket_id = %(ticket_id)s AND actor_user_id IS NULL AND rule_trace ? 'checks'
+ORDER BY event_id DESC LIMIT 1"""
 
 
 def lock_order(conn: psycopg.Connection, order_id: int) -> Order | None:
@@ -57,10 +73,10 @@ def lock_order(conn: psycopg.Connection, order_id: int) -> Order | None:
     unique index on full refunds is the backstop if a writer ever skips the lock.
     """
     with conn.cursor(row_factory=dict_row) as cur:
-        row = cur.execute(LOCK_ORDER_SQL, (order_id,)).fetchone()
+        row = cur.execute(LOCK_ORDER_SQL, {"order_id": order_id}).fetchone()
         if row is None:
             return None
-        lines = cur.execute(ORDER_LINES_SQL, (order_id,)).fetchall()
+        lines = cur.execute(ORDER_LINES_SQL, {"order_id": order_id}).fetchall()
     return Order(**row, lines=tuple(
         Line(r["line_no"], r["name"], r["price"], r["freight"], r["name_en"], r["policy_class"])
         for r in lines))
@@ -70,15 +86,7 @@ def prior_tickets(conn: psycopg.Connection, order_id: int, exclude_ticket: int |
                   ) -> tuple[PriorTicket, ...]:
     """Earlier tickets on the order, with the lines each approved refund covered."""
     with conn.cursor(row_factory=dict_row) as cur:
-        rows = cur.execute("""
-            SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status,
-                   t.outcome::text AS outcome, t.created_at, t.refund_kind::text AS refund_kind,
-                   t.refund_amount, t.decided_at,
-                   array(SELECT ti.line_no FROM ticket_items ti
-                         WHERE ti.ticket_id = t.ticket_id) AS lines
-            FROM support_tickets t
-            WHERE t.order_id = %s AND t.ticket_id IS DISTINCT FROM %s::integer
-            ORDER BY t.created_at, t.ticket_id""", (order_id, exclude_ticket)).fetchall()
+        rows = cur.execute(PRIOR_TICKETS_SQL, {"order_id": order_id, "exclude": exclude_ticket}).fetchall()
     return tuple(PriorTicket(
         r["ticket_id"], r["intent"], r["status"], r["outcome"], r["created_at"], r["refund_kind"],
         r["refund_amount"], frozenset(r["lines"]) if r["refund_kind"] else frozenset(),

@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import psycopg
+from itsdangerous import TimestampSigner
 
 from supportflow import config, db
 
@@ -195,7 +196,7 @@ class Bench:
     def candidates(self, conn, cases: list[Case]) -> list[dict]:
         """Create each candidate for real (an index built in the same transaction can be invisible
         to it), measure, then drop it and restore whatever it replaced."""
-        self.guard_writes()
+        require_scratch_copy(self.url)
         rows = []
         for name, stmt, replaces, _purpose in CANDIDATES:
             index = stmt.split()[2]
@@ -220,13 +221,13 @@ class Bench:
         conn.execute("ANALYZE")
         return rows
 
-    # ------------------------------------------------------------------ guards
-    def guard_writes(self) -> None:
-        if self.url == config.database_url():
-            raise SystemExit("refusing to change the app's own database (DATABASE_URL); "
-                             "point --url at a benchmark copy")
-        if not config.is_local_database(self.url):
-            raise SystemExit("writes and candidate indexes only run on a local database")
+
+def require_scratch_copy(url: str) -> None:
+    """Writes and candidate indexes change the database: only a local copy, never the app's own."""
+    if url == config.database_url():
+        raise SystemExit("refusing to change the app's own database (DATABASE_URL); point --url at a benchmark copy")
+    if not config.is_local_database(url):
+        raise SystemExit("writes and candidate indexes only run on a local database")
 
 
 def summarize(plan: dict) -> dict:
@@ -260,7 +261,6 @@ def mb(n: int) -> float:
 
 def session_cookie(secret: str, session: dict) -> str:
     """The signed cookie Starlette's SessionMiddleware would set for this session."""
-    from itsdangerous import TimestampSigner
     data = base64.b64encode(json.dumps(session).encode("utf-8"))
     return TimestampSigner(secret).sign(data).decode("utf-8")
 

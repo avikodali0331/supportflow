@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from supportflow import db
 from supportflow.web.app import create_app
+from supportflow.web.views.common import cursor
 
 from .cases import pick
 from .run import percentile, session_cookie
@@ -38,7 +39,7 @@ def run(url: str, label: str, ctx: dict | None = None, log=print) -> list[dict]:
 
     agent = dict(user_id=staff["agent"], role="agent", name="Benchmark agent", customer_id=None, csrf="x")
     manager = dict(user_id=staff["manager"], role="manager", name="Benchmark manager", customer_id=None, csrf="x")
-    after = quote(f"{ctx['deep_cursor'][0].isoformat()}|{ctx['deep_cursor'][1]}")
+    after = quote(cursor(*ctx["deep_cursor"]))
     pages = [
         ("My orders", "/orders", customer(ctx["heavy_customer"])),
         ("My tickets", "/tickets", customer(ctx["ticket_customer"])),

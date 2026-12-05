@@ -138,6 +138,23 @@ QUEUE_COUNTS = """
 SELECT escalation_code, count(*) FROM support_tickets WHERE status = 'escalated' GROUP BY 1 ORDER BY 2 DESC
 """
 
+TICKET_HAS_EMBEDDING = """
+SELECT 1 FROM ticket_embeddings WHERE ticket_id = %(ticket_id)s AND model = %(model)s
+"""
+
+INSERT_TICKET_EMBEDDING = """
+INSERT INTO ticket_embeddings (ticket_id, model, embedding) VALUES (%(ticket_id)s, %(model)s, %(embedding)s::halfvec)
+ON CONFLICT (ticket_id) DO NOTHING
+"""
+
+# How each similar past ticket (supportflow.ai.embeddings.SIMILAR_TICKETS_SQL) was decided.
+SIMILAR_TICKET_DETAILS = """
+SELECT t.ticket_id, t.decided_by IS NOT NULL AS by_agent, t.remedy_granted::text AS remedy,
+       (SELECT split_part(body, E'\\n', 1) FROM ticket_notes n WHERE n.ticket_id = t.ticket_id
+          AND n.kind = 'customer_facing_reason' ORDER BY note_id DESC LIMIT 1) AS reason
+FROM support_tickets t WHERE t.ticket_id = ANY(%(ids)s)
+"""
+
 CUSTOMER_HISTORY = """
 SELECT (SELECT count(*) FROM orders WHERE customer_id = %(customer_id)s) AS orders,
        (SELECT count(*) FROM support_tickets WHERE customer_id = %(customer_id)s
@@ -148,13 +165,6 @@ SELECT (SELECT count(*) FROM orders WHERE customer_id = %(customer_id)s) AS orde
           AND intent = 'disputed_delivery' AND ticket_id <> %(ticket_id)s) AS disputes,
        (SELECT count(*) FROM support_tickets WHERE customer_id = %(customer_id)s
           AND ticket_id <> %(ticket_id)s) AS tickets
-"""
-
-LATEST_ENGINE_DECISION = """
-SELECT event_id, created_at, action, governing_policy_code, policy_codes, policy_version_ids, reason_codes, rule_trace
-FROM audit_events
-WHERE ticket_id = %(ticket_id)s AND actor_user_id IS NULL AND rule_trace ? 'checks'
-ORDER BY event_id DESC LIMIT 1
 """
 
 POLICY_VERSIONS_BY_ID = """
@@ -180,6 +190,15 @@ SELECT v.version, v.is_active, v.created_at, v.params, u.display_name AS created
           AND a.policy_version_ids @> ARRAY[v.policy_version_id]) AS decisions
 FROM policy_versions v JOIN policies p USING (policy_id) LEFT JOIN app_users u ON u.user_id = v.created_by
 WHERE p.code = %(code)s ORDER BY v.version DESC
+"""
+
+ACTIVE_POLICY_PARAMS = """
+SELECT v.params FROM policy_versions v JOIN policies p USING (policy_id) WHERE p.code = %(code)s AND v.is_active
+"""
+
+CONFLICT_WAITING = """
+SELECT ticket_id FROM support_tickets
+WHERE status = 'escalated' AND escalation_code = 'POLICY_CONFLICT' ORDER BY ticket_id
 """
 
 PRECEDENCE = """
@@ -219,16 +238,16 @@ LIMIT %(limit)s
 AUDIT_SUMMARY = """
 SELECT count(*) FILTER (WHERE action IN ('auto_approve', 'auto_deny', 'auto_answer')) AS by_rules,
        count(*) FILTER (WHERE action = 'agent_decision') AS by_agents,
-       count(*) FILTER (WHERE action = 'escalate') AS escalations,
        count(*) FILTER (WHERE created_at >= %(since)s AND action IN ('auto_approve', 'auto_deny', 'auto_answer',
                                                                       'agent_decision')) AS last_7_days
 FROM audit_events
 """
 
-POLICY_SEARCH_SQL = """SELECT p.code, p.title, 1 - (e.embedding <=> $1) AS similarity
-FROM policy_embeddings e
-JOIN policy_versions v USING (policy_version_id)
-JOIN policies p USING (policy_id)
-WHERE v.is_active AND e.model = $2
-ORDER BY e.embedding <=> $1
-LIMIT 3;"""
+# --------------------------------------------------------------------------- chat
+
+CHAT_MESSAGES = """
+SELECT m.message_id, m.sender, m.body, m.tool_calls, m.created_at
+FROM messages m JOIN conversations c USING (conversation_id)
+WHERE m.conversation_id = %(conversation_id)s AND c.customer_id = %(customer_id)s
+ORDER BY m.created_at, m.message_id
+"""

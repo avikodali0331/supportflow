@@ -12,20 +12,23 @@ form themselves (intent 'other', no order).
 from __future__ import annotations
 
 import json
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import BaseModel, Field, ValidationError
 
-from .llm import LLM, CallContext, LLMError, Turn, fast_model
+from supportflow import clock
+from supportflow.decisions import load_result
+from supportflow.rules import Intent, Remedy
 
-Intent = Literal["order_status", "return", "damage", "lost_shipment", "disputed_delivery", "other"]
+from .grounding import build_evidence, unsupported_claims
+from .llm import LLM, CallContext, LLMError, Turn, fast_model
 
 
 class Reading(BaseModel):
     intent: Intent = "other"
     order_id: int | None = None
     item_mentioned: str | None = None
-    remedy_requested: Literal["refund", "replacement", "reshipment"] | None = None
+    remedy_requested: Remedy | None = None
     confidence: float = Field(0.0, ge=0, le=1)
     source: Literal["model", "fallback"] = "model"
 
@@ -33,11 +36,10 @@ class Reading(BaseModel):
 READING_SCHEMA = {
     "type": "object",
     "properties": {
-        "intent": {"type": "string", "enum": ["order_status", "return", "damage", "lost_shipment",
-                                              "disputed_delivery", "other"]},
+        "intent": {"type": "string", "enum": list(get_args(Intent))},
         "order_id": {"type": ["integer", "null"], "description": "One of the listed order IDs, or null"},
         "item_mentioned": {"type": ["string", "null"]},
-        "remedy_requested": {"type": ["string", "null"], "enum": ["refund", "replacement", "reshipment", None]},
+        "remedy_requested": {"type": ["string", "null"], "enum": [*get_args(Remedy), None]},
         "confidence": {"type": "number", "minimum": 0, "maximum": 1},
     },
     "required": ["intent", "order_id", "confidence"],
@@ -67,6 +69,12 @@ def read_request(llm: LLM, ctx: CallContext, message: str, orders: list[dict]) -
         return Reading(source="fallback")
     if reading.order_id not in owned:
         reading.order_id = None        # never trust an order the customer doesn't own
+    # The form says "this reads as a return about the <item>": the item must be named in the
+    # message or be one of the customer's products, not something the model made up.
+    known = " ".join([message, *(i for o in orders for i in o["items"])]).lower()
+    item = (reading.item_mentioned or "").lower()
+    if item and item not in known and not any(w in known for w in item.split() if len(w) > 2):
+        reading.item_mentioned = None
     return reading
 
 
@@ -88,14 +96,16 @@ def escalation_summary(llm: LLM, ctx: CallContext, *, customer_text: str, intent
         text = llm.generate(ctx, model=fast_model(), system=SUMMARY_SYSTEM, turns=[Turn("user", facts)]).text.strip()
     except LLMError:
         return fallback
-    return text[:600] if text else fallback
+    # Agents act on this brief: a number, date or policy code the facts don't contain, or a
+    # verdict on the request, and the template is used instead.
+    if not text or unsupported_claims(text, build_evidence([], [facts], clock.now().date())):
+        return fallback
+    return text[:600]
 
 
 def summarize_ticket(conn, llm: LLM, ticket_id: int) -> str | None:
     """Write an `ai_summary` note on an escalated ticket (once). Returns the summary, or None
     if the ticket isn't escalated or already has one."""
-    from supportflow import clock
-    from supportflow.decisions import load_result
     row = conn.execute("""
         SELECT t.status::text, t.intent::text, t.order_id, t.escalation_code,
                (SELECT body FROM ticket_notes WHERE ticket_id = t.ticket_id AND kind = 'customer_request'

@@ -62,7 +62,7 @@
       {% set pc = verification.phone_confirmed_at if verification else None %}
       <div class="kv"><span>Email</span><span>{{ "Verified" if ev else "Not verified" }}</span></div>
       <div class="kv"><span>Phone</span><span>{{ "Confirmed" if pc else "Not confirmed" }}</span></div>
-      <p class="small muted">Refunds above R$ 1,000 need both confirmed (POL-05).</p>
+      <p class="small muted">Refunds above {{ pol05.high_value_threshold | money }} need both confirmed (POL-05).</p>
       {% if not ev or not pc %}
       <form method="post" action="/account/verify" class="row">
         {{ csrf_field(csrf) }}
