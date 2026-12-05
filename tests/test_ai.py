@@ -459,3 +459,13 @@ def test_copy_embeddings_restores_vectors_by_text(conn):
     done = copy_embeddings(conn, conn)      # the first ticket's identical text still has a vector
     assert conn.execute(vector, (second,)).fetchone()[0] == conn.execute(vector, (first,)).fetchone()[0]
     assert done["policies"] == done["policy_versions"] and done["tickets"] >= 2
+
+
+@pytest.mark.parametrize("pasted", ['"AIzaTestKey"', "AIzaTestKey\n", "  'AIzaTestKey' "])
+def test_gemini_key_survives_a_dashboard_paste(monkeypatch, pasted):
+    """Quotes or a trailing newline from a hosting dashboard would make Google reject the key."""
+    genai = pytest.importorskip("google.genai")
+    from supportflow.ai import GeminiLLM
+    monkeypatch.setenv("GOOGLE_API_KEY", pasted)
+    monkeypatch.setattr(genai, "Client", lambda api_key: api_key)
+    assert GeminiLLM().client == "AIzaTestKey"

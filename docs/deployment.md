@@ -69,6 +69,20 @@ Checked on 2026-12-01: `/healthz` answers `ok` (GET and HEAD); signed-out pages 
 `/login` over https; the session cookie is `Secure`, `HttpOnly`, `SameSite=Lax`; static files
 and the 404 page work; the security headers are present.
 
+**If the assistant says it isn't available** ("Read my message" can't fill the form, or the
+chat gives its fallback reply), the site is working but Gemini refused the call. Every call
+is logged with its error, so the hosted database says why:
+
+```sql
+SELECT call_id, purpose, ok, left(error, 120) FROM llm_calls ORDER BY call_id DESC LIMIT 5;
+```
+
+`API key not valid` means the `GOOGLE_API_KEY` set in Render's **Environment** tab isn't
+the working key. Paste the same key as in the local `.env` (`python -m supportflow.ai check`
+confirms that one works) and save; Render restarts the service with it. The app strips
+quotes and stray whitespace from the key. A `429` means the free tier's rate limit; the
+app retries, then falls back.
+
 ## Redeploying
 
 - Code: push to `main`; Render rebuilds and restarts automatically.

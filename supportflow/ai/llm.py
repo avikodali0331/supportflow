@@ -136,6 +136,8 @@ class GeminiLLM:
     def __init__(self, api_key: str | None = None, retries: int = 2):
         from google import genai
         key = api_key or os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        # A key pasted into a hosting dashboard often brings quotes or a trailing newline.
+        key = (key or "").strip().strip("\"'").strip()
         if not key:
             raise LLMError("GOOGLE_API_KEY is not set")
         self.client = genai.Client(api_key=key)

@@ -25,6 +25,8 @@
           <strong>SupportFlow assistant</strong>
           {% if reading.source == "model" and reading.intent != "other" %}
           <p>This reads as {{ INTENT_PHRASE[reading.intent] }}{% if reading.item_mentioned %} about the {{ reading.item_mentioned }}{% endif %}{% if reading.remedy_requested %}, asking for a {{ reading.remedy_requested }}{% endif %}. I've filled that in below. Not right? Change it before sending.</p>
+          {% elif reading.source == "fallback" %}
+          <p>The assistant isn't available right now, so I couldn't read your message. Please choose the request type below; the store's rules decide it the same way.</p>
           {% else %}
           <p>I couldn't tell what kind of request this is. Please choose below.</p>
           {% endif %}

@@ -177,6 +177,20 @@ def test_read_my_message_prefills_the_form(client, conn):
     assert re.search(r'value="damage"\s+checked', page) and re.search(r'value="replacement"\s+checked', page)
 
 
+@pytest.mark.parametrize("reply, says", [
+    (None, "The assistant isn't available right now"),                   # the model call failed
+    ('{"intent": "other", "order_id": null, "confidence": 0.4}', "I couldn't tell what kind of request"),
+])
+def test_read_my_message_says_why_it_could_not_fill_the_form(client, conn, reply, says):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "damage_electronics_day14", cid)
+    login(client, conn, uid)
+    client.app.state.llm = FakeLLM([Reply(reply)] if reply else [], fail=reply is None)
+    page = post(client, f"/orders/{oid}/help/read", {"message": "my headphones arrived damaged", "key": "r2"},
+                page=f"/orders/{oid}/help").text
+    assert says in page
+
+
 def test_chat_proposes_and_the_customer_presses_submit(client, conn):
     cid, uid = customer_user(conn)
     oid = order(conn, "return_in_window", cid)
