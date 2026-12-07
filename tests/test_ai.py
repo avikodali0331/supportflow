@@ -15,9 +15,11 @@ import pytest
 from supportflow.ai import (EMBED_DIM, CallContext, ChatAgent, FakeLLM, Reply, ToolCall, embed_policies,
                             embed_tickets, escalation_summary, fake_json, read_request, search_policies,
                             similar_tickets, summarize_ticket, copy_embeddings)
-from supportflow.ai.agent import (CONFIRMED, FALLBACK_TEXT, PROPOSAL_TEXT, UNAVAILABLE, UNVERIFIED_TEXT,
-                                  decision_message, proposal_ticket, spell_dates)
+from supportflow.ai.agent import (CONFIRMED, FALLBACK_TEXT, PROPOSAL_TEXT, TOOL_ARGS, TOOLS, UNAVAILABLE,
+                                  UNVERIFIED_TEXT, ChatAgent as Agent, decision_message, proposal_ticket, spell_dates)
 from supportflow.ai.grounding import build_evidence, unsupported_claims
+from supportflow.ai.llm import json_schema
+from supportflow.ai.reading import READING_SCHEMA, Reading
 from supportflow.decisions import submit
 
 from .helpers import customer, order, request
@@ -45,6 +47,18 @@ def test_reading_returns_a_validated_request():
     r = read_request(llm, CallContext("intent"), "my headphones arrived cracked", ORDERS)
     assert (r.intent, r.order_id, r.remedy_requested, r.source) == ("damage", 101, "refund", "model")
     assert "101" in llm.seen[0]["system"] and llm.seen[0]["json_schema"]["required"][0] == "intent"
+
+
+def test_reading_schema_comes_from_the_pydantic_model():
+    """One source of truth: the schema the model is given is generated from the class that
+    validates its reply, without the fields the app sets itself."""
+    assert READING_SCHEMA == json_schema(Reading)
+    assert set(READING_SCHEMA["properties"]) == set(Reading.model_fields) - {"source"}
+    assert READING_SCHEMA["required"] == ["intent", "order_id", "confidence"]
+    assert "title" not in json.dumps(READING_SCHEMA)
+    reply = fake_json({"intent": "return", "order_id": 101, "confidence": 0.9, "source": "fallback"})
+    assert read_request(FakeLLM([reply]), CallContext("intent"), "return it", ORDERS).source == "model"
+    assert read_request(FakeLLM([Reply("not json")]), CallContext("intent"), "x", ORDERS) == Reading.fallback()
 
 
 def test_reading_drops_an_order_the_customer_does_not_own():
@@ -275,6 +289,34 @@ def test_malformed_tool_arguments_come_back_as_errors(conn, name, args):
     assert conn.execute("SELECT count(*) FROM support_tickets WHERE customer_id = %s", (cid,)).fetchone()[0] == 0
 
 
+def test_tool_schemas_come_from_the_argument_models():
+    """Each tool's description and schema are generated from the model that validates its calls."""
+    assert [t.name for t in TOOLS] == list(TOOL_ARGS)
+    for tool in TOOLS:
+        args = TOOL_ARGS[tool.name]
+        assert tool.parameters == json_schema(args) and tool.parameters["additionalProperties"] is False
+        assert tool.description and tool.description == " ".join(args.__doc__.split())
+        assert callable(getattr(Agent, f"tool_{tool.name}"))
+    assert "title" not in json.dumps([t.parameters for t in TOOLS])
+
+
+def test_tool_arguments_are_validated_with_guidance_the_model_can_use(conn):
+    cid = customer(conn)
+    oid = order(conn, "return_in_window", cid)
+    bot = agent(conn, FakeLLM(), cid)
+    bot.conversation_id = bot._conversation(None, NOW)
+    # Gemini sends numbers as floats: a whole one is the integer it means.
+    assert bot.run_tool(ToolCall("get_order", {"order_id": float(oid)}))["order_id"] == oid
+    assert "fractional part" in bot.run_tool(ToolCall("get_order", {"order_id": oid + 0.5}))["error"]
+    status = bot.run_tool(ToolCall("submit_request", {"order_id": oid, "request_type": "order_status"}))
+    assert "answer it from get_order" in status["error"] and bot.proposal is None
+    wrong = bot.run_tool(ToolCall("submit_request", {"order_id": oid, "request_type": "return", "remedy": "reshipment"}))
+    assert "reshipment isn't one of the outcomes for return requests" in wrong["error"]
+    extra = bot.run_tool(ToolCall("find_my_orders", {"customer_id": 1}))
+    assert extra["error"] == "bad arguments: customer_id: Extra inputs are not permitted"
+    assert "less than or equal to 10" in bot.run_tool(ToolCall("find_my_orders", {"limit": 50}))["error"]
+
+
 def test_second_turn_sends_the_stored_history(conn):
     cid = customer(conn)
     llm = FakeLLM([Reply("Which order is it about?"), Reply("Thanks, let me look.")])
@@ -320,6 +362,8 @@ EVIDENCE = build_evidence(
     "Order 109929 has shipped but hasn't been delivered yet. Once it is delivered, you have thirty days.",
     "Ticket 40213:\n- Order: 108535\n- Status: resolved\n- Outcome: approved",
     "O pedido 109929 foi enviado e ainda não foi entregue.",
+    "We can't confirm whether this item is eligible for return, so an agent will check.",
+    "The system cannot confirm if mystery gift boxes are eligible for return.",
 ])
 def test_fact_check_accepts_what_the_evidence_shows(text):
     assert unsupported_claims(text, EVIDENCE) == []
@@ -332,6 +376,11 @@ def test_fact_check_accepts_what_the_evidence_shows(text):
     ("It cost R$ 1,299.00.", ["1,299.00"]),
     ("Your ticket T-40250 is open.", ["40250"]),
     ("You qualify, so it will be refunded.", ["qualify", "will be refunded"]),
+    ("Check whether it qualifies; it will be refunded.", ["will be refunded"]),
+    ("It's unclear whether you qualify, but you are eligible.", ["eligible"]),
+    ("Whether or not you like it, the long story short is you are eligible.", ["eligible"]),
+    ("If the box is sealed you qualify.", ["qualify"]),
+    ("We checked, and if it is sealed you are eligible.", ["eligible"]),
     ("Você é elegível e será reembolsado.", ["elegível", "será reembolsad"]),
     ("Order 109929 was delivered.", ["109929 delivered"]),
     ("Order 108674 hasn't been delivered.", ["108674 not delivered"]),

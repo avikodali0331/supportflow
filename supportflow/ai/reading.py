@@ -12,38 +12,37 @@ form themselves (intent 'other', no order).
 from __future__ import annotations
 
 import json
-from typing import Literal, get_args
+from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
+from pydantic.json_schema import SkipJsonSchema
 
 from supportflow import clock
 from supportflow.decisions import load_result
 from supportflow.rules import Intent, Remedy
 
 from .grounding import build_evidence, unsupported_claims
-from .llm import LLM, CallContext, LLMError, Turn, fast_model
+from .llm import LLM, CallContext, LLMError, Turn, fast_model, json_schema
 
 
 class Reading(BaseModel):
-    intent: Intent = "other"
-    order_id: int | None = None
+    """What the model reads from a message. The same class gives the model its JSON schema
+    (READING_SCHEMA) and validates the reply, so the two can't drift apart."""
+    intent: Intent
+    order_id: int | None = Field(description="One of the listed order IDs, or null")
     item_mentioned: str | None = None
     remedy_requested: Remedy | None = None
-    confidence: float = Field(0.0, ge=0, le=1)
-    source: Literal["model", "fallback"] = "model"
+    confidence: float = Field(ge=0, le=1)
+    # Set by the app, not asked of the model.
+    source: SkipJsonSchema[Literal["model", "fallback"]] = "model"
+
+    @classmethod
+    def fallback(cls) -> Reading:
+        """No reading: the customer fills in the form themselves."""
+        return cls(intent="other", order_id=None, confidence=0.0, source="fallback")
 
 
-READING_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "intent": {"type": "string", "enum": list(get_args(Intent))},
-        "order_id": {"type": ["integer", "null"], "description": "One of the listed order IDs, or null"},
-        "item_mentioned": {"type": ["string", "null"]},
-        "remedy_requested": {"type": ["string", "null"], "enum": [*get_args(Remedy), None]},
-        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
-    },
-    "required": ["intent", "order_id", "confidence"],
-}
+READING_SCHEMA = json_schema(Reading)
 
 READING_SYSTEM = """You label customer support messages for an online store. You never decide anything.
 Return JSON only. Intents:
@@ -64,9 +63,10 @@ def read_request(llm: LLM, ctx: CallContext, message: str, orders: list[dict]) -
     try:
         reply = llm.generate(ctx, model=fast_model(), system=f"{READING_SYSTEM}\n\nCustomer's orders:\n{listing or '(none)'}",
                              turns=[Turn("user", message)], json_schema=READING_SCHEMA)
-        reading = Reading.model_validate(json.loads(reply.text))
-    except (LLMError, ValueError, ValidationError):
-        return Reading(source="fallback")
+        reading = Reading.model_validate_json(reply.text)
+    except (LLMError, ValidationError):
+        return Reading.fallback()
+    reading.source = "model"           # whatever the reply said about itself
     if reading.order_id not in owned:
         reading.order_id = None        # never trust an order the customer doesn't own
     # The form says "this reads as a return about the <item>": the item must be named in the

@@ -330,17 +330,25 @@ def test_agent_queue_workspace_and_decision(client, conn):
 
     post(client, f"/agent/tickets/{tid}/decide", {"action": "approve", "message": "Sure"}, page=f"/agent/tickets/{tid}")
     assert conn.execute("SELECT status FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone()[0] == "escalated"
-    post(client, f"/agent/tickets/{tid}/decide", {"action": "ask", "message": "Which entrance?"}, page=f"/agent/tickets/{tid}")
-    assert "Which entrance?" in client.get(f"/agent/tickets/{tid}").text
+    post(client, f"/agent/tickets/{tid}/decide", {"action": "ask", "message": "Which entrance?",
+                                                   "note": "Lobby cameras may help"}, page=f"/agent/tickets/{tid}")
+    page = client.get(f"/agent/tickets/{tid}").text
+    assert "Which entrance?" in page and "Lobby cameras may help" in page
+    post(client, f"/agent/tickets/{tid}/decide", {"action": "replacement", "message": "x"}, page=f"/agent/tickets/{tid}")
+    assert "A replacement isn&#39;t one of the outcomes for disputed delivery requests" in client.get(
+        f"/agent/tickets/{tid}").text
     r = post(client, f"/agent/tickets/{tid}/decide", {"action": "reshipment", "message": "We'll send it again.",
                                                        "note": "Carrier trace opened"}, page=f"/agent/tickets/{tid}")
     assert r.headers["location"] == "/agent/queue"
     assert conn.execute("SELECT status, outcome, remedy_granted FROM support_tickets WHERE ticket_id = %s",
                         (tid,)).fetchone() == ("resolved", "approved", "reshipment")
+    post(client, f"/agent/tickets/{tid}/decide", {"action": "deny", "message": "No"}, page=f"/agent/tickets/{tid}")
+    assert f"T-{tid} is already decided, so nothing was changed" in client.get(f"/agent/tickets/{tid}").text
 
     login(client, conn, uid)
     page = client.get(f"/tickets/{tid}").text
-    assert "We'll send your order again" in page and "Which entrance?" in page and "Carrier trace opened" not in page
+    assert "We'll send your order again" in page and "Which entrance?" in page
+    assert "Carrier trace opened" not in page and "Lobby cameras" not in page
 
 
 def test_audit_log_and_trace(client, conn):

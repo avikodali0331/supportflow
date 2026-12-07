@@ -78,6 +78,11 @@ DECISION = re.compile(
     r"\b(eligible|ineligible|qualif(?:y|ies|ied)|guarantee[ds]?|will (?:be|get|receive) (?:approved|denied|"
     r"refunded|a refund|a replacement|reimbursed)|(?:is|are|be) (?:entitled|covered)|"
     r"eleg[ií]ve(?:l|is)|ser[aá] (?:aprovad|negad|reembolsad)|tem direito|garantid)", re.IGNORECASE)
+# "whether it is eligible", "can't confirm if it qualifies": a decision word inside an open question
+# asks, it doesn't promise. "if" counts only right after a verb of finding out (a bare "if" is a
+# condition: "if it's sealed, you qualify"), and only a few words of the same clause may follow.
+OPEN_QUESTION = re.compile(r"\b(?:whether|(?:ask|check|confirm|determin|know|see|tell|verif|(?:un)?clear|sure)\w*\s+if)"
+                           r"\s+(?:[^\s.,;:!?–—]+\s+){0,6}$", re.IGNORECASE)
 
 
 @dataclass
@@ -194,7 +199,8 @@ def unsupported_claims(text: str, ev: Evidence, products: Iterable[str] = ()) ->
         if m[0].lower() not in ev.text:
             flag(m[0])
     for m in DECISION.finditer(text):
-        flag(m[0])
+        if not OPEN_QUESTION.search(text, 0, m.start()):
+            flag(m[0])
     return found
 
 

@@ -13,7 +13,7 @@ not at all, so there is never a refund without a decided ticket and an audit ent
 | `record_verification` | customer | email/phone verification, then a re-check of every ticket waiting for it |
 | `recheck_overdue` | a periodic job (none is scheduled: the demo date never advances, so no deadline passes) | re-checks tickets whose 7-day verification deadline passed; POL-05 sends them to an agent |
 | `agent_decide` | agent or manager | resolves an escalated ticket: approve with a remedy, deny, or (questions) answer; agent note, `agent_decision` event |
-| `request_info` | agent or manager | asks the customer a question on an escalated ticket: `agent_message` note, `info_requested` event; the ticket stays escalated |
+| `request_info` | agent or manager | asks the customer a question on an escalated ticket: `agent_message` note (and an `agent_note` if the agent wrote one), `info_requested` event; the ticket stays escalated |
 | `agent_reply` | agent or manager | answers a customer's reply on a ticket that isn't escalated: `agent_message` note only; the decision doesn't change (an escalated ticket uses `request_info` or `agent_decide`) |
 | `customer_reply` | the ticket's customer | the customer's answer, as a `customer_reply` note |
 | `save_policy_version` (`policy_admin.py`) | manager | deactivates the active version, inserts the new one (settings validated against the old ones), re-checks open tickets that cited the policy |

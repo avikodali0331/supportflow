@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Protocol
 
 import psycopg
+from pydantic import BaseModel
 
 from supportflow import clock
 
@@ -64,6 +65,27 @@ class ToolSpec:
     name: str
     description: str
     parameters: dict[str, Any]           # JSON schema of the arguments
+
+    @classmethod
+    def of(cls, name: str, args: type[BaseModel]) -> ToolSpec:
+        """A tool whose arguments are a Pydantic model: its docstring is the description the
+        model reads, its fields the schema, and the same model validates what comes back."""
+        return cls(name, " ".join((args.__doc__ or "").split()), json_schema(args))
+
+
+def json_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """The JSON schema sent to the model for a Pydantic model: Pydantic's own, without the
+    titles it gives every field and the class docstring (sent once, as the tool description).
+    Both cost tokens on every call and tell the model nothing the field names don't."""
+    def strip(node: Any) -> Any:
+        if isinstance(node, dict):
+            return {k: strip(v) for k, v in node.items() if not (k == "title" and isinstance(v, str))}
+        if isinstance(node, list):
+            return [strip(v) for v in node]
+        return node
+    schema = strip(model.model_json_schema())
+    schema.pop("description", None)
+    return schema
 
 
 @dataclass(frozen=True)

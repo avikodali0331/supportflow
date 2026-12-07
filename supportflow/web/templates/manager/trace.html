@@ -68,7 +68,7 @@
       <thead><tr><th>Time</th><th>Audit event</th><th>Actor</th><th>Policies</th><th>Versions</th></tr></thead>
       <tbody>{% for e in v.events %}
       <tr><td class="nowrap">{{ e.created_at | when }}</td><td class="mono">{{ e.action }}</td>
-        <td>{{ e.actor or "rules engine" }}</td><td>{{ pols(e.policy_codes) }}</td><td class="mono">{{ e.policy_version_ids | join(", ") }}</td></tr>
+        <td>{{ e.actor or ("payment step" if e.action.startswith("refund_") else "rules engine") }}</td><td>{{ pols(e.policy_codes) }}</td><td class="mono">{{ e.policy_version_ids | join(", ") }}</td></tr>
       {% endfor %}</tbody>
     </table></div>
     {% for p in v.payouts %}

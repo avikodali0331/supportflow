@@ -92,7 +92,7 @@ def decide(request: Request, ticket_id: int, action: str = Form(...), message: s
         return back
     try:
         if action == "ask":
-            request_info(conn, ticket_id, user.user_id, message)
+            request_info(conn, ticket_id, user.user_id, message, internal_note=note or None)
             flash(request, f"Question sent on T-{ticket_id}. The ticket stays in the queue.")
             return back
         approve = action != "deny"

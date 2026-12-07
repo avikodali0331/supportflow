@@ -58,7 +58,7 @@ transaction with its audit event.
 | Photo upload | `add_evidence`, then a re-check |
 | Verification button | `record_verification`, then a re-check of tickets waiting for it |
 | Customer reply | `customer_reply` (a note on the ticket) |
-| Agent: ask the customer | `request_info`: an `agent_message` note and an `info_requested` event; the ticket stays escalated |
+| Agent: ask the customer | `request_info`: an `agent_message` note, the internal note if written, and an `info_requested` event; the ticket stays escalated |
 | Agent: reply to the customer (ticket not escalated) | `agent_reply`: an `agent_message` note; the decision doesn't change |
 | Agent: refund, replacement, reshipment, answer, deny | `agent_decide` with the reason shown to the customer (required) and an internal note (optional); only the remedies the request type allows are offered, and the service refuses any other |
 | Manager: save version | `save_policy_version`: deactivates the old version, inserts the new one, re-checks open tickets that cited the policy, then re-embeds the policy text |

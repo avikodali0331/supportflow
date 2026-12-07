@@ -167,7 +167,7 @@ def add_evidence(conn: psycopg.Connection, ticket_id: int, requester_customer_id
         if ticket["customer_id"] != requester_customer_id:
             raise NotAllowed("only the customer who opened the ticket can add evidence")
         if ticket["status"] != "evidence_pending":
-            raise InvalidState(f"ticket {ticket_id} is {ticket['status']}, not waiting for evidence")
+            raise InvalidState(f"T-{ticket_id} is {STATE_WORDS[ticket['status']]}, so it doesn't take photos now")
         _insert_evidence(conn, ticket_id, files, now)
         _recheck(conn, ticket, "evidence_added", user_for_customer(conn, requester_customer_id), now)
     return load_result(conn, ticket_id)
@@ -269,7 +269,7 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
 
 
 def request_info(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, message: str, *,
-                 now: datetime | None = None) -> TicketResult:
+                 internal_note: str | None = None, now: datetime | None = None) -> TicketResult:
     """An agent asks the customer a question. The ticket stays escalated (in the queue)."""
     now = now or clock.now()
     require_autocommit(conn)
@@ -281,6 +281,8 @@ def request_info(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, m
                       "only agents and managers can ask customers for information")
         _lock_escalated(conn, ticket_id)
         _note(conn, ticket_id, "agent_message", message, agent_user_id, now)
+        if internal_note:
+            _note(conn, ticket_id, "agent_note", internal_note, agent_user_id, now)
         _audit(conn, ticket_id, "info_requested", now, actor=agent_user_id)
     return load_result(conn, ticket_id)
 
@@ -351,7 +353,7 @@ def check_remedy(intent: str, remedy: str | None) -> None:
     if intent not in REMEDIES:
         raise ValueError(f"unknown request type {intent!r}")
     if remedy is not None and remedy not in REMEDIES[intent]:
-        raise ValueError(f"a {intent.replace('_', ' ')} request can't be resolved with a {remedy}")
+        raise ValueError(f"A {remedy} isn't one of the outcomes for {intent.replace('_', ' ')} requests")
 
 
 # --------------------------------------------------------------------------- internals
@@ -371,10 +373,16 @@ def _lock_ticket(conn: psycopg.Connection, ticket_id: int) -> dict:
             FROM support_tickets WHERE ticket_id = %s FOR UPDATE""", (ticket_id,)).fetchone()
 
 
+# How a refusal names a ticket's state: the person may have had the page open while it changed.
+STATE_WORDS = {"open": "still being checked", "evidence_pending": "waiting for the customer's photos",
+               "verification_pending": "waiting for verification", "escalated": "in the agent queue",
+               "resolved": "already decided"}
+
+
 def _lock_escalated(conn: psycopg.Connection, ticket_id: int) -> dict:
     ticket = _lock_ticket(conn, ticket_id)
     if ticket["status"] != "escalated":
-        raise InvalidState(f"ticket {ticket_id} is {ticket['status']}, not escalated")
+        raise InvalidState(f"T-{ticket_id} is {STATE_WORDS[ticket['status']]}, so nothing was changed")
     return ticket
 
 

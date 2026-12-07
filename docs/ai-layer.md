@@ -18,14 +18,65 @@ rests on the prompt:
 
 | File | Contents |
 |---|---|
-| `llm.py` | The `LLM` interface (`generate`, `embed`), `GeminiLLM` (google-genai), `FakeLLM` (scripted, for tests and keyless runs), call logging to `llm_calls` |
+| `llm.py` | The `LLM` interface (`generate`, `embed`), `GeminiLLM` (google-genai), `FakeLLM` (scripted, for tests and keyless runs), call logging to `llm_calls`, `json_schema` and `ToolSpec.of` (schemas from Pydantic models) |
 | `reading.py` | `read_request` (message → validated `Reading`), `escalation_summary`, `summarize_ticket` (writes the `ai_summary` note) |
-| `agent.py` | `ChatAgent`: the tool loop, proposals and `confirm`, conversation storage, the server-written replies |
+| `agent.py` | `ChatAgent`: the tool loop, one Pydantic argument model per tool, proposals and `confirm`, conversation storage, the server-written replies |
 | `grounding.py` | The fact check: `build_evidence` (what the tools returned and the customer said), `unsupported_claims` |
 | `embeddings.py` | `embed_policies`, `search_policies` (vector, keyword fallback), `embed_tickets`, `similar_tickets`, `copy_embeddings` |
 | `__main__.py` | `python -m supportflow.ai check / embed / chat / copy` |
 
 Only `llm.py` imports the Gemini SDK. Switching provider means one new class.
+
+### Structured output with Pydantic
+
+Everything the model returns as structure is defined once, as a Pydantic model, and the
+same class does two jobs: it generates the JSON schema the model is given, and it validates
+what comes back. The schema and the check can't drift apart.
+
+| Model output | Pydantic model | Schema sent to Gemini |
+|---|---|---|
+| A message read into a request (form pre-fill) | `Reading` (`reading.py`) | `READING_SCHEMA = json_schema(Reading)`, as `response_json_schema`; the reply is parsed with `Reading.model_validate_json` |
+| Each chat tool's arguments | `FindMyOrders`, `GetOrder`, `SearchPolicies`, `SubmitRequest`, `MyTickets`, `TalkToAgent` (`agent.py`) | `ToolSpec.of(name, model)`: the docstring is the tool description, the fields the `parameters_json_schema` |
+
+`json_schema` is Pydantic's `model_json_schema()` without the per-field titles and the class
+docstring, which cost tokens on every call and say nothing the field names don't. Fields the
+app sets itself are left out of the schema (`Reading.source`, via `SkipJsonSchema`).
+
+Validation does what hand-written checks did before, in one place:
+- unknown arguments are refused (`extra="forbid"`), so a `customer_id` or an attestation the
+  model invents is a bad argument, never silently ignored;
+- types and ranges come from the fields (`limit` 1 to 10, `confidence` 0 to 1, request types
+  and remedies as `Literal` enums shared with the rules engine). Gemini sends numbers as
+  floats; Pydantic accepts `1081200.0` as the integer it means and refuses `1081200.5`;
+- `SubmitRequest` refuses `order_status` and `other` with what to do instead ("answer it from
+  get_order's result", "use talk_to_agent") and a remedy the request type can't have
+  (`check_remedy`, the same function the decision service uses).
+
+A failure comes back to the model as a tool error naming the field ("bad arguments:
+customer_id: Extra inputs are not permitted"), so it can correct the call in the same turn.
+Checks that need the database (the order is the customer's, the line numbers exist) stay in
+the tools.
+
+### Why no LangChain
+
+We call the Gemini SDK through the small `LLM` interface above instead of using an
+orchestration framework such as LangChain or LlamaIndex. The choice was deliberate:
+- **The safety rules need the tool loop in our hands.** The model only proposes, the customer's
+  button submits, and every reply is fact-checked and possibly sent back for a rewrite before
+  the customer sees it (`ChatAgent.respond`). A framework agent executor runs that loop itself;
+  we would be working around it.
+- **Every call is logged in the database.** `llm_calls` records purpose, model, latency and
+  tokens for the chat, the reading, summaries and embeddings, and the How it works page reads
+  it. With one interface that is one function, `log_call`.
+- **pgvector is queried with SQL the trace page shows.** A framework vector store would hide
+  the query that the decision trace displays and that `EXPLAIN` measures in the scale report.
+- **Tests and speed.** `FakeLLM` replaces the model in the AI tests, with no network. The SDK is
+  imported only when a model is called, so the web app starts fast on Render's free tier; a
+  framework adds a large dependency tree and no speed: a turn's time is the model call and
+  the database.
+
+Pydantic, which LangChain itself uses for tool schemas and structured output, gives us the
+part of a framework this project needs.
 
 ## Models
 
@@ -107,7 +158,7 @@ the server enforces them:
 | A customer only sees their own data | Every query filters on the customer ID from the session. No tool takes a customer ID; passing one is rejected as a bad argument (`test_tools_only_see_the_signed_in_customer`). Another customer's conversation ID raises `PermissionError`. |
 | Nothing happens without the customer | Tools only propose; tickets come from the customer's button (`/chat/confirm`), and only for their own proposals (404 otherwise). |
 | Pressing twice makes one ticket | The idempotency key is `chat:{conversation}:{order}:{type}:{lines}:{remedy}`, so a second press returns the existing ticket. |
-| Unknown tools and bad arguments are harmless | They come back to the model as `{"error": ...}`; nothing runs. |
+| Unknown tools and bad arguments are harmless | Arguments are validated by the tool's Pydantic model first; a failure comes back to the model as `{"error": ...}` and nothing runs. |
 | Photos are never sent through the chat | The assistant tells the customer to upload them on the ticket page (`add_evidence`). |
 | The model has a limited budget | 6 model calls per turn. After that the customer gets a fixed "tell me more or use the form" reply. |
 | The model being down doesn't break the chat | Any API error, after retries on 429 and 5xx, gives a fixed reply pointing to the request form. |
@@ -127,7 +178,7 @@ the customer's own messages and today's date. It checks, in English and Portugue
 | Policy codes | a code `search_policies` returned |
 | Statuses: "order 109806 was delivered", "hasn't shipped yet", "ticket 40213 was approved" | that order's or ticket's record (the nearest order or ticket number before the word) |
 | Product names (catalog names of two or more words, looked up in `products`) | a product in the evidence |
-| Decision language: eligible, qualifies, will be refunded, elegível, será reembolsado... | never allowed: only the rules engine decides |
+| Decision language: eligible, qualifies, will be refunded, elegível, será reembolsado... | never allowed: only the rules engine decides. An open question is not a claim: a decision word a few words after "whether", or after "if" following a verb of finding out, in the same clause ("can't confirm whether this item is eligible", "cannot confirm if it qualifies"), passes. A bare "if" is a condition and is still flagged ("if it's sealed, you qualify") |
 
 A reply that fails goes back to the model once, with the claims listed. If the rewrite
 still fails, the server answers itself from the records this turn's tools returned
@@ -155,12 +206,13 @@ escalation code, rule explanations) and never recommends an outcome.
 ## Reading a message (request form pre-fill)
 
 `read_request` sends the message and the customer's recent orders to the fast model and asks
-for JSON matching `READING_SCHEMA`. The result is validated with Pydantic:
+for JSON matching `READING_SCHEMA`, generated from the `Reading` model that then validates
+the reply:
 - the intent must be one of the six the engine knows;
 - `confidence` must be between 0 and 1;
 - an `order_id` the customer doesn't own is dropped.
 
-If anything goes wrong, the result is `Reading(source="fallback")` and the customer fills in
+If anything goes wrong, the result is `Reading.fallback()` and the customer fills in
 the form. The reading only pre-fills the form; the customer confirms it before submitting.
 
 ## pgvector
