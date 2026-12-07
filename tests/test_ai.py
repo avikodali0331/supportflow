@@ -16,7 +16,7 @@ from supportflow.ai import (EMBED_DIM, CallContext, ChatAgent, FakeLLM, Reply, T
                             embed_tickets, escalation_summary, fake_json, read_request, search_policies,
                             similar_tickets, summarize_ticket, copy_embeddings)
 from supportflow.ai.agent import (CONFIRMED, FALLBACK_TEXT, PROPOSAL_TEXT, UNAVAILABLE, UNVERIFIED_TEXT,
-                                  decision_message, proposal_ticket)
+                                  decision_message, proposal_ticket, spell_dates)
 from supportflow.ai.grounding import build_evidence, unsupported_claims
 from supportflow.decisions import submit
 
@@ -144,6 +144,62 @@ def test_a_status_question_is_answered_not_proposed(conn):
                    Reply("Your yoga mat shipped on January 18 and is expected on January 25.")])
     reply = agent(conn, llm, cid).respond(None, "where is my yoga mat")
     assert reply.proposal is None and "status question needs no request" in reply.tool_calls[0]["result"]["error"]
+
+
+def test_chat_writes_dates_like_the_rest_of_the_site(conn):
+    today = date(2027, 1, 20)
+    assert spell_dates("Shipped 2027-01-18, refunded 2026-12-15, ref 2027-13-40.", today) == \
+        "Shipped January 18, refunded December 15, 2026, ref 2027-13-40."
+    # A weekday stuck to a date adds a fact nothing checks; this year's year adds nothing.
+    assert spell_dates("Delivered on Sunday, January 17, 2027; refunded Tuesday December 15, 2026.", today) == \
+        "Delivered on January 17; refunded December 15, 2026."
+    assert spell_dates("Monday is fine, 2027 was busy, May 2027 too.", today) == \
+        "Monday is fine, 2027 was busy, May 2027 too."
+    cid = customer(conn)
+    oid = order(conn, "in_transit", cid)
+    for written in ("Your yoga mat shipped on 2027-01-18 and is expected on 2027-01-25.",
+                    "Your yoga mat shipped on Monday, January 18, 2027 and is expected on January 25, 2027."):
+        llm = FakeLLM([calls(("get_order", {"order_id": oid})), Reply(written)])
+        reply = agent(conn, llm, cid).respond(None, "where is my yoga mat")
+        assert reply.text == "Your yoga mat shipped on January 18 and is expected on January 25."
+        assert not any(c["name"] == "fact_check" for c in reply.tool_calls)
+        stored, = conn.execute("SELECT body FROM messages WHERE message_id = %s", (reply.message_id,)).fetchone()
+        assert stored == reply.text
+
+
+def test_fact_check_flags_a_weekday_nobody_said():
+    ev = build_evidence([], ["I'm only home on Friday"], date(2027, 1, 20))      # a Wednesday
+    assert unsupported_claims("It should arrive by Monday.", ev) == ["Monday"]
+    assert unsupported_claims("O pedido chega no sábado.", ev) == ["sábado"]
+    assert unsupported_claims("Friday works. Today is Wednesday.", ev) == []
+
+
+def test_a_chat_ticket_keeps_only_the_words_about_its_order(conn):
+    cid = customer(conn)
+    order(conn, "in_transit", cid)
+    towels = order(conn, "return_in_window", cid)
+    propose = calls(("submit_request", {"order_id": towels, "request_type": "return", "remedy": "refund"}))
+
+    def note(ticket_id):
+        return conn.execute("""SELECT body FROM ticket_notes WHERE ticket_id = %s AND kind = 'customer_request'""",
+                            (ticket_id,)).fetchone()[0]
+
+    # An earlier question about another order stays out of the ticket.
+    bot = agent(conn, FakeLLM([Reply("I can look that up."), propose]), cid)
+    bot.respond(None, "Where is my yoga mat?")
+    reply = bot.respond(bot.conversation_id, "I'd like to return the bath towels, unused.")
+    done = bot.confirm(reply.message_id, item_unused=True, original_packaging=True)
+    assert note(done.ticket.ticket_id) == "I'd like to return the bath towels, unused."
+
+    # A bare "yes" keeps the message that said what it agrees to.
+    cid = customer(conn)
+    towels = order(conn, "return_in_window", cid)
+    propose = calls(("submit_request", {"order_id": towels, "request_type": "return", "remedy": "refund"}))
+    bot = agent(conn, FakeLLM([Reply("I can set that up for you."), propose]), cid)
+    bot.respond(None, "Can I send back my towel set? Never used.")
+    reply = bot.respond(bot.conversation_id, "Yes, please submit it.")
+    done = bot.confirm(reply.message_id, item_unused=True, original_packaging=True)
+    assert note(done.ticket.ticket_id) == "Can I send back my towel set? Never used.\nYes, please submit it."
 
 
 def test_confirming_twice_makes_one_ticket_and_only_the_owner_can(conn):

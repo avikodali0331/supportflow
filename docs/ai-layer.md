@@ -66,6 +66,10 @@ Each customer message runs one `ChatAgent.respond` turn:
 5. Store the reply with its tool calls (name, arguments, result) in `messages.tool_calls`.
    Log every model call to `llm_calls` with the conversation ID.
 
+Dates are written in code, not by instruction: before the fact check, `spell_dates` spells
+out ISO dates the way the rest of the site does ("January 18", or "December 15, 2026" for
+another year), drops a weekday stuck to a date and drops this year's year.
+
 ### Proposals: the customer presses the button, not the model
 
 `submit_request` checks the request against the database and records it as a proposal. It
@@ -76,6 +80,9 @@ For a return it also shows two unticked boxes ("unused", "in its original packag
 `POST /chat/confirm` (the button) calls `ChatAgent.confirm`, which:
 - submits the stored proposal, not anything the model says afterwards;
 - takes the attestations from the customer's ticks;
+- saves the customer's words on the ticket: their latest messages back to the one that names
+  the item or order, so an earlier question about another order stays out and a bare "yes"
+  keeps what it agreed to;
 - writes the reply with `decision_message(ticket)`: a fixed headline per outcome plus the
   engine's "why" bullets.
 
@@ -116,6 +123,7 @@ the customer's own messages and today's date. It checks, in English and Portugue
 |---|---|
 | Numbers in digits or words: order and ticket numbers, prices, day counts (`R$ 1,234.50`, `R$ 1.234,50`, "thirty days", "trinta dias") | a number in the evidence |
 | Dates: `January 16`, `16 de janeiro`, `2027-01-16` | a date in the evidence |
+| Weekdays (`Monday`, `sábado`) | today's weekday or one the customer wrote (no tool returns weekdays) |
 | Policy codes | a code `search_policies` returned |
 | Statuses: "order 109806 was delivered", "hasn't shipped yet", "ticket 40213 was approved" | that order's or ticket's record (the nearest order or ticket number before the word) |
 | Product names (catalog names of two or more words, looked up in `products`) | a product in the evidence |
@@ -129,6 +137,12 @@ customer. Each check is logged with the tool calls as `fact_check`, so the activ
 shows it. The same check guards the agent summaries (a failing summary is replaced by the
 template), and the item named in a request-form reading is dropped unless the message or the
 customer's orders mention it.
+
+The request type is the model's judgment, so the code makes every choice safe instead: the
+tool's schema describes each type, `order_status` can't be proposed, the engine reroutes a
+"lost" claim on an order tracking shows delivered to POL-10 (and the reverse), and a handoff
+goes to a person. `test_live_delivery_dispute_is_never_approved_whatever_the_model_picks`
+checks this with the real model.
 
 What it can't check: a status said without an order or ticket number before it ("it has
 shipped"), single-word or translated product names, and whether a paraphrase of a policy

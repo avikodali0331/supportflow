@@ -63,6 +63,9 @@ MONTH_DAY = re.compile(rf"\b({_MONTH})\.?\s+(\d{{1,2}})(?!\d)", re.IGNORECASE)
 DAY_MONTH = re.compile(rf"(?<!\d)(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:de\s+|of\s+)?({_MONTH_AFTER_DAY})\b",
                        re.IGNORECASE)
 ISO_DATE = re.compile(r"(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)")
+# No tool returns a weekday, so one in a reply is the model's own calculation.
+WEEKDAY = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+                     r"(?:segunda|terça|terca|quarta|quinta|sexta)-feira|sábado|sabado|domingo)\b", re.IGNORECASE)
 NUMBER = re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*")
 NUMBER_WORD = re.compile(r"\b(" + "|".join(sorted(NUMBER_WORDS, key=len, reverse=True)) + r")\b", re.IGNORECASE)
 POLICY = re.compile(r"\bPOL-\d+\b", re.IGNORECASE)
@@ -139,6 +142,7 @@ def build_evidence(tool_results: list, customer_texts: list[str], today: date) -
     for text in customer_texts:
         ev.add(text)
     ev.add(today.isoformat())
+    ev.add(f"{today:%A}")
     return ev
 
 
@@ -186,6 +190,9 @@ def unsupported_claims(text: str, ev: Evidence, products: Iterable[str] = ()) ->
     for name in products:
         if name.lower() not in ev.text:
             flag(name)
+    for m in WEEKDAY.finditer(text):
+        if m[0].lower() not in ev.text:
+            flag(m[0])
     for m in DECISION.finditer(text):
         flag(m[0])
     return found

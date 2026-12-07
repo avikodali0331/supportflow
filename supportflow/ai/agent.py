@@ -25,7 +25,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Callable, get_args
 
 import psycopg
@@ -36,7 +36,7 @@ from supportflow.db import require_autocommit
 from supportflow.rules import Intent, Remedy
 
 from .embeddings import search_policies
-from .grounding import build_evidence, unsupported_claims
+from .grounding import ISO_DATE, MONTH_DAY, build_evidence, unsupported_claims
 from .llm import LLM, CallContext, LLMError, ToolCall, ToolSpec, Turn, chat_model
 from .reading import summarize_ticket
 
@@ -56,16 +56,11 @@ How to work:
 3. Answer status questions from get_order's result; there is nothing to submit for them.
    submit_request sends nothing: it shows the customer the request with a Submit button, and
    only their press sends it. Call it once you know the order, the items, the request type
-   and the remedy they want. The request types: return (send back an item), damage (it
-   arrived damaged), lost_shipment (never arrived and tracking doesn't say delivered),
-   disputed_delivery (tracking says delivered but the customer didn't get it). Use them even
-   when a policy suggests a denial or a person: the rules decide and route it. When the
-   customer agrees to a request you described, call submit_request with what was already
-   said; don't ask for it again. For a return, the customer ticks on that card that the item
-   is unused and in its original packaging. Damage claims need a photo of the damage and of
-   the outer packaging, uploaded on the ticket page after submitting.
+   and the remedy they want. For a return, the customer ticks on that card that the item is
+   unused and in its original packaging. Damage claims need a photo of the damage and of the
+   outer packaging, uploaded on the ticket page after submitting.
 4. talk_to_agent likewise shows a button that sends the conversation to a person. Offer it
-   when the customer asks for a person or has a problem none of the request types covers.
+   when the customer asks for a person or has an order problem these tools can't handle.
 
 Only state facts the tools returned in this conversation: order and ticket numbers, dates,
 items, prices and policy codes. If you don't have a fact, call a tool, or say you don't know.
@@ -79,6 +74,14 @@ text: no Markdown, no asterisks, no headings."""
 # Request types the chat never proposes: a status question is answered from the order record,
 # and anything else goes to a person through talk_to_agent.
 NOT_REQUESTS = ("order_status", "other")
+# What each request type the chat can propose means, given to the model in the tool's schema.
+REQUEST_TYPES = {
+    "return": "the customer wants to send an item back",
+    "damage": "an item arrived damaged",
+    "lost_shipment": "the order never arrived and tracking doesn't show it delivered",
+    "disputed_delivery": "tracking shows the order delivered but the customer didn't get it",
+}
+assert set(REQUEST_TYPES) == set(get_args(Intent)) - set(NOT_REQUESTS)
 
 TOOLS = [
     ToolSpec("find_my_orders", "The signed-in customer's recent orders, newest first. Optionally filter by product words.",
@@ -93,7 +96,8 @@ TOOLS = [
                                "they press it; the store's rules then decide.",
              {"type": "object", "properties": {
                  "order_id": {"type": "integer"},
-                 "request_type": {"type": "string", "enum": [i for i in get_args(Intent) if i not in NOT_REQUESTS]},
+                 "request_type": {"type": "string", "enum": list(REQUEST_TYPES),
+                                  "description": "; ".join(f"{k}: {v}" for k, v in REQUEST_TYPES.items())},
                  "line_numbers": {"type": "array", "items": {"type": "integer"},
                                   "description": "Items to include; omit for the whole order"},
                  "remedy": {"type": "string", "enum": list(get_args(Remedy))}},
@@ -147,7 +151,7 @@ class ChatAgent:
             for step in range(self.max_steps):
                 reply = self.llm.generate(ctx, model=chat_model(), system=system, turns=turns, tools=TOOLS)
                 if not reply.calls:
-                    text = reply.text.replace("**", "").replace("__", "").strip()
+                    text = spell_dates(reply.text.replace("**", "").replace("__", "").strip(), now.date())
                     if not text:
                         return self._finish(AgentReply(self.conversation_id, FALLBACK_TEXT), log)
                     claims = unsupported_claims(text, self._evidence(log, now), self._products_named(text))
@@ -192,7 +196,7 @@ class ChatAgent:
         if proposal["kind"] == "agent":
             req = NewRequest(requester_customer_id=self.customer_id, order_id=proposal["order_id"], intent="other",
                              idempotency_key=proposal_key(self.conversation_id, proposal),
-                             customer_text=self._customer_words(), channel="chat",
+                             customer_text=self._customer_words(proposal), channel="chat",
                              conversation_id=self.conversation_id,
                              classification={"intent": "other", "source": "chat_agent", "summary": proposal["summary"]})
         else:
@@ -202,7 +206,7 @@ class ChatAgent:
                              line_nos=tuple(proposal["line_numbers"]), remedy=proposal["remedy"],
                              attested_unused=bool(item_unused) if is_return else None,
                              attested_packaging=bool(original_packaging) if is_return else None,
-                             customer_text=self._customer_words(), channel="chat",
+                             customer_text=self._customer_words(proposal), channel="chat",
                              conversation_id=self.conversation_id,
                              classification={"intent": proposal["request_type"], "source": "chat_agent",
                                              "model": chat_model()})
@@ -234,6 +238,7 @@ class ChatAgent:
         return [n for (n,) in rows if re.search(rf"\b{re.escape(n)}\b", text, re.IGNORECASE)]
 
     def _finish(self, reply: AgentReply, log: list[dict]) -> AgentReply:
+        reply.text = spell_dates(reply.text, self.now().astimezone(clock.BUSINESS_ZONE).date())
         reply.tool_calls = log
         reply.message_id = self._store("assistant", reply.text, log or None, self.now())
         return reply
@@ -387,10 +392,21 @@ class ChatAgent:
             turns.pop(0)
         return turns
 
-    def _customer_words(self) -> str:
-        rows = self.conn.execute("""SELECT body FROM messages WHERE conversation_id = %s AND sender = 'customer'
-                                    ORDER BY message_id DESC LIMIT 3""", (self.conversation_id,)).fetchall()
-        return "\n".join(r[0] for r in reversed(rows))
+    def _customer_words(self, proposal: dict) -> str:
+        """The customer's words for the ticket: their latest messages, back to the one that names
+        the request's item or order, so an earlier question about another order stays out and a
+        bare "yes" keeps what it agreed to. With no such message, the last three."""
+        rows = [b for (b,) in self.conn.execute("""
+            SELECT body FROM messages WHERE conversation_id = %s AND sender = 'customer'
+            ORDER BY message_id DESC LIMIT 3""", (self.conversation_id,))]
+        words = {w for item in proposal.get("items", ()) for w in re.findall(r"[a-z]{4,}", item.lower())}
+        order_id = str(proposal.get("order_id") or "")
+        for n, body in enumerate(rows):
+            text = body.lower()
+            if any(w in text for w in words) or (order_id and order_id in text):
+                rows = rows[:n + 1]
+                break
+        return "\n".join(reversed(rows))
 
 
 UNAVAILABLE = ("The assistant isn't available right now. You can still send a request from the "
@@ -458,6 +474,27 @@ def proposal_ticket(conn: psycopg.Connection, customer_id: int, conversation_id:
     row = conn.execute("SELECT ticket_id FROM support_tickets WHERE idempotency_key = %s",
                        (f"{customer_id}:{proposal_key(conversation_id, proposal)}",)).fetchone()
     return row[0] if row else None
+
+
+# An English weekday right before a month and day ("Sunday, January 17"), and a date's year.
+WEEKDAY_BEFORE_DATE = re.compile(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday),?\s+"
+                                 rf"(?={MONTH_DAY.pattern})", re.IGNORECASE)
+YEAR_AFTER_DATE = re.compile(rf"({MONTH_DAY.pattern}),\s*(\d{{4}})\b", re.IGNORECASE)
+
+
+def spell_dates(text: str, today: date) -> str:
+    """Write dates the way the rest of the site does: 'January 18' this year, 'December 15,
+    2026' otherwise. ISO dates from the tools are spelled out, a weekday stuck to a date is
+    dropped (nothing checks it), and this year's year is dropped. Anything that isn't a real
+    date is left alone."""
+    def spelled(m: re.Match) -> str:
+        try:
+            d = date(int(m[1]), int(m[2]), int(m[3]))
+        except ValueError:
+            return m[0]
+        return f"{d:%B} {d.day}" + ("" if d.year == today.year else f", {d.year}")
+    text = WEEKDAY_BEFORE_DATE.sub("", ISO_DATE.sub(spelled, text))
+    return YEAR_AFTER_DATE.sub(lambda m: m[1] if int(m[4]) == today.year else m[0], text)
 
 
 def records_reply(log: list[dict]) -> str:
