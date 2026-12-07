@@ -141,6 +141,44 @@ def test_chat_proposes_and_the_customer_confirms(conn):
     assert logged == [("agent_turn", True)] * 3
 
 
+def test_a_policy_question_is_answered_beside_the_proposal(conn):
+    """A policy looked up in the same turn as a proposal gets answered above the card, by a
+    tool-less call whose text is fact-checked; the card is never lost."""
+    cid = customer(conn)
+    oid = order(conn, "return_in_window", cid)
+    steps = [calls(("search_policies", {"question": "return window"})),
+             calls(("submit_request", {"order_id": oid, "request_type": "return", "remedy": "refund"}))]
+
+    def answer(turns):
+        found = next(r for t in turns if t.role == "tool" for n, r in t.results if n == "search_policies")
+        top = found["policies"][0]
+        return Reply(f"**{top['code']}** covers this: {top['title']}.")
+
+    llm = FakeLLM([*steps, answer])
+    reply = agent(conn, llm, cid).respond(None, "What's your return policy? I want to return the towels")
+    top = reply.tool_calls[0]["result"]["policies"][0]
+    assert reply.text == f"{top['code']} covers this: {top['title']}.\n\n{PROPOSAL_TEXT['request']}"
+    assert reply.proposal["order_id"] == oid and reply.ticket is None
+    assert llm.seen[-1]["tools"] == [] and "nothing is sent" in llm.seen[-1]["system"]   # it can only write
+
+    unsupported = agent(conn, FakeLLM([*steps, Reply("You qualify for a refund of R$ 999.")]), cid).respond(
+        None, "What's your return policy? I want to return the towels")
+    assert unsupported.text == PROPOSAL_TEXT["request"] and unsupported.proposal is not None
+    assert unsupported.tool_calls[-1] == {"name": "fact_check", "args": {}, "result": {
+        "unsupported": ["999", "qualify"], "action": "dropped"}}
+
+    model_down = agent(conn, FakeLLM(list(steps)), cid).respond(None, "Policy? Return the towels")
+    assert model_down.text == PROPOSAL_TEXT["request"] and model_down.proposal is not None
+    assert not model_down.fallback
+
+    # A question with no policy search still gets its answer; a plain request costs no extra call.
+    asked = FakeLLM([steps[1], Reply("They're unused, so you can tick both boxes on the card.")])
+    assert agent(conn, asked, cid).respond(None, "Can I return the towels?").text.startswith("They're unused")
+    plain = FakeLLM([steps[1]])
+    assert agent(conn, plain, cid).respond(None, "Return the towels").text == PROPOSAL_TEXT["request"]
+    assert len(plain.seen) == 1
+
+
 def test_the_model_alone_never_creates_a_ticket(conn):
     cid = customer(conn)
     oid = order(conn, "return_in_window", cid)

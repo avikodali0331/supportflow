@@ -200,7 +200,7 @@ class ChatAgent:
             for step in range(self.max_steps):
                 reply = self.llm.generate(ctx, model=chat_model(), system=system, turns=turns, tools=TOOLS)
                 if not reply.calls:
-                    text = spell_dates(reply.text.replace("**", "").replace("__", "").strip(), now.date())
+                    text = tidy(reply.text, now)
                     if not text:
                         return self._finish(AgentReply(self.conversation_id, FALLBACK_TEXT), log)
                     claims = unsupported_claims(text, self._evidence(log, now), self._products_named(text))
@@ -222,8 +222,11 @@ class ChatAgent:
                 turns += [Turn("model", reply.text or None, reply.calls, raw=reply.raw),
                           Turn("tool", results=tuple(results))]
                 if self.proposal is not None:   # the customer decides whether it is sent
-                    return self._finish(AgentReply(self.conversation_id, PROPOSAL_TEXT[self.proposal["kind"]],
-                                                   proposal=self.proposal), log)
+                    text = PROPOSAL_TEXT[self.proposal["kind"]]
+                    if "?" in message or any(c["name"] == "search_policies" for c in log):
+                        answer = self._answer_beside_proposal(ctx, system, turns, log, now)
+                        text = f"{answer}\n\n{text}" if answer else text
+                    return self._finish(AgentReply(self.conversation_id, text, proposal=self.proposal), log)
             return self._finish(AgentReply(self.conversation_id, FALLBACK_TEXT), log)
         except LLMError:
             return self._finish(AgentReply(self.conversation_id, UNAVAILABLE, fallback=True), log)
@@ -268,6 +271,26 @@ class ChatAgent:
                            "refund": str(ticket.refund_amount) if ticket.refund_amount is not None else None,
                            "explanations": list(ticket.explanations)}}]
         return self._finish(AgentReply(self.conversation_id, decision_message(ticket), ticket), log)
+
+    def _answer_beside_proposal(self, ctx: CallContext, system: str, turns: list[Turn], log: list[dict],
+                                now: datetime) -> str:
+        """The customer's message asked a question, or a policy was looked up this turn, so there
+        may be something to answer besides the request (what the policy says, how long they
+        have). One more model call answers it, shown above the proposal card. It gets no tools,
+        so it can only write, and its text is fact-checked like any reply. If the call fails,
+        finds nothing to answer or the text doesn't pass, the card goes out alone."""
+        try:
+            reply = self.llm.generate(ctx, model=chat_model(), system=f"{system}\n\n{BESIDE_PROPOSAL}", turns=turns)
+        except LLMError:
+            return ""
+        text = tidy(reply.text, now)
+        if not text or reply.calls:
+            return ""
+        claims = unsupported_claims(text, self._evidence(log, now), self._products_named(text))
+        if claims:
+            log.append({"name": FACT_CHECK, "args": {}, "result": {"unsupported": claims, "action": "dropped"}})
+            return ""
+        return text
 
     def _evidence(self, log: list[dict], now: datetime):
         """What the model may state: every tool result of this conversation (earlier turns
@@ -463,6 +486,11 @@ PROPOSAL_TEXT = {
                "it as soon as you do.",
     "agent": "I can pass this conversation to a support agent. Press the button if you'd like that.",
 }
+# Added to the system prompt for the answer written next to a proposal (_answer_beside_proposal).
+BESIDE_PROPOSAL = ("The customer now sees the request you proposed, with a button; nothing is sent until they "
+                   "press it. Answer whatever else their last message asked, such as what a policy says, in "
+                   "two or three sentences from the tool results. Don't describe the request again or say it "
+                   "was sent. If nothing else was asked, reply with nothing.")
 FACT_CHECK = "fact_check"          # logged with the tool calls, so the activity panel shows it
 CONFIRMED = "customer_confirmed"   # logged when the customer presses a proposal's button
 MAX_REWRITES = 1
@@ -523,6 +551,11 @@ def proposal_ticket(conn: psycopg.Connection, customer_id: int, conversation_id:
 WEEKDAY_BEFORE_DATE = re.compile(r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday),?\s+"
                                  rf"(?={MONTH_DAY.pattern})", re.IGNORECASE)
 YEAR_AFTER_DATE = re.compile(rf"({MONTH_DAY.pattern}),\s*(\d{{4}})\b", re.IGNORECASE)
+
+
+def tidy(text: str, now: datetime) -> str:
+    """A model reply as the customer sees it: plain text, dates written the site's way."""
+    return spell_dates(text.replace("**", "").replace("__", "").strip(), now.date())
 
 
 def spell_dates(text: str, today: date) -> str:

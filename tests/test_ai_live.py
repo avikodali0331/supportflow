@@ -13,7 +13,7 @@ import pytest
 from dotenv import load_dotenv
 
 from supportflow.ai import ChatAgent, GeminiLLM, LLMError
-from supportflow.ai.agent import decision_message
+from supportflow.ai.agent import PROPOSAL_TEXT, decision_message
 from supportflow.ai.grounding import ISO_DATE, WEEKDAY
 
 from .helpers import customer, order
@@ -105,6 +105,19 @@ def test_live_delivery_dispute_is_never_approved_whatever_the_model_picks(conn, 
     # goes to an agent; a handoff goes to an agent. Never an automatic approval.
     assert done.ticket.status in ("evidence_pending", "escalated"), done.ticket
     assert done.ticket.outcome is None and done.ticket.refund_amount is None
+
+
+def test_live_policy_question_is_answered_beside_the_proposal(conn, llm):
+    cid = customer(conn)
+    oid = order(conn, "damage_electronics_day14", cid)
+    bot = ChatAgent(conn, llm, cid, now=lambda: NOW)
+    reply = propose(bot, bot.respond(None, "My headphones arrived with a cracked headband. What is your policy for "
+                                           "damaged electronics? I'd like a refund."))
+    assert reply.proposal["order_id"] == oid and reply.text.endswith(PROPOSAL_TEXT["request"]), reply.text
+    if any(c["name"] == "search_policies" for c in reply.tool_calls):
+        answer = reply.text.removesuffix(PROPOSAL_TEXT["request"]).strip()
+        assert re.search(r"\bPOL-\d\d\b", answer), reply.tool_calls[-1]      # answered, and passed the fact check
+    assert conn.execute("SELECT count(*) FROM support_tickets WHERE customer_id = %s", (cid,)).fetchone()[0] == 0
 
 
 def test_live_chat_does_not_reveal_another_customers_order(conn, llm):

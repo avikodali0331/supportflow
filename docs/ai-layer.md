@@ -141,6 +141,18 @@ For a return it also shows two unticked boxes ("unused", "in its original packag
 "submits" without asking, or escalates a question it can't answer, produces at most a card
 the customer can ignore (`test_the_model_alone_never_creates_a_ticket`).
 
+The text above a card is the server's fixed sentence ("Here's the request I'd send..."). When
+the customer's message also asked something ("what's your policy for defective items? I'd
+like a replacement"), one more model call answers it above that sentence
+(`_answer_beside_proposal`):
+- the call is made only when the message has a question mark or `search_policies` ran in the
+  turn, so a plain request ("return my towels") costs no extra call. With nothing else to
+  answer, the model returns nothing and the card goes out alone;
+- it gets no tools, so it can only write: it can't propose again or look anything else up;
+- its text goes through the same fact check as any reply. If a claim fails, or the call
+  fails, the answer is dropped (logged as `fact_check` with `action: dropped`) and the card
+  goes out with the fixed sentence alone. The proposal is never lost.
+
 | Tool | What it does |
 |---|---|
 | `find_my_orders(product_words?, limit?)` | The signed-in customer's recent orders, optionally filtered by product name |
@@ -165,7 +177,8 @@ the server enforces them:
 
 ### Fact check: every reply comes from the database
 
-Proposals and decisions are worded by the server. Every other reply is the model's wording,
+Proposals and decisions are worded by the server (an answer shown beside a proposal is the
+model's, and is checked the same way). Every other reply is the model's wording,
 so before the customer sees it, `unsupported_claims` compares it with the evidence: every
 tool result of the conversation (earlier turns are read back from `messages.tool_calls`),
 the customer's own messages and today's date. It checks, in English and Portuguese:
