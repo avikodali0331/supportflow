@@ -191,6 +191,55 @@ def test_read_my_message_says_why_it_could_not_fill_the_form(client, conn, reply
     assert says in page
 
 
+@pytest.mark.parametrize("scenario, offered, example", [
+    ("in_transit", {"lost_shipment", "order_status"}, "When will my yoga mat arrive?"),
+    ("damage_electronics_day14", {"damage", "return", "disputed_delivery", "order_status"},
+     "The wireless headphones arrived damaged"),
+])
+def test_the_help_form_offers_only_what_fits_the_order(client, conn, scenario, offered, example):
+    cid, uid = customer_user(conn)
+    oid = order(conn, scenario, cid)
+    login(client, conn, uid)
+    page = client.get(f"/orders/{oid}/help").text
+    assert set(re.findall(r'name="intent" value="(\w+)"', page)) == offered
+    assert example in page
+
+
+def test_read_my_message_explains_a_claim_the_order_is_not_ready_for(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "in_transit", cid)
+    login(client, conn, uid)
+    client.app.state.llm = FakeLLM([Reply('{"intent": "damage", "order_id": null, "item_mentioned": "yoga mat", '
+                                          '"confidence": 0.9}')])
+    page = post(client, f"/orders/{oid}/help/read", {"message": "my yoga mat arrived torn", "key": "r3"},
+                page=f"/orders/{oid}/help").text
+    assert "this order hasn't been delivered yet (expected" in page
+    assert not re.search(r'value="\w+"\s+checked', page.split("What is the request about?")[1].split("</fieldset>")[0])
+
+
+def test_read_my_message_files_a_missing_package_by_what_tracking_says(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "disputed_delivery", cid)
+    login(client, conn, uid)
+    client.app.state.llm = FakeLLM([Reply('{"intent": "lost_shipment", "order_id": null, "confidence": 0.9}')])
+    page = post(client, f"/orders/{oid}/help/read", {"message": "my grinder never came", "key": "r4"},
+                page=f"/orders/{oid}/help").text
+    assert re.search(r'value="disputed_delivery"\s+checked', page)
+
+
+def test_read_my_message_points_to_the_order_that_has_the_item(client, conn):
+    cid, uid = customer_user(conn)
+    headphones = order(conn, "damage_electronics_day14", cid)
+    mat = order(conn, "in_transit", cid)
+    login(client, conn, uid)
+    client.app.state.llm = FakeLLM([Reply('{"intent": "damage", "order_id": null, "item_mentioned": "headphones", '
+                                          '"confidence": 0.9}')])
+    page = post(client, f"/orders/{mat}/help/read", {"message": "My headphones arrived damaged.", "key": "r5"},
+                page=f"/orders/{mat}/help").text
+    assert f"this order is for the yoga mat. Order #{headphones} has the wireless headphones" in page
+    assert f'href="/orders/{headphones}/help"' in page
+
+
 def test_chat_proposes_and_the_customer_presses_submit(client, conn):
     cid, uid = customer_user(conn)
     oid = order(conn, "return_in_window", cid)

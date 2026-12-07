@@ -69,6 +69,24 @@ def plural(n: int, word: str) -> str:
     return f"{n} {word}" if n == 1 else f"{n} {word}s"
 
 
+def tracking_says_delivered(status: str, delivered_at: datetime | None) -> bool:
+    return status == "delivered" or delivered_at is not None
+
+
+def request_types(status: str, delivered_at: datetime | None) -> tuple[str, ...]:
+    """The request types that can apply to an order in this state, for the request form.
+
+    `decide` still accepts any type for any order and answers truthfully (a damage claim
+    before delivery gets the POL-07 status answer); this only keeps the form from offering
+    what can't apply. A missing package is one claim routed by tracking (see `decide`), so
+    it is offered as "not delivered" before delivery and "delivered but not received" after."""
+    if status in ("canceled", "unavailable"):
+        return ("order_status",)
+    if tracking_says_delivered(status, delivered_at):
+        return ("damage", "return", "disputed_delivery", "order_status")
+    return ("lost_shipment", "order_status")
+
+
 # --------------------------------------------------------------------------- decide
 
 
@@ -166,7 +184,7 @@ class _Evaluation:
         return tuple(lines)
 
     def tracking_says_delivered(self) -> bool:
-        return self.order.status == "delivered" or self.order.delivered_at is not None
+        return tracking_says_delivered(self.order.status, self.order.delivered_at)
 
     def delivery_date_known(self) -> bool:
         """Returns and damage claims count days from delivery. Without a date, stop here."""

@@ -3,6 +3,9 @@
 {% block title %}Help with order #{{ order.order_id }}{% endblock %}
 {% block content %}
 {% set first = lines[0] if lines else None %}
+{% set item = first.product | lower if first else "order" %}
+{% set example = ("The " ~ item ~ " arrived damaged and the box was crushed.") if "damage" in types
+   else ("When will my " ~ item ~ " arrive?") if "lost_shipment" in types else "What happened with this order?" %}
 <div class="split">
   <section class="main">
     <a class="back" href="/orders">Back to my orders</a>
@@ -14,7 +17,7 @@
 
       <div class="card">
         <label>What happened? <span class="hint">In your own words. The assistant can read it and fill in the form for you.</span>
-          <textarea name="message" maxlength="4000" placeholder="My headphones arrived damaged. The left ear cup is cracked and the box was crushed.">{{ form.message }}</textarea>
+          <textarea name="message" maxlength="4000" placeholder="{{ example }}">{{ form.message }}</textarea>
         </label>
         <div class="row">
           <button class="btn ghost small" formaction="/orders/{{ order.order_id }}/help/read" formnovalidate>Read my message</button>
@@ -23,12 +26,17 @@
         {% if reading %}
         <div class="sub stack">
           <strong>SupportFlow assistant</strong>
-          {% if reading.source == "model" and reading.intent != "other" %}
-          <p>This reads as {{ INTENT_PHRASE[reading.intent] }}{% if reading.item_mentioned %} about the {{ reading.item_mentioned }}{% endif %}{% if reading.remedy_requested %}, asking for a {{ reading.remedy_requested }}{% endif %}. I've filled that in below. Not right? Change it before sending.</p>
-          {% elif reading.source == "fallback" %}
+          {% if reading.source == "fallback" %}
           <p>The assistant isn't available right now, so I couldn't read your message. Please choose the request type below; the store's rules decide it the same way.</p>
-          {% else %}
+          {% elif reading.intent == "other" %}
           <p>I couldn't tell what kind of request this is. Please choose below.</p>
+          {% elif reading.elsewhere %}
+          {% set other = reading.elsewhere %}
+          <p>You mentioned the {{ reading.item_mentioned }}, but this order is for the {{ lines | map(attribute="product") | map("lower") | join(", ") }}. Order #{{ other.order_id }} has the {{ other.product | lower }}: <a href="/orders/{{ other.order_id }}/help">get help with order #{{ other.order_id }}</a>, or choose below if this is the right order.</p>
+          {% elif reading.intent not in types %}
+          <p>This reads as {{ INTENT_PHRASE[reading.intent] }}, but {% if order.status in ("canceled", "unavailable") %}this order was {{ "canceled" if order.status == "canceled" else "marked unavailable" }}{% else %}this order hasn't been delivered yet{% if order.estimated_delivery_date %} (expected {{ order.estimated_delivery_date | day }}){% endif %}, and that can only be requested once it arrives{% endif %}. Please choose below.</p>
+          {% else %}
+          <p>This reads as {{ INTENT_PHRASE[reading.intent] }}{% if reading.on_order %} about the {{ reading.item_mentioned }}{% endif %}{% if reading.remedy_requested %}, asking for a {{ reading.remedy_requested }}{% endif %}. I've filled that in below. Not right? Change it before sending.</p>
           {% endif %}
           <p class="hint">The assistant only labels the request. The store's policy rules decide it.</p>
         </div>
@@ -44,7 +52,7 @@
               ("return", "Return", "Unused, changed my mind, wrong size"),
               ("lost_shipment", "Not delivered", "Tracking hasn't shown a delivery"),
               ("disputed_delivery", "Delivered but not received", "Tracking says delivered, nothing came"),
-              ("order_status", "Where is my order?", "Shipping and delivery status")] %}
+              ("order_status", "Where is my order?", "Shipping and delivery status")] if code in types %}
             <label class="choice"><input type="radio" name="intent" value="{{ code }}" {{ "checked" if form.intent == code }} required>
               <span>{{ label }}<small>{{ help }}</small></span></label>
             {% endfor %}

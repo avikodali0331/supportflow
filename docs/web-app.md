@@ -34,7 +34,7 @@ from when the database was built.
 |---|---|---|---|
 | all | `/login` | Main | Throttled: 10 failed attempts per 15 minutes per IP |
 | customer | `/orders` | Orders | Keyset pagination, 10 per page, each order's latest ticket |
-| customer | `/orders/{id}/help` | Request | "Read my message" asks Gemini to fill in the form; the customer can change anything before sending |
+| customer | `/orders/{id}/help` | Request | Offers only the request types that fit the order's state (`rules.request_types`: damage, return and "delivered but not received" after delivery; "not delivered" before it). "Read my message" asks Gemini to fill in the form; a type the order isn't ready for, or an item that is on another of the customer's orders, is explained instead of filled in. The customer can change anything before sending |
 | customer | `/chat` | Question | Chat assistant. Requests and handoffs appear as cards built from the database, sent only when the customer presses the button; the side panel shows each tool call with its arguments and result |
 | customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, photo upload while evidence is pending, reply to an agent |
 | agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason |

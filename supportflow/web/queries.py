@@ -63,6 +63,14 @@ WHERE oi.order_id = %(order_id)s
 ORDER BY oi.line_no
 """
 
+OTHER_ORDER_PRODUCTS = """
+SELECT o.order_id, p.name AS product
+FROM orders o JOIN order_items oi USING (order_id) JOIN products p USING (product_id)
+WHERE o.customer_id = %(customer_id)s AND o.order_id <> %(order_id)s
+ORDER BY o.purchased_at DESC, o.order_id DESC, oi.line_no
+LIMIT 200
+"""
+
 ORDER_TICKETS = """
 SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
        t.refund_amount, t.remedy_granted::text AS remedy_granted, t.created_at

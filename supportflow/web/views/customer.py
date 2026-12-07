@@ -13,7 +13,7 @@ from supportflow.ai import CallContext, fast_model, read_request
 from supportflow.decisions import (EvidenceFile, InvalidState, NewRequest, NotAllowed, NotFound, add_evidence,
                                    customer_reply, record_verification, submit)
 from supportflow.holidays import in_holiday_period
-from supportflow.rules import REMEDIES
+from supportflow.rules import REMEDIES, request_types
 
 from .. import queries as q
 from ..deps import User, check_csrf, db, flash, render, require, safe_path
@@ -27,6 +27,7 @@ PAGE = 10
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic", "image/gif")
 EVIDENCE_POLICY = {"damage": "POL-02", "disputed_delivery": "POL-10"}      # whose required_evidence applies
+MISSING_PACKAGE = {"lost_shipment": "disputed_delivery", "disputed_delivery": "lost_shipment"}  # one claim, by tracking
 
 
 @router.get("/orders")
@@ -65,7 +66,8 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
     holiday = in_holiday_period(bought, policies["POL-08"]["params"] if "POL-08" in policies else None)
     codes = policies_for(form.get("intent") or "other", classes, holiday)
     return render(request, "customer/request.html", status_code, order=order, lines=lines, form=form, reading=reading,
-                  error=error, remedies=REMEDIES, policies=[policies[c] for c in codes if c in policies],
+                  error=error, remedies=REMEDIES, types=request_types(order["status"], order["delivered_at"]),
+                  policies=[policies[c] for c in codes if c in policies],
                   earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]))
 
 
@@ -73,7 +75,7 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
 def request_form(request: Request, order_id: int, type: str | None = None, user: User = CUSTOMER,
                  conn: psycopg.Connection = Depends(db)):
     order, lines = _order_or_404(conn, order_id, user)
-    intent = type if type in REMEDIES else None
+    intent = type if type in request_types(order["status"], order["delivered_at"]) else None
     form = {"intent": intent, "message": "", "lines": [l["line_no"] for l in lines], "remedy": "refund",
             "key": uuid.uuid4().hex}
     return _form_page(request, conn, order, lines, form=form)
@@ -101,15 +103,29 @@ def read_message(request: Request, order_id: int, message: str = Form(""), key: 
         saved = request.session.get("readings", {})
         saved[form["key"][:64]] = dict(reading.model_dump(exclude={"source"}), model=fast_model())
         request.session["readings"] = dict(list(saved.items())[-3:])
-    if reading.source == "model" and reading.intent != "other":
-        form["intent"] = reading.intent
-        if reading.remedy_requested in REMEDIES.get(reading.intent, ()):
+    types = request_types(order["status"], order["delivered_at"])
+    intent = reading.intent if reading.source == "model" else "other"
+    if intent not in types and MISSING_PACKAGE.get(intent) in types:
+        intent = MISSING_PACKAGE[intent]              # the order's tracking says which of the two it is
+    named = [l["line_no"] for l in lines if _same_item(reading.item_mentioned, l["product"])]
+    # An item the customer bought on another order: point there rather than file it on this one.
+    elsewhere = None if named or not reading.item_mentioned else next(
+        (r for r in rows(conn, q.OTHER_ORDER_PRODUCTS, customer_id=user.customer_id, order_id=order_id)
+         if _same_item(reading.item_mentioned, r["product"])), None)
+    if intent in types and elsewhere is None:
+        form["intent"] = intent
+        if reading.remedy_requested in REMEDIES.get(intent, ()):
             form["remedy"] = reading.remedy_requested
-        if reading.item_mentioned and len(lines) > 1:
-            words = reading.item_mentioned.lower().split()
-            picked = [l["line_no"] for l in lines if any(w in l["product"].lower() for w in words)]
-            form["lines"] = picked or form["lines"]
-    return _form_page(request, conn, order, lines, form=form, reading=reading)
+        if named and len(lines) > 1:
+            form["lines"] = named
+    return _form_page(request, conn, order, lines, form=form,
+                      reading=dict(reading.model_dump(), intent=intent, on_order=bool(named), elsewhere=elsewhere))
+
+
+def _same_item(mentioned: str | None, product: str) -> bool:
+    """Whether the item the customer named is this product ("mats" and "Yoga mat" are)."""
+    a, b = (mentioned or "").lower().split(), product.lower().split()
+    return any(x in y or y in x for x in a for y in b if len(x) > 2 and len(y) > 2)
 
 
 def _photo(upload: UploadFile | None, kind: str) -> EvidenceFile | None:
