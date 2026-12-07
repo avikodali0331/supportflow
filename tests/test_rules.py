@@ -166,6 +166,15 @@ def test_mockup_trace_for_damaged_headphones():
     assert d.rule_trace()["checks"][0]["rule"] == "route"
 
 
+def test_a_denial_doesnt_ask_for_photos_that_cant_change_it():
+    # Late damage claim sent without photos: denied for the window; asking for photos would
+    # suggest they could still help.
+    d = decide(facts("damage_late_standard", "damage"), POLICIES)
+    assert d.outcome == "deny" and d.reason_codes == ("RETURN_WINDOW_EXPIRED",)
+    assert not any("photo" in e for e in d.explanations), d.explanations
+    assert d.respond_by is None
+
+
 def test_return_cites_window_category_and_refund_policies():
     d = decide(facts("return_in_window", "return", **returning()), POLICIES)
     assert d.policies == ("POL-01", "POL-06", "POL-04")
@@ -263,6 +272,19 @@ def test_holiday_window_edges(delivered, outcome):
                     shipped_at=bought + timedelta(days=1),
                     delivered_at=datetime.combine(delivered, time(17), tzinfo=BUSINESS_ZONE))
     assert decide(facts("x", "return", order=order, **returning()), POLICIES).outcome == outcome
+
+
+def test_holiday_orders_follow_pol01s_window_when_a_manager_changes_it():
+    """POL-08 extends POL-01: shortening POL-01 to 20 days moves day 25 of a holiday order
+    from POL-01's window into the POL-01/POL-08 conflict."""
+    v2 = PolicyVersion("POL-01", 11, "Standard return window", {"window_days": 20, "requires_attestation": True})
+    policies = replace(POLICIES, versions={**POLICIES.versions, "POL-01": v2})
+    bought = datetime(2026, 12, 1, 10, tzinfo=BUSINESS_ZONE)
+    order = replace(scenario_order("holiday_conflict"), purchased_at=bought, shipped_at=bought + timedelta(days=1),
+                    delivered_at=datetime.combine(date(2026, 12, 26), time(17), tzinfo=BUSINESS_ZONE))   # day 25
+    d = decide(facts("x", "return", order=order, **returning()), policies)
+    assert (d.outcome, d.escalation_code) == ("escalate", "POLICY_CONFLICT")
+    assert decide(facts("x", "return", order=order, **returning()), POLICIES).outcome == "approve"
 
 
 # --------------------------------------------------------------------------- policy versions

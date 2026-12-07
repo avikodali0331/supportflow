@@ -28,7 +28,7 @@
         <label>Policy text <textarea name="body" required minlength="20" style="min-height: 130px">{{ p.body }}</textarea></label>
         {% if p.params %}
         <div class="choices">
-          {% for key, value in p.params.items() %}
+          {% for key, value in p.params.items() if key not in retired %}
           {% if value is sameas true or value is sameas false %}
           <label class="check" style="flex: 1 1 100%"><input type="checkbox" name="param_{{ key }}" value="true" {{ "checked" if value }}> <span>{{ labels.get(key, key) }}</span></label>
           {% elif value is iterable and value is not string %}
@@ -37,7 +37,7 @@
               <label class="check"><input type="checkbox" name="param_{{ key }}" value="{{ option }}" {{ "checked" if option in value }}> <span>{{ option | replace("_", " ") }}</span></label>
             {% endfor %}</div></fieldset>
           {% elif value is number %}
-          <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="number" name="param_{{ key }}" value="{{ value }}" min="1" required></label>
+          <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="number" name="param_{{ key }}" value="{{ value }}" min="1" max="{{ 365 if key.endswith('_days') else 100000 }}" required></label>
           {% else %}
           <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="text" name="param_{{ key }}" value="{{ value }}" required></label>
           {% endif %}

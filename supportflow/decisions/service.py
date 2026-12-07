@@ -285,6 +285,24 @@ def request_info(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, m
     return load_result(conn, ticket_id)
 
 
+def agent_reply(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, message: str, *,
+                now: datetime | None = None) -> None:
+    """An agent answers a customer's reply on a ticket that isn't in the queue (decided, or
+    waiting for photos or verification). The decision doesn't change; escalated tickets use
+    `request_info` or `agent_decide` instead."""
+    now = now or clock.now()
+    message = (message or "").strip()
+    if not message:
+        raise ValueError("write the message for the customer")
+    _require_role(conn, agent_user_id, ("agent", "manager"), "only agents and managers can message customers")
+    status = conn.execute("SELECT status::text FROM support_tickets WHERE ticket_id = %s", (ticket_id,)).fetchone()
+    if status is None:
+        raise NotFound(f"ticket {ticket_id} does not exist")
+    if status[0] == "escalated":
+        raise InvalidState(f"T-{ticket_id} is in the queue; ask or decide from the decision form")
+    _note(conn, ticket_id, "agent_message", message[:2000], agent_user_id, now)
+
+
 def customer_reply(conn: psycopg.Connection, ticket_id: int, requester_customer_id: int, text: str, *,
                    now: datetime | None = None) -> None:
     """The ticket's owner adds a message for the agents (an answer, or "this looks wrong")."""

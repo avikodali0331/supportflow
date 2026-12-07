@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import pols %}
+{% from "macros.html" import pols, badge %}
 {% block title %}Escalation queue{% endblock %}
 {% block content %}
 <div class="stack">
@@ -34,6 +34,26 @@
       </tbody>
     </table>
   </div>
+  {% if replies %}
+  <h2>Customer replies on other tickets</h2>
+  <p class="small muted">Customers wrote on tickets that aren't in the queue: decided ones, or ones waiting for photos or verification. Newest last.</p>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Ticket</th><th>Customer and order</th><th>Ticket state</th><th>Their message</th><th>Waiting</th></tr></thead>
+      <tbody>
+      {% for r in replies %}
+      <tr class="clickable">
+        <td class="nowrap"><a href="/agent/tickets/{{ r.ticket_id }}">T-{{ r.ticket_id }}</a></td>
+        <td>{{ r.customer }}<div class="small muted">{% if r.order_id %}#{{ r.order_id }}, {% endif %}{{ r.intent | intent }}</div></td>
+        <td>{{ badge(r.status, r.outcome) }}</td>
+        <td class="small soft">{{ r.reply | truncate(140) }}</td>
+        <td class="nowrap">{{ r.replied_at | waited }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
   <p class="small muted">Agents decide escalated tickets and can ask customers for more information. Policies are read-only here; managers change them.</p>
 </div>
 {% endblock %}

@@ -346,9 +346,9 @@ CREATE TABLE audit_events (
         'AUTO_APPROVAL_LIMIT', 'STATUS_ONLY', 'OUT_OF_SCOPE']::text[])
 );
 
--- Updates are never allowed. Deletes are allowed only when the session explicitly opts in
--- (SET LOCAL supportflow.allow_audit_purge = 'on'), which the "reset my demo" action does
--- for demo accounts. TRUNCATE during a full rebuild does not fire row triggers.
+-- Updates are never allowed. Deletes are allowed only when a session explicitly opts in
+-- (SET LOCAL supportflow.allow_audit_purge = 'on'), for manual maintenance; the app never
+-- does. TRUNCATE during a full rebuild does not fire row triggers.
 CREATE FUNCTION audit_events_append_only() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN

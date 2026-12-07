@@ -169,7 +169,7 @@ BEGIN
     END;
 END $$;
 
--- 18. The demo reset path can purge audit rows when it opts in.
+-- 18. A session that opts in (manual maintenance) can purge audit rows.
 SET LOCAL supportflow.allow_audit_purge = 'on';
 DELETE FROM audit_events WHERE event_id = 1;
 DO $$ BEGIN

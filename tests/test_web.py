@@ -11,6 +11,7 @@ import secrets
 
 import pytest
 from fastapi.testclient import TestClient
+from psycopg.types.json import Jsonb
 
 from supportflow.ai import FakeLLM, Reply, ToolCall
 from supportflow.security import hash_password
@@ -77,6 +78,17 @@ def test_sign_in_and_role_gates(client, conn):
     assert client.get("/audit").status_code == 403
     r = client.get("/orders")
     assert r.headers["x-frame-options"] == "DENY" and r.headers["x-content-type-options"] == "nosniff"
+    assert "script-src 'self';" in r.headers["content-security-policy"] and "<script>" not in r.text
+
+
+def test_errors_are_pages_not_json(client, conn):
+    r = client.get("/no/such/page")
+    assert r.status_code == 404 and r.headers["content-type"].startswith("text/html") and "find that page" in r.text
+    cid, uid = customer_user(conn)
+    login(client, conn, uid)
+    oid = order(conn, "return_in_window", cid)
+    r = post(client, f"/orders/{oid}/help", {"key": "k"}, page=f"/orders/{oid}/help")      # no request type at all
+    assert r.status_code == 422 and r.headers["content-type"].startswith("text/html") and "missing something" in r.text
 
 
 @pytest.mark.parametrize("target, lands_on", [
@@ -240,6 +252,32 @@ def test_read_my_message_points_to_the_order_that_has_the_item(client, conn):
     assert f'href="/orders/{headphones}/help"' in page
 
 
+def test_a_reply_on_a_decided_ticket_reaches_an_agent_and_gets_an_answer(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "return_expired", cid)
+    login(client, conn, uid)
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {"intent": "return", "lines": "1", "key": "rd", "accurate": "true",
+                                                           "attested_unused": "true", "attested_packaging": "true"},
+                           page=f"/orders/{oid}/help"))
+    assert conn.execute("SELECT status, outcome FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone() == (
+        "resolved", "denied")
+    post(client, f"/tickets/{tid}/reply", {"text": "I asked within the window by phone."}, page=f"/tickets/{tid}")
+
+    login(client, conn, staff(conn, "agent"))
+    queue = client.get("/agent/queue").text
+    assert "Customer replies on other tickets" in queue and f"T-{tid}" in queue and "within the window by phone" in queue
+    assert 'action="/agent/tickets/%d/reply"' % tid in client.get(f"/agent/tickets/{tid}").text
+    r = post(client, f"/agent/tickets/{tid}/reply", {"message": "We checked: the call log shows no request."},
+             page=f"/agent/tickets/{tid}")
+    assert r.headers["location"] == "/agent/queue" and f'href="/agent/tickets/{tid}"' not in client.get("/agent/queue").text
+    assert conn.execute("SELECT status, outcome FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone() == (
+        "resolved", "denied")                                             # the decision doesn't change
+
+    login(client, conn, uid)
+    page = client.get(f"/tickets/{tid}").text
+    assert "Support agent" in page and "call log shows no request" in page
+
+
 def test_chat_proposes_and_the_customer_presses_submit(client, conn):
     cid, uid = customer_user(conn)
     oid = order(conn, "return_in_window", cid)
@@ -355,6 +393,10 @@ def test_manager_saves_a_policy_version_and_resolves_the_holiday_conflict(client
                    page="/manager/policies/POL-02")
         assert bad.status_code == 303
         assert "Not saved" in client.get("/manager/policies/POL-02").text
+        post(client, "/manager/policies/POL-02", {"body": body, "param_window_days": "400", "param_auto_approve_limit": "500",
+                                                  "param_required_evidence": ["damage_photo", "packaging_photo"]},
+             page="/manager/policies/POL-02")
+        assert "window_days must be between 1 and 365" in client.get("/manager/policies/POL-02").text
         post(client, "/manager/policies/POL-02", {"body": body, "param_window_days": "10", "param_auto_approve_limit": "600",
                                                   "param_required_evidence": ["damage_photo", "packaging_photo"]},
              page="/manager/policies/POL-02")
@@ -384,3 +426,34 @@ def test_the_models_reading_is_recorded_from_the_session(client, conn):
                          (tid,)).fetchone()[0]
     assert trace["intent"] == "damage" and trace["confidence"] == 0.93 and trace["source"] == "request_form"
     assert "Read as a damaged-item claim" in client.get(f"/tickets/{tid}").text
+
+
+def test_a_database_built_before_a_setting_was_retired_still_saves(client, conn):
+    """Neon's POL-08 still carries base_window_days; the form hides it and keeps it."""
+    active = """SELECT v.policy_version_id, v.body, v.params FROM policy_versions v JOIN policies p USING (policy_id)
+                WHERE p.code = 'POL-08' AND v.is_active"""
+    original, body, params = conn.execute(active).fetchone()
+    conn.execute("""UPDATE policy_versions SET params = params || '{"base_window_days": 30}'
+                    WHERE policy_version_id = %s""", (original,))
+    try:
+        login(client, conn, staff(conn, "manager"))
+        assert "param_base_window_days" not in client.get("/manager/policies/POL-08").text
+        form = {"body": body, "param_window_days": "20", "param_period_start": "thanksgiving", "param_period_end": "12-31"}
+        post(client, "/manager/policies/POL-08", form, page="/manager/policies/POL-08")
+        assert "shorter than POL-01&#39;s 30-day window" in client.get("/manager/policies/POL-08").text
+        post(client, "/manager/policies/POL-08", dict(form, param_window_days="50"), page="/manager/policies/POL-08")
+        saved = conn.execute(active).fetchone()[2]
+        assert saved["window_days"] == 50 and saved["base_window_days"] == 30
+    finally:
+        conn.execute("""UPDATE policy_versions SET is_active = false
+                        WHERE policy_id = (SELECT policy_id FROM policies WHERE code = 'POL-08')""")
+        conn.execute("UPDATE policy_versions SET is_active = true WHERE policy_version_id = %s", (original,))
+        conn.execute("UPDATE policy_versions SET params = %s WHERE policy_version_id = %s", (Jsonb(params), original))
+
+
+def test_how_it_works_is_public_and_counts_from_the_database(client, conn):
+    client.cookies.clear()
+    page = client.get("/how-it-works")
+    assert page.status_code == 200 and "The rules engine decides, in real time" in page.text
+    assert re.search(r"[\d,]+ decided by the rules", page.text) and "policy vectors" in page.text
+    assert 'href="/how-it-works"' in client.get("/login").text

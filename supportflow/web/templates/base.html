@@ -16,7 +16,7 @@
   "customer": [("/orders", "My orders"), ("/tickets", "Support tickets"), ("/chat", "Chat")],
   "agent": [("/agent/queue", "Escalation queue"), ("/audit", "Decision log")],
   "manager": [("/manager/policies", "Policies"), ("/audit", "Audit log"), ("/agent/queue", "Queue")],
-}[user.role] %}
+}[user.role] + [("/how-it-works", "How it works")] %}
 <header class="top {{ user.role }}">
   <div class="top-inner">
     <a class="brand" href="/">SupportFlow</a>

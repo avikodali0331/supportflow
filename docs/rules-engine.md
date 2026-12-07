@@ -50,7 +50,8 @@ picture. The exception is ownership: a request on another customer's order stops
 check, so the trace and explanation reveal nothing about the order.
 
 Approvals cite and explain every check. Other outcomes cite and explain only the checks that
-stopped them, deciding check first, so a denial does not list what passed.
+stopped them, deciding check first, so a denial does not list what passed. A denial explains
+only its denials: it is final, so it doesn't also ask for photos or mention an agent review.
 
 ## Checks by request type
 
@@ -90,6 +91,10 @@ These are our choices where the policies are silent. Each one is tested.
   applies the 14-day window to the whole request.
 - **Unknown category on a damage claim** uses POL-02's 7 days. POL-06's "go to an agent"
   is about whether an item is *returnable*, which a damage claim doesn't depend on.
+- **One source for the standard window.** POL-08 stores only its own window (45 days) and its
+  holiday period; the standard window it extends is read from the active POL-01, so a manager who
+  changes POL-01 changes the start of the conflict too. POL-08's window can't be saved shorter
+  than POL-01's.
 - **Holiday extension and electronics.** POL-08 extends the 30-day standard window; it does
   not extend POL-09's 14-day electronics window (POL-09 is the more specific policy).
 - **Return or damage request on an order not yet delivered** gets a status answer (POL-07)

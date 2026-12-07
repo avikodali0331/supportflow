@@ -137,6 +137,15 @@ def test_the_model_alone_never_creates_a_ticket(conn):
     assert conn.execute("SELECT count(*) FROM support_tickets WHERE customer_id = %s", (cid,)).fetchone()[0] == 0
 
 
+def test_a_status_question_is_answered_not_proposed(conn):
+    cid = customer(conn)
+    oid = order(conn, "in_transit", cid)
+    llm = FakeLLM([calls(("submit_request", {"order_id": oid, "request_type": "order_status"})),
+                   Reply("Your yoga mat shipped on January 18 and is expected on January 25.")])
+    reply = agent(conn, llm, cid).respond(None, "where is my yoga mat")
+    assert reply.proposal is None and "status question needs no request" in reply.tool_calls[0]["result"]["error"]
+
+
 def test_confirming_twice_makes_one_ticket_and_only_the_owner_can(conn):
     cid, other = customer(conn), customer(conn)
     oid = order(conn, "return_in_window", cid)

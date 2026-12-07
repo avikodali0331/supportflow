@@ -26,6 +26,7 @@ from when the database was built.
 | `views/chat.py` | Chat page, its JSON endpoints (`/chat/messages`, and `/chat/confirm` for the proposal button) and the proposal cards |
 | `views/agent.py` | Escalation queue, ticket workspace, decisions |
 | `views/manager.py` | Policies, precedence, audit log, decision trace |
+| `views/about.py` | The public How it works page |
 | `templates/`, `static/` | One template per mockup screen; `app.css` uses the mockups' colours |
 
 ## Pages
@@ -33,11 +34,12 @@ from when the database was built.
 | Role | Path | Mockup | Notes |
 |---|---|---|---|
 | all | `/login` | Main | Throttled: 10 failed attempts per 15 minutes per IP |
+| all (public) | `/how-it-works` | none | When the language model is used and when it isn't (indexing ahead of time, the form and the chat, the rules engine, the agent's brief), with live counts of decisions, vectors and model calls from the database |
 | customer | `/orders` | Orders | Keyset pagination, 10 per page, each order's latest ticket |
 | customer | `/orders/{id}/help` | Request | Offers only the request types that fit the order's state (`rules.request_types`: damage, return and "delivered but not received" after delivery; "not delivered" before it). "Read my message" asks Gemini to fill in the form; a type the order isn't ready for, or an item that is on another of the customer's orders, is explained instead of filled in. The customer can change anything before sending |
 | customer | `/chat` | Question | Chat assistant. Requests and handoffs appear as cards built from the database, sent only when the customer presses the button; the side panel shows each tool call with its arguments and result |
 | customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, photo upload while evidence is pending, reply to an agent |
-| agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason |
+| agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason; below them, customer replies on tickets that aren't escalated and haven't been answered |
 | agent | `/agent/tickets/{id}` | Workspace | Order facts, customer history, rule checks, AI summary, similar past tickets (pgvector), decision form |
 | manager | `/manager/policies/{code}` | Policies | Save a new version; resolve the POL-08 vs POL-01 holiday conflict |
 | agent, manager | `/audit` | Audit | Filters (ticket or order number, outcome, policy, rules or agent), keyset pagination, 25 per page |
@@ -57,6 +59,7 @@ transaction with its audit event.
 | Verification button | `record_verification`, then a re-check of tickets waiting for it |
 | Customer reply | `customer_reply` (a note on the ticket) |
 | Agent: ask the customer | `request_info`: an `agent_message` note and an `info_requested` event; the ticket stays escalated |
+| Agent: reply to the customer (ticket not escalated) | `agent_reply`: an `agent_message` note; the decision doesn't change |
 | Agent: refund, replacement, reshipment, answer, deny | `agent_decide` with the reason shown to the customer (required) and an internal note (optional); only the remedies the request type allows are offered, and the service refuses any other |
 | Manager: save version | `save_policy_version`: deactivates the old version, inserts the new one, re-checks open tickets that cited the policy, then re-embeds the policy text |
 | Manager: precedence | `set_precedence`: records which policy wins (or keeps sending to agents) and re-checks waiting tickets |
@@ -76,7 +79,10 @@ provider. A failed payout stays on the ticket for a retry; it never undoes the a
 - **Roles**: `require("agent", "manager")` on each route; a wrong role gets a 403 page.
 - **Uploads**: images only, 10 MB at most. Only the metadata is stored (the demo has no file storage).
 - **Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-  `Referrer-Policy: same-origin`.
+  `Referrer-Policy: same-origin`, and a `Content-Security-Policy` that allows scripts only from
+  the app itself (`script-src 'self'`; the page scripts are files in `static/`, none inline).
+- **Errors**: an unknown URL gets the HTML 404 page and a missing or malformed form field an
+  HTML 422 page; the chat's JSON endpoints get JSON errors.
 - Jinja autoescapes everything. Chat activity JSON escapes `<` so it can't close its `<script>` tag.
 
 ## Database access

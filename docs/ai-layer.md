@@ -88,7 +88,7 @@ the customer can ignore (`test_the_model_alone_never_creates_a_ticket`).
 | `find_my_orders(product_words?, limit?)` | The signed-in customer's recent orders, optionally filtered by product name |
 | `get_order(order_id)` | Dates, status, items with category and policy class, earlier tickets. Someone else's order answers exactly like a missing one. |
 | `search_policies(question)` | The three closest active policies |
-| `submit_request(order_id, request_type, line_numbers?, remedy?)` | Proposes the request; the customer's Submit sends it to `decisions.submit` with `channel='chat'` |
+| `submit_request(order_id, request_type, line_numbers?, remedy?)` | Proposes the request; the customer's Submit sends it to `decisions.submit` with `channel='chat'` | `request_type` excludes `order_status` and `other`: a status question is answered from `get_order`'s result, never turned into a request.
 | `my_tickets()` | The customer's last 10 tickets |
 | `talk_to_agent(summary, order_id?)` | Proposes a handoff; the customer's button opens an `other` ticket, which always goes to an agent |
 

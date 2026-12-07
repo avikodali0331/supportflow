@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 
 from supportflow.ai import CallContext, LLMError, embed_model, similar_tickets, summarize_ticket
 from supportflow.ai.embeddings import vector_literal
-from supportflow.decisions import InvalidState, NotAllowed, agent_decide, request_info
+from supportflow.decisions import InvalidState, NotAllowed, agent_decide, agent_reply, request_info
 from supportflow.rules import REMEDIES
 
 from .. import format as fmt
@@ -31,7 +31,7 @@ def queue(request: Request, reason: str | None = None, user: User = STAFF, conn:
     counts = conn.execute(q.QUEUE_COUNTS).fetchall()
     code = reason if reason in {c for c, _ in counts} else None
     return render(request, "agent/queue.html", tickets=rows(conn, q.QUEUE, code=code), counts=counts, reason=code,
-                  total=sum(n for _, n in counts))
+                  total=sum(n for _, n in counts), replies=rows(conn, q.REPLIES_WAITING))
 
 
 def _similar(request: Request, conn, ticket_id: int, text: str | None) -> list[dict]:
@@ -106,6 +106,19 @@ def decide(request: Request, ticket_id: int, action: str = Form(...), message: s
     label = fmt.ticket_badge(result.status, result.outcome)[0]
     flash(request, f"T-{ticket_id} recorded: {label.lower()}"
           + (f", refund {fmt.money(result.refund_amount)}" if result.refund_amount else "") + ".")
+    return RedirectResponse("/agent/queue", status_code=303)
+
+
+@router.post("/agent/tickets/{ticket_id}/reply", dependencies=CSRF)
+def reply(request: Request, ticket_id: int, message: str = Form(""), user: User = STAFF,
+          conn: psycopg.Connection = Depends(db)):
+    """Answer a customer who wrote on a ticket outside the queue. The decision stays as it is."""
+    try:
+        agent_reply(conn, ticket_id, user.user_id, message)
+    except (NotAllowed, InvalidState, ValueError) as exc:
+        flash(request, str(exc), "bad")
+        return RedirectResponse(f"/agent/tickets/{ticket_id}", status_code=303)
+    flash(request, f"Reply sent on T-{ticket_id}.")
     return RedirectResponse("/agent/queue", status_code=303)
 
 

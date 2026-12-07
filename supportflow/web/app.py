@@ -12,10 +12,12 @@ import secrets
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg_pool import ConnectionPool
+from starlette.exceptions import HTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from supportflow import config, db
@@ -24,9 +26,15 @@ from supportflow.decisions import InvalidState, NotAllowed, NotFound
 
 from .deps import Forbidden, LoginRequired, current_user, render
 from .paths import STATIC
-from .views import agent, auth, chat, customer, manager
+from .views import about, agent, auth, chat, customer, manager
 
 log = logging.getLogger("supportflow.web")
+
+# Scripts only from this site (no inline scripts); styles may be inline (style attributes) and
+# load the monospace font from Google Fonts. The JSON data block in chat.html is not a script.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+       "base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 
 
 def is_production() -> bool:
@@ -61,7 +69,7 @@ def create_app(database_url: str | None = None, llm: LLM | None | str = "default
     app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie="supportflow",
                        max_age=8 * 3600, same_site="lax", https_only=is_production())
     app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
-    for module in (auth, customer, chat, agent, manager):
+    for module in (auth, customer, chat, agent, manager, about):
         app.include_router(module.router)
 
     @app.middleware("http")
@@ -70,6 +78,7 @@ def create_app(database_url: str | None = None, llm: LLM | None | str = "default
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")
+        response.headers.setdefault("Content-Security-Policy", CSP)
         return response
 
     @app.api_route("/healthz", methods=["GET", "HEAD"], include_in_schema=False)
@@ -105,6 +114,15 @@ def create_app(database_url: str | None = None, llm: LLM | None | str = "default
         return render(request, "error.html", 409, title="Already changed",
                       message=f"Something changed while the page was open: {exc}. Reload to see the latest.")
 
+    @app.exception_handler(RequestValidationError)
+    async def bad_request(request: Request, exc: RequestValidationError):
+        """A form or JSON body missing a field the page always sends (a hand-made request)."""
+        if request.headers.get("accept", "").startswith("application/json") or request.url.path.startswith("/chat/"):
+            return JSONResponse({"error": "The request was missing something. Reload the page and try again."}, 422)
+        return render(request, "error.html", 422, title="Something was missing",
+                      message="The form was missing something. Go back, reload the page and try again.")
+
+    # Starlette's HTTPException, so unknown URLs (raised by the router, not by our code) get the page too.
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
         if request.headers.get("accept", "").startswith("application/json"):

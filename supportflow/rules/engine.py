@@ -325,8 +325,8 @@ class _Evaluation:
         return start <= bought <= end
 
     def holiday_window(self, day: int) -> None:
-        p8 = self.pol.params("POL-08")
-        base, extended = p8["base_window_days"], p8["window_days"]
+        # POL-08 extends POL-01's window, so the standard window is POL-01's own setting.
+        base, extended = self.pol.params("POL-01")["window_days"], self.pol.params("POL-08")["window_days"]
         bought = long_date(local_date(self.order.purchased_at), self.today)
         found = f"holiday order (bought {bought}), day {day}"
         if day <= base:
@@ -616,12 +616,13 @@ class _Evaluation:
 
         # An approval or answer rests on every check, so it cites and explains all of them. Any
         # other outcome cites and explains only the checks that stopped it, governing one first
-        # (a denial for a refunded order shouldn't also say the photos were fine).
+        # (a denial for a refunded order shouldn't also say the photos were fine). A denial is
+        # final, so it leaves out what would only matter if it weren't: missing photos, a review.
         if outcome in ("approve", "answer"):
             relevant = [c for c in self.checks if c.cited or c is governing_check]
             explained = [c for c in self.checks if c.explanation]
         else:
-            blocking = [c for c in self.checks if c.result in PRIORITY]
+            blocking = [c for c in self.checks if c.result == "deny" or (c.result in PRIORITY and outcome != "deny")]
             relevant = explained = [decider] + [c for c in blocking if c is not decider]
         cited: list[str] = list(governing_check.policies) if governing_check else []
         for c in relevant:

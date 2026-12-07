@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}How it works{% endblock %}
+{% macro n(value) %}{{ "{:,}".format(value or 0) }}{% endmacro %}
+{% macro used(purpose) %}{% set c = calls.get(purpose) %}{% if c %}{{ n(c.calls) }} call{{ "s" if c.calls != 1 }}{% if c.ms %}, {{ n(c.ms) }} ms on average{% endif %}{% if c.ok < c.calls %} ({{ n(c.calls - c.ok) }} failed and fell back){% endif %}{% else %}No calls yet{% endif %}{% endmacro %}
+{% block content %}
+<div class="stack" style="max-width: 980px">
+  <div>
+    <h1>How SupportFlow decides</h1>
+    <p class="soft">Refund decisions come from written policies applied by a rules engine in PostgreSQL transactions.
+      The language model ({{ models.chat }} and {{ models.fast }}) reads and writes text around those decisions; it never makes one.
+      Counts below are live from this database.</p>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">1</span><h2>Ahead of time: policies and past tickets are indexed</h2></div>
+    <p>Managers write the ten policies (POL-01 to POL-10). Each change is saved as a new version, and the active version is
+      embedded with {{ models.embed }} into pgvector so the assistant can search policies by meaning.
+      <span class="muted">{{ n(counts.policy_vectors) }} policy vectors.</span></p>
+    <p>Past tickets are embedded once, so agents see how similar requests were decided. A new ticket is embedded the first time an agent opens it.
+      <span class="muted">{{ n(counts.ticket_vectors) }} ticket vectors.</span></p>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">2</span><h2>A customer asks for help</h2></div>
+    <div class="sub stack">
+      <strong>Request form</strong>
+      <p>The customer picks the order and the request type; the form only offers types that fit the order (no damage claim before delivery).
+        No model is involved unless they press <em>Read my message</em>: then {{ models.fast }} labels the text (request type, item, remedy) and fills in the form,
+        which the customer checks before sending. <span class="muted">{{ used("intent") }}.</span></p>
+    </div>
+    <div class="sub stack">
+      <strong>Chat</strong>
+      <p>Each turn, {{ models.chat }} chooses tools the app runs for the signed-in customer only: their orders and tickets (SQL), and policy search (pgvector).
+        Every reply is fact-checked against what those tools returned; a reply that states anything else is rewritten or replaced by the records themselves.
+        The model can only <em>propose</em> a request: nothing is sent until the customer presses Submit on the card. <span class="muted">{{ used("agent_turn") }}.</span></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">3</span><h2>The rules engine decides, in real time</h2></div>
+    <p>The moment a request is submitted, the decision service locks the order row (<span class="mono">SELECT ... FOR UPDATE</span>), loads the facts,
+      and runs the engine against the active policy versions and the precedence rules. It approves, denies, answers, waits for photos or verification,
+      or escalates, and writes the outcome, any refund and an audit entry with every check in one transaction.
+      A unique index stops a second full refund on the same order even if two requests arrive at once.</p>
+    <div class="row">
+      <span class="badge ok">{{ n(counts.by_rules) }} decided by the rules</span>
+      <span class="badge info">{{ n(counts.on_hold) }} waiting for the customer</span>
+      <span class="badge warn">{{ n(counts.waiting) }} with an agent now</span>
+      <span class="badge neutral">{{ n(counts.by_agents) }} decided by agents</span>
+    </div>
+    <p class="small muted">Every decision lists its reasons and the policy behind each one, on the customer's ticket page.</p>
+  </div>
+
+  <div class="card">
+    <div class="row"><span class="step-no">4</span><h2>A person takes over when the rules can't settle it</h2></div>
+    <p>Policy conflicts, claims above the automatic limit, delivery disputes, missing data and repeat requests go to the agent queue with the rule that sent them.
+      At escalation, {{ models.fast }} writes a two-sentence brief from the ticket's facts (checked the same way), and pgvector shows similar past tickets.
+      The agent decides; the database still enforces the refund limits. <span class="muted">{{ used("summary") }}.</span></p>
+    <p>Managers change policies and settle conflicts (for example POL-08's holiday window against POL-01). Open tickets are re-checked under the new rule,
+      and past decisions keep pointing at the policy version they used.</p>
+  </div>
+
+  <div class="card">
+    <h2>Where to see it</h2>
+    <div class="kv"><span>Customer</span><span>Ticket page: the decision, each reason and its policy. Chat: the tools the assistant called, beside the conversation.</span></div>
+    <div class="kv"><span>Support agent</span><span>Workspace: the customer's words, the rule trace, similar tickets, the AI brief, order evidence and history.</span></div>
+    <div class="kv"><span>Manager</span><span>Audit log, then a ticket's decision trace: the SQL that loaded the facts, the policy search, every rule check and the audit events.</span></div>
+    <p class="small muted">Embedding calls: {{ used("embedding") }}.{% if not available %} The assistant isn't connected on this server, so the request form and the rules work without it.{% endif %}</p>
+  </div>
+</div>
+{% endblock %}

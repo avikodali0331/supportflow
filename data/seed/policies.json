@@ -47,7 +47,7 @@
       "code": "POL-08",
       "title": "Holiday extension",
       "body": "Orders placed from Thanksgiving Day through December 31 get a 45-day return window instead of 30 days, measured from delivery. This applies to non-damage returns only; damage claims follow POL-02 or POL-09. Returns on days 0 to 30 are evaluated under POL-01. Returns on days 31 to 45 conflict with POL-01 and go to an agent until a manager sets a precedence rule. From day 46 the return is declined.",
-      "params": {"window_days": 45, "base_window_days": 30, "period_start": "thanksgiving", "period_end": "12-31"}
+      "params": {"window_days": 45, "period_start": "thanksgiving", "period_end": "12-31"}
     },
     {
       "code": "POL-09",

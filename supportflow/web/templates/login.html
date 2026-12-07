@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import csrf_field %}
 {% block title %}Sign in{% endblock %}
+{% block scripts %}<script src="/static/login.js"></script>{% endblock %}
 {% block main_class %}{% endblock %}
 {% block content %}
 <div class="top"><div class="top-inner"><span class="brand">SupportFlow</span></div></div>
@@ -14,6 +15,7 @@
       <li>Agents get escalations with the facts already gathered.</li>
       <li>Managers control the policies the rules run on.</li>
     </ul>
+    <p><a href="/how-it-works">How it works: when the AI is used, and when it isn't</a></p>
   </section>
   <section class="box stack">
     <form class="card" method="post" action="/login">
@@ -37,10 +39,4 @@
     </div>
   </section>
 </div>
-<script>
-document.querySelectorAll('[data-email]').forEach(b => b.addEventListener('click', () => {
-  document.getElementById('email').value = b.dataset.email;
-  document.querySelector('[name=password]').focus();
-}));
-</script>
 {% endblock %}

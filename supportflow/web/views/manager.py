@@ -29,7 +29,7 @@ log = logging.getLogger("supportflow.web")
 
 PARAM_LABELS = {
     "period_start": "Period starts", "period_end": "Period ends (MM-DD)",
-    "window_days": "Return window (days)", "base_window_days": "Standard window it extends (days)",
+    "window_days": "Return window (days)",
     "auto_approve_limit": "Automatic approval limit (R$)", "required_evidence": "Required evidence",
     "lost_after_days": "Lost after this many days past the estimate", "max_full_refunds": "Full refunds per order",
     "repeat_review_days": "Repeat requests go to an agent within (days)",
@@ -37,6 +37,10 @@ PARAM_LABELS = {
     "non_returnable_classes": "Non-returnable categories", "return_window_days": "Return window (days)",
     "damage_window_days": "Damage claim window (days)", "requires_attestation": "Customer must confirm unused and packaged",
 }
+
+# Settings a newer seed no longer has, kept as they are on databases built before: POL-08's
+# copy of the standard window (the engine reads POL-01's own window instead).
+RETIRED_PARAMS = {"base_window_days"}
 
 # The one conflict the policies leave open: holiday-period returns after POL-01's window
 # but within POL-08's (days 31 to 45 as seeded).
@@ -77,7 +81,7 @@ def policy_page(request: Request, code: str, error: str | None = None, user: Use
     return render(request, "manager/policies.html", policies=policies, p=current, precedence=precedence,
                   history=rows(conn, q.POLICY_HISTORY, code=code), conflict_rule=rule, waiting=waiting,
                   show_conflict=code in (CONFLICT["a"], CONFLICT["b"]), windows=_windows(conn),
-                  error=error, labels=PARAM_LABELS,
+                  error=error, labels=PARAM_LABELS, retired=RETIRED_PARAMS,
                   choices={k: sorted(v) for k, v in LIST_CHOICES.items()},
                   conflicted={CONFLICT["a"], CONFLICT["b"]} if rule and rule["resolution"] == "escalate" else set())
 
@@ -86,7 +90,9 @@ def _params_from_form(current: dict, form) -> dict:
     out = {}
     for key, old in current.items():
         name = f"param_{key}"
-        if isinstance(old, bool):
+        if key in RETIRED_PARAMS:
+            out[key] = old
+        elif isinstance(old, bool):
             out[key] = form.get(name) == "true"
         elif isinstance(old, list):
             out[key] = form.getlist(name)

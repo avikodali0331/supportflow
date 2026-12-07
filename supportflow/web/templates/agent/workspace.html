@@ -100,6 +100,13 @@
       {% if t.refund_amount %}<div class="kv"><span>Refund</span><span>{{ t.refund_amount | money }}</span></div>{% endif %}
       {% if t.remedy_granted and not t.refund_amount %}<div class="kv"><span>Remedy</span><span>{{ t.remedy_granted | remedy }}</span></div>{% endif %}
     </div>
+    <form class="card" method="post" action="/agent/tickets/{{ t.ticket_id }}/reply">
+      {{ csrf_field(csrf) }}
+      <h2>Reply to the customer</h2>
+      <label>Message <textarea name="message" required maxlength="2000" placeholder="Thanks for writing. Here's what the decision was based on..."></textarea></label>
+      <button class="btn">Send reply</button>
+      <p class="hint">The customer sees it on the ticket. The decision above doesn't change; a new request is decided by the rules again.</p>
+    </form>
     {% endif %}
 
     <div class="card">

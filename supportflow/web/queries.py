@@ -142,6 +142,20 @@ ORDER BY coalesce(esc.created_at, t.created_at), t.ticket_id      -- longest wai
 LIMIT 200
 """
 
+REPLIES_WAITING = """
+SELECT t.ticket_id, t.order_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
+       c.full_name AS customer, r.body AS reply, r.created_at AS replied_at
+FROM support_tickets t
+JOIN customers c USING (customer_id)
+JOIN LATERAL (SELECT body, created_at FROM ticket_notes n WHERE n.ticket_id = t.ticket_id AND n.kind = 'customer_reply'
+              ORDER BY n.note_id DESC LIMIT 1) r ON true
+WHERE t.status <> 'escalated'
+  AND r.created_at > coalesce((SELECT max(created_at) FROM ticket_notes m
+                               WHERE m.ticket_id = t.ticket_id AND m.kind = 'agent_message'), '-infinity')
+ORDER BY r.created_at
+LIMIT 50
+"""
+
 QUEUE_COUNTS = """
 SELECT escalation_code, count(*) FROM support_tickets WHERE status = 'escalated' GROUP BY 1 ORDER BY 2 DESC
 """
@@ -258,4 +272,19 @@ SELECT m.message_id, m.sender, m.body, m.tool_calls, m.created_at
 FROM messages m JOIN conversations c USING (conversation_id)
 WHERE m.conversation_id = %(conversation_id)s AND c.customer_id = %(customer_id)s
 ORDER BY m.created_at, m.message_id
+"""
+
+HOW_DECISIONS = """
+SELECT count(*) FILTER (WHERE status = 'resolved' AND decided_by IS NULL) AS by_rules,
+       count(*) FILTER (WHERE status = 'resolved' AND decided_by IS NOT NULL) AS by_agents,
+       count(*) FILTER (WHERE status = 'escalated') AS waiting,
+       count(*) FILTER (WHERE status IN ('evidence_pending', 'verification_pending')) AS on_hold,
+       (SELECT count(*) FROM policy_embeddings) AS policy_vectors,
+       (SELECT count(*) FROM ticket_embeddings) AS ticket_vectors
+FROM support_tickets
+"""
+
+HOW_MODEL_CALLS = """
+SELECT purpose, count(*) AS calls, count(*) FILTER (WHERE ok) AS ok, round(avg(latency_ms) FILTER (WHERE ok)) AS ms
+FROM llm_calls GROUP BY purpose
 """

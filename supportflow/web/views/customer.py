@@ -64,10 +64,14 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
     policies = {r["code"]: r for r in rows(conn, q.ACTIVE_POLICIES)}
     bought = order["purchased_at"].astimezone(clock.BUSINESS_ZONE).date()
     holiday = in_holiday_period(bought, policies["POL-08"]["params"] if "POL-08" in policies else None)
-    codes = policies_for(form.get("intent") or "other", classes, holiday)
+    types = request_types(order["status"], order["delivered_at"])
+    applies: dict[str, list[str]] = {}            # policy code -> the request types it may govern here
+    for intent in types:
+        for code in policies_for(intent, classes, holiday):
+            applies.setdefault(code, []).append(intent)
     return render(request, "customer/request.html", status_code, order=order, lines=lines, form=form, reading=reading,
-                  error=error, remedies=REMEDIES, types=request_types(order["status"], order["delivered_at"]),
-                  policies=[policies[c] for c in codes if c in policies],
+                  error=error, remedies=REMEDIES, types=types,
+                  policies=[dict(policies[c], intents=" ".join(applies[c])) for c in sorted(applies) if c in policies],
                   earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]))
 
 

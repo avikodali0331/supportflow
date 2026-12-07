@@ -54,8 +54,9 @@ def validate_params(current: dict, new: dict) -> dict:
                 value = int(value)
             except (TypeError, ValueError):
                 raise ValueError(f"{key} must be a whole number") from None
-            if value <= 0 or value > 100_000:
-                raise ValueError(f"{key} must be between 1 and 100,000")
+            most = 365 if key.endswith("_days") else 100_000    # day counts; money and counts
+            if not 1 <= value <= most:
+                raise ValueError(f"{key} must be between 1 and {most:,}")
         elif isinstance(old, list):
             if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
                 raise ValueError(f"{key} must be a list")
@@ -71,8 +72,6 @@ def validate_params(current: dict, new: dict) -> dict:
                 if value != "thanksgiving":
                     date(2028, int(value[:2]), int(value[3:]))     # 02-30 raises ValueError
         clean[key] = value
-    if "window_days" in clean and "base_window_days" in clean and clean["window_days"] < clean["base_window_days"]:
-        raise ValueError("the holiday window can't be shorter than the standard window")
     return clean
 
 
@@ -93,6 +92,11 @@ def save_policy_version(conn: psycopg.Connection, code: str, manager_user_id: in
         current = conn.execute("""SELECT policy_version_id, version, body, params FROM policy_versions
                                   WHERE policy_id = %s AND is_active""", (policy_id,)).fetchone()
         clean = validate_params(current[3], params)
+        if code == "POL-08":           # the holiday extension can't end before POL-01's window does
+            standard = conn.execute("""SELECT (v.params->>'window_days')::int FROM policy_versions v
+                                       JOIN policies p USING (policy_id) WHERE p.code = 'POL-01' AND v.is_active""").fetchone()
+            if standard and clean["window_days"] < standard[0]:
+                raise ValueError(f"the holiday window can't be shorter than POL-01's {standard[0]}-day window")
         if body == current[2] and clean == current[3]:
             raise InvalidState("nothing changed")
         conn.execute("UPDATE policy_versions SET is_active = false WHERE policy_version_id = %s", (current[0],))

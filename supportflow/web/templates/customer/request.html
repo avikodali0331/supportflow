@@ -148,10 +148,11 @@
       {% endfor %}
     </div>
     {% if policies %}
-    <div class="card">
+    <div class="card" data-intents="{{ types | join(' ') }}">
       <h2>Policies that may apply</h2>
+      <p class="small muted">For the request type chosen. The rules engine checks them when you send it.</p>
       {% for p in policies %}
-      <div class="stack" style="gap:4px"><span><span class="pol">{{ p.code }}</span> <strong>{{ p.title }}</strong></span>
+      <div class="stack" style="gap:4px" data-intents="{{ p.intents }}"><span><span class="pol">{{ p.code }}</span> <strong>{{ p.title }}</strong></span>
         <span class="small muted">{{ p.body | truncate(190) }}</span></div>
       {% endfor %}
     </div>
@@ -159,22 +160,4 @@
   </aside>
 </div>
 {% endblock %}
-{% block scripts %}
-<script>
-(() => {
-  const form = document.getElementById('request-form');
-  const sync = () => {
-    const picked = (form.querySelector('[name=intent]:checked') || {}).value;
-    form.querySelectorAll('[data-intents]').forEach(el => {
-      const show = picked && el.dataset.intents.split(' ').includes(picked);
-      el.hidden = !show;
-      el.querySelectorAll('input').forEach(i => { i.disabled = !show; });
-    });
-    const remedies = [...form.querySelectorAll('[name=remedy]')].filter(i => !i.disabled);
-    if (remedies.length && !remedies.some(i => i.checked)) remedies[0].checked = true;
-  };
-  form.addEventListener('change', e => { if (e.target.name === 'intent') sync(); });
-  sync();
-})();
-</script>
-{% endblock %}
+{% block scripts %}<script src="/static/request.js"></script>{% endblock %}
