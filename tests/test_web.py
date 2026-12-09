@@ -296,7 +296,7 @@ def test_chat_proposes_and_the_customer_presses_submit(client, conn):
     confirm = {"message_id": card["message_id"], "item_unused": True, "original_packaging": True}
     assert client.post("/chat/confirm", json=confirm).status_code == 403                    # no token
     done = client.post("/chat/confirm", json=confirm, headers={"X-CSRF-Token": token}).json()
-    assert done["cards"][0]["label"] == "Approved" and done["text"].startswith("Approved: a refund")
+    assert done["cards"][0]["label"] == "Approved" and done["text"].startswith("Good news: your refund of R$ ")
     tid = done["cards"][0]["ticket_id"]
     assert conn.execute("SELECT status::text FROM refund_transactions WHERE ticket_id = %s", (tid,)).fetchone() == (
         "succeeded",)

@@ -509,7 +509,7 @@ def test_escalation_from_chat_gets_an_agent_summary(conn):
     proposed = bot.respond(None, "return the toy kitchen")
     reply = bot.confirm(proposed.message_id, item_unused=True, original_packaging=True)
     assert reply.ticket.status == "escalated"
-    assert "with a support agent" in reply.text
+    assert "with one of our support agents" in reply.text
     note = conn.execute("SELECT body FROM ticket_notes WHERE ticket_id = %s AND kind = 'ai_summary'",
                         (reply.ticket.ticket_id,)).fetchall()
     assert len(note) == 1 and "POL-08" in note[0][0]

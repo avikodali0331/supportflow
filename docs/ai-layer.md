@@ -141,7 +141,7 @@ For a return it also shows two unticked boxes ("unused", "in its original packag
 "submits" without asking, or escalates a question it can't answer, produces at most a card
 the customer can ignore (`test_the_model_alone_never_creates_a_ticket`).
 
-The text above a card is the server's fixed sentence ("Here's the request I'd send..."). When
+The text above a card is the server's fixed sentence ("Here's the request I can send for you..."). When
 the customer's message also asked something ("what's your policy for defective items? I'd
 like a replacement"), one more model call answers it above that sentence
 (`_answer_beside_proposal`):
