@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
+import numpy as np
 import pytest
 
 from supportflow import config
@@ -38,12 +39,13 @@ def at(days_ago: int | None, hour: int) -> datetime | None:
     return datetime.combine(TODAY - timedelta(days=days_ago), time(hour), tzinfo=BUSINESS_ZONE)
 
 
-def scenario_order(code: str, customer_id: int = OWNER) -> Order:
-    s = SCENARIOS[code]
+def scenario_order(code: str, customer_id: int = OWNER, scenario: demo.Scenario | None = None) -> Order:
+    """The order a demo account gets for `code`: Mariana's, or a class account's `scenario`."""
+    s = scenario or SCENARIOS[code]
     purchased, shipped, delivered = s.purchased, s.shipped, s.delivered
     estimated = TODAY - timedelta(days=s.estimated)
     if code == "holiday_conflict":
-        bought, arrived = demo.holiday_purchase_date(TODAY)
+        bought, arrived = demo.holiday_purchase_date(TODAY, s.delivered or demo.HOLIDAY_DAYS)
         purchased, shipped, delivered = (TODAY - bought).days, (TODAY - bought).days - 1, (TODAY - arrived).days
         estimated = arrived + timedelta(days=3)
     lines = []
@@ -59,9 +61,9 @@ def scenario_order(code: str, customer_id: int = OWNER) -> Order:
 
 
 def facts(code: str, intent: str, *, verified=(True, True), prior=(), now=NOW, order=None,
-          requester=OWNER, **request) -> Facts:
+          requester=OWNER, scenario=None, **request) -> Facts:
     return Facts(request=Request(intent=intent, requester_customer_id=requester, **request),
-                 order=order or scenario_order(code), verification=Verification(*verified),
+                 order=order or scenario_order(code, scenario=scenario), verification=Verification(*verified),
                  now=now, prior_tickets=tuple(prior))
 
 
@@ -145,6 +147,47 @@ def test_scenario(code, kw, outcome, governing, reason):
     if decision.outcome != "approve":
         assert decision.remedy_granted is None and decision.refund_amount is None
     assert decision.explanations, "every outcome explains itself to the customer"
+
+
+# --------------------------------------------------------------------------- class accounts
+# The thirty class accounts get each scenario with other products and days (demo.VARIANTS).
+# Every version must decide like Mariana's. Five seeds of thirty accounts cover every product
+# in every pool and nearly every day in every range.
+
+CLASS_VERSIONS = {s.code: [] for s in demo.SCENARIOS}
+for seed in range(5):
+    for account in demo.class_scenarios(np.random.default_rng(seed), len(demo.CLASS_CUSTOMERS)):
+        for version in account:
+            CLASS_VERSIONS[version.code].append(version)
+
+
+@pytest.mark.parametrize("code, kw, outcome, governing, reason", CASES,
+                         ids=[f"{c[0]}-{c[1]['intent']}-{c[2]}" for c in CASES])
+def test_every_class_version_decides_like_marianas(code, kw, outcome, governing, reason):
+    for version in CLASS_VERSIONS[code]:
+        decision = decide(facts(code, scenario=version, **kw), POLICIES)
+        got = (decision.outcome, decision.governing_policy,
+               decision.reason_codes[0] if decision.reason_codes else None)
+        assert got == (outcome, governing, reason), (version, [c.as_json() for c in decision.checks])
+
+
+def test_class_accounts_cover_every_product_and_differ():
+    used = {code: {v.lines for v in versions} for code, versions in CLASS_VERSIONS.items()}
+    assert all(used[code] == set(pool) for code, pool in demo.VARIANTS.items())
+    accounts = demo.class_scenarios(np.random.default_rng(0), len(demo.CLASS_CUSTOMERS))
+    looks = {tuple((v.lines, v.delivered, v.estimated) for v in a) for a in accounts}
+    assert len(looks) == len(accounts)                                   # no two accounts alike
+    assert all(len({ln.product for v in a for ln in v.lines}) == sum(len(v.lines) for v in a)
+               for a in accounts)                                        # no product twice in one account
+
+
+def test_every_demo_product_has_one_category():
+    lines = [ln for s in demo.SCENARIOS for ln in s.lines]
+    lines += [ln for pool in demo.VARIANTS.values() for v in pool for ln in v]
+    category = {}
+    for ln in lines:
+        assert category.setdefault(ln.product, ln.category) == ln.category, ln.product
+        assert ln.category in CATEGORIES, ln.category
 
 
 # --------------------------------------------------------------------------- mockup details

@@ -83,6 +83,11 @@ TEXT = {
 LABEL = {"order_status": "an order status question", "return": "a return", "damage": "a damaged-item claim",
          "lost_shipment": "a lost-shipment claim", "disputed_delivery": "a disputed delivery",
          "other": "a general question"}
+# The customer's words on each demo account's refunded return (scenario already_refunded).
+RETURN_TEXT = {
+    "Running shoes": "They run a size small. I'd like to return them, I only tried them on indoors.",
+    None: "I'd like to return the {item}: not what I expected, and never used.",
+}
 
 
 # --------------------------------------------------------------------------- state
@@ -261,8 +266,8 @@ class History:
         return plan.sort_values(["created_at", "order_id"]).reset_index(drop=True)
 
     def demo_plan(self, manifest: pd.DataFrame | None) -> pd.DataFrame:
-        """Every demo account's past: the refunded running shoes (Ticket57140 mockup) and a
-        status question on an old order."""
+        """Every demo account's past: a refunded return (Mariana's running shoes are the
+        Ticket57140 mockup) and a status question on an old order."""
         if manifest is None or manifest.empty:
             return pd.DataFrame(columns=["order_id", "customer_id", "intent", "created_at", "fixed_text"])
         o = self.frames["orders"].set_index("order_id")
@@ -272,11 +277,12 @@ class History:
             if m["scenario"] == "already_refunded":
                 rows.append({"order_id": m["order_id"], "customer_id": order["customer_id"], "intent": "return",
                              "created_at": order["delivered_at"].normalize() + pd.Timedelta(days=24, hours=19, minutes=46),
-                             "fixed_text": "They run a size small. I'd like to return them, I only tried them on indoors."})
+                             "fixed_text": RETURN_TEXT.get(m.get("product"), RETURN_TEXT[None]).format(
+                                 item=str(m.get("product", "item")).lower())})
             elif m["scenario"] == "history_pan":
                 rows.append({"order_id": m["order_id"], "customer_id": order["customer_id"], "intent": "order_status",
                              "created_at": order["purchased_at"] + pd.Timedelta(days=3, hours=2),
-                             "fixed_text": "Has my cast iron pan shipped yet?"})
+                             "fixed_text": f"Has my {str(m.get('product', 'Cast iron pan')).lower()} shipped yet?"})
         return pd.DataFrame(rows)
 
     def load_orders(self, order_ids) -> None:

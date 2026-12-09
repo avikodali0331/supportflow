@@ -35,7 +35,7 @@ in each demo account exercises which scenario).
 | olist | `supportflow/data/olist.py` | Reads the Olist CSVs, merges per-order customer IDs into people, shifts dates 2,926 days (418 weeks, so weekdays and Black Friday line up), cleans impossible carrier dates, and measures the distributions the generator copies |
 | catalog | `catalog.py` | Categories from `data/seed/categories.csv` (policy class per category), product names generated from each category's noun list, three synthetic categories (gift cards, personalized, digital) |
 | synthetic | `synthetic.py` | ~900K orders with realistic timing, customer and product skew, and shipping outcomes |
-| demo | `demo.py` | 20 demo customers with 19 scenario orders each, 3 agents and 2 managers |
+| demo | `demo.py` | Mariana Souza and 30 class accounts with 19 scenario orders each (the class accounts' on their own products and dates), 3 agents and 2 managers |
 | assemble | `build.py` | Samples whole customers down to the target scale, assigns final IDs, names and verification |
 | history | `history.py` | ~2% of orders get support requests, replayed as events and decided by the rules engine (skip with `--no-history`) |
 | load | `load.py` | Drops and recreates the schema, then `COPY` for every table |

@@ -211,7 +211,7 @@ left out of the diagram for readability.
 | `customer_verification` | ~40,000 | Generated for a subset of customers |
 | `products` | ~33,000 | 32,951 Olist products (names generated per category) + a few synthetic gift-card, personalized and digital products |
 | `categories` | ~76 | Olist's 73 categories (71 translated, 2 translated by us) + 3 synthetic; policy class hand-mapped |
-| `app_users` | ~25 | ~20 demo customers, 3 agents, 2 managers |
+| `app_users` | 36 | 31 demo customers, 3 agents, 2 managers |
 | `policies` / `policy_versions` | 10 / ~12 | The policy corpus from the proposal |
 | `policy_precedence` | ~4 | The precedence rules from the proposal |
 | `policy_embeddings` | ~12 | Gemini embeddings of each policy version |

@@ -9,9 +9,10 @@ a freshly built database; the outcomes are the rules engine's, so they repeat ev
 - Open https://supportflow-ddwj.onrender.com a minute early: the free Render plan sleeps after
   15 idle minutes and takes about a minute to wake.
 - Use three browser windows (or one normal and two private windows), signed in as:
-  - **Customer**: any demo customer. The twenty customer accounts (Mariana Souza, Lucas
-    Pereira, Juliana Alves, ...) have the same orders, so a fresh account replays every case.
-    Accounts that have already been used keep their tickets, so switch to an unused one.
+  - **Customer**: Mariana Souza, the presenters' account. Her orders are the ones in the table
+    below. The thirty class accounts (Lucas Pereira, Juliana Alves, ... Livia Barros) are for
+    classmates: each has the same cases with its own products and dates, so leave them unused.
+    Mariana keeps her tickets once used; rebuild the database to reset her.
   - **Agent**: Rafael Lima.
   - **Manager**: Ana Costa.
 - The app's date is fixed at January 20, 2027 (shown in the top bar), so day counts never drift.
@@ -50,7 +51,7 @@ the value it found, and the audit events written in the same transaction.
 | | Notebook set + Fountain pen | Return the notebook set, then return the pen | First **approved** (partial refund); second **escalated** as a repeat request within 30 days (POL-04) |
 | Policies conflict | Toy kitchen set | Return | **Escalated**: a holiday order on day 38, POL-01 says 30 days and POL-08 says 45 |
 | Needs human review | Coffee grinder | Delivered but not received, with a photo | **Escalated**: tracking says delivered (POL-10) |
-| | Espresso machine (Lucas Pereira) | Return | **Waits for verification**: over R$ 1,000 needs email and phone confirmed (POL-05); confirm both on the ticket and it is approved |
+| | Espresso machine | Return | **Waits for verification**: over R$ 1,000 needs email and phone confirmed (POL-05), and Mariana's phone isn't; confirm it on the ticket and it is approved |
 
 ## 3. The agent (2 minutes)
 

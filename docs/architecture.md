@@ -60,7 +60,7 @@ amount CHECK constraints, row locks (`FOR UPDATE`) during decisions, append-only
 2. **Category mapping**: hand-curated CSV assigning each Olist category a policy class (standard, electronics, perishable, custom, digital, gift_card, unknown).
 3. **Synthetic commerce**: customers with power-law repeat ordering, Zipf product popularity, hour/weekday/holiday purchase timing, empirical delivery lags, late and lost shipments.
 4. **Support history**: generated requests are decided by the real rules engine, so the audit log is consistent with policy.
-5. **Demo seeder**: 20 demo customers, each with every scenario order (19) dated relative to the demo date.
+5. **Demo seeder**: Mariana Souza with every scenario order (19) dated relative to the demo date, and 30 class accounts with the same scenarios on their own products and dates.
 6. **Embeddings**: after the build, `python -m supportflow.ai embed` fills the vector tables (resumable; see `docs/ai-layer.md`).
 7. **Load**: `COPY`, build indexes after loading, `ANALYZE`; logs load time and per-table data/index size.
 
