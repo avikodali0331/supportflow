@@ -17,7 +17,7 @@
     </div>
 
     <div class="card">
-      <div class="row between"><h2>Assistant's summary</h2>
+      <div class="row between"><h2>{{ "Assistant's summary" if summary_by_model or not summary else "Summary" }}</h2>
         {% if not summary and can_summarize and t.status == "escalated" %}
         <form method="post" action="/agent/tickets/{{ t.ticket_id }}/summary">{{ csrf_field(csrf) }}<button class="btn ghost small">Write summary</button></form>
         {% endif %}</div>
@@ -41,10 +41,11 @@
 
     <div class="card">
       <h2>Why the rules {{ "escalated this" if t.status == "escalated" else "decided this way" }}</h2>
-      {% if v.why %}<ul class="why">{% for line in v.why %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
       {% if decision %}{{ trace_table(decision.rule_trace.checks) }}
       <p class="small muted">Rule trace from the engine decision of {{ decision.created_at | when }}. <a href="/audit/tickets/{{ t.ticket_id }}">Full decision trace</a></p>
       {% endif %}
+      {% if v.why %}<h3>What the customer was told</h3>
+      <ul class="why soft">{% for line in v.why %}<li>&ldquo;{{ line }}&rdquo;</li>{% endfor %}</ul>{% endif %}
     </div>
 
     {% if similar %}

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import time
 from collections import defaultdict, deque
 
@@ -15,11 +16,13 @@ from ..deps import User, check_csrf, current_user, db, render, safe_path
 
 router = APIRouter()
 
+# Staff accounts offered on the sign-in page. Customers pick a class account instead (below).
 DEMO_ACCOUNTS = [
-    ("Customer", "Mariana Souza", "mariana.souza@supportflow.test", "sees only her own orders"),
     ("Support agent", "Rafael Lima", "rafael.lima@supportflow.test", "works the escalation queue"),
     ("Manager", "Ana Costa", "ana.costa@supportflow.test", "edits policies and reviews decisions"),
 ]
+# Kept for the class presentation, so the sign-in page never offers it.
+PRESENTER_EMAIL = "mariana.souza@supportflow.test"
 MAX_FAILURES, WINDOW_SECONDS = 10, 15 * 60
 _failures: dict[str, deque] = defaultdict(deque)
 
@@ -37,12 +40,27 @@ def _throttled(key: str) -> bool:
     return len(failures) >= MAX_FAILURES
 
 
+def class_accounts(conn: psycopg.Connection) -> list[tuple[str, str]]:
+    """(name, email) of every demo customer account except the presenter's."""
+    return conn.execute("""SELECT display_name, email FROM app_users
+                           WHERE role = 'customer' AND lower(email) <> %s ORDER BY display_name""",
+                        (PRESENTER_EMAIL,)).fetchall()
+
+
+def _login_page(request: Request, conn: psycopg.Connection, status: int = 200, **kw):
+    accounts = class_accounts(conn)
+    # A random preselection spreads classmates over the accounts instead of all taking the first.
+    suggested = random.choice(accounts)[1] if accounts else None
+    return render(request, "login.html", status, demo=DEMO_ACCOUNTS, class_accounts=accounts,
+                  suggested=suggested, **kw)
+
+
 @router.get("/login")
-def login_page(request: Request, next: str | None = None):
+def login_page(request: Request, next: str | None = None, conn: psycopg.Connection = Depends(db)):
     user = current_user(request)
     if user:
         return RedirectResponse(user.home, status_code=303)
-    return render(request, "login.html", demo=DEMO_ACCOUNTS, next=safe_path(next), email="")
+    return _login_page(request, conn, next=safe_path(next), email="")
 
 
 @router.post("/login", dependencies=[Depends(check_csrf)])
@@ -55,8 +73,8 @@ def login(request: Request, email: str = Form(""), password: str = Form(""), nex
                           WHERE lower(email) = lower(%s) ORDER BY user_id LIMIT 1""", (email.strip(),)).fetchone()
     if row is None or not verify_password(password, row[4]):
         _failures[client].append(time.monotonic())
-        return render(request, "login.html", 401, demo=DEMO_ACCOUNTS, next=safe_path(next), email=email,
-                      error="That email and password don't match an account.")
+        return _login_page(request, conn, 401, next=safe_path(next), email=email,
+                           error="That email and password don't match an account.")
     user = User(*row[:4])
     request.session.clear()                       # new session on sign-in
     request.session.update(user_id=user.user_id, role=user.role, name=user.name, customer_id=user.customer_id)

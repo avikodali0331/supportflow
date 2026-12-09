@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import csrf_field %}
 {% block title %}Sign in{% endblock %}
-{% block scripts %}<script src="/static/login.js"></script>{% endblock %}
+{% block scripts %}<script src="{{ asset("login.js") }}"></script>{% endblock %}
 {% block main_class %}{% endblock %}
 {% block content %}
 <div class="top"><div class="top-inner"><span class="brand">SupportFlow</span></div></div>
@@ -29,13 +29,24 @@
     </form>
     <div class="card tight">
       <h3>Demo accounts for the class</h3>
+      {% if class_accounts %}
+      <div class="stack" style="gap:6px">
+        <label for="class-account"><strong>Customer</strong> <span class="muted small">any class account; each has its own orders</span></label>
+        <div class="row">
+          <select id="class-account" style="flex:1">
+            {% for name, email in class_accounts %}<option value="{{ email }}" {{ "selected" if email == suggested }}>{{ name }} ({{ email }})</option>{% endfor %}
+          </select>
+          <button type="button" class="btn ghost small" data-email-from="class-account">Use</button>
+        </div>
+      </div>
+      {% endif %}
       {% for role, name, email, what in demo %}
       <div class="row between">
         <span><strong>{{ role }}</strong> <span class="soft">{{ name }}</span><br><span class="muted small">{{ what }}</span></span>
         <button type="button" class="btn ghost small" data-email="{{ email }}">Use</button>
       </div>
       {% endfor %}
-      <p class="hint">The demo password is shared in class. Thirty class accounts (lucas.pereira@, juliana.alves@, ... livia.barros@) each have their own orders covering every case, so everyone can try them all. Mariana's account is kept for the presentation.</p>
+      <p class="hint">The demo password is shared in class. Every class account has an order for each case (a damaged item, a late package, a return, ...), so you can try them all. If an account already shows new tickets, someone else is using it: pick another.</p>
     </div>
   </section>
 </div>

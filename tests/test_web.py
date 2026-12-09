@@ -66,6 +66,16 @@ def ticket_from(r) -> int:
 # --------------------------------------------------------------------------- sign in and access
 
 
+def test_sign_in_offers_class_accounts_but_never_the_presenters(client, conn):
+    cid, _ = customer_user(conn)
+    email = conn.execute("SELECT email FROM customers WHERE customer_id = %s", (cid,)).fetchone()[0]
+    mariana = customer(conn)
+    conn.execute("UPDATE app_users SET email = 'mariana.souza@supportflow.test' WHERE customer_id = %s", (mariana,))
+    page = client.get("/login").text
+    assert f'<option value="{email}"' in page and 'data-email-from="class-account"' in page
+    assert "mariana.souza@" not in page and 'data-email="rafael.lima@supportflow.test"' in page
+
+
 def test_sign_in_and_role_gates(client, conn):
     assert client.head("/healthz").status_code == 200 and client.head("/").status_code == 303
     assert client.get("/orders").headers["location"] == "/login?next=/orders"
@@ -323,10 +333,13 @@ def test_agent_queue_workspace_and_decision(client, conn):
     assert "A support agent is reviewing this" in client.get(f"/tickets/{tid}").text
 
     login(client, conn, staff(conn, "agent"))
-    assert f"T-{tid}" in client.get("/agent/queue").text
+    queue = client.get("/agent/queue").text
+    # Staff see the rule check that escalated it, not the sentence written to the customer.
+    assert f"T-{tid}" in queue and "Send disputed delivery to an agent: details provided" in queue
     assert f"T-{tid}" in client.get("/agent/queue?reason=DELIVERY_DISPUTE").text
     page = client.get(f"/agent/tickets/{tid}").text
     assert "Front desk has nothing" in page and "Your decision" in page and "POL-10" in page
+    assert "What the customer was told" in page
 
     post(client, f"/agent/tickets/{tid}/decide", {"action": "approve", "message": "Sure"}, page=f"/agent/tickets/{tid}")
     assert conn.execute("SELECT status FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone()[0] == "escalated"

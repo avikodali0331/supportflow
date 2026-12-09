@@ -127,15 +127,17 @@ SELECT t.ticket_id, t.created_at, t.order_id, t.intent::text AS intent, t.escala
        (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
         FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products,
        (SELECT sum(requested_amount) FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS amount,
-       (SELECT split_part(body, E'\\n', 1) FROM ticket_notes n WHERE n.ticket_id = t.ticket_id
-          AND n.kind = 'customer_facing_reason' ORDER BY n.note_id DESC LIMIT 1) AS reason,
+       -- For staff: the rule checks that escalated it ("Holiday return window: ..., day 40: ..."),
+       -- not the sentence the customer was shown.
+       (SELECT string_agg((ch->>'label') || ': ' || (ch->>'found'), '; ')
+        FROM jsonb_array_elements(esc.rule_trace->'checks') ch WHERE ch->>'result' = 'escalate') AS reason,
        EXISTS (SELECT 1 FROM ticket_notes n WHERE n.ticket_id = t.ticket_id AND n.kind = 'customer_reply'
                AND n.created_at > coalesce((SELECT max(created_at) FROM ticket_notes m
                    WHERE m.ticket_id = t.ticket_id AND m.kind = 'agent_message'), '-infinity')) AS customer_replied
 FROM support_tickets t
 JOIN customers c USING (customer_id)
 LEFT JOIN LATERAL (
-    SELECT created_at, governing_policy_code, policy_codes FROM audit_events a
+    SELECT created_at, governing_policy_code, policy_codes, rule_trace FROM audit_events a
     WHERE a.ticket_id = t.ticket_id AND a.action = 'escalate' ORDER BY a.event_id DESC LIMIT 1) esc ON true
 WHERE t.status = 'escalated' AND (%(code)s::text IS NULL OR t.escalation_code = %(code)s)
 ORDER BY coalesce(esc.created_at, t.created_at), t.ticket_id      -- longest waiting first
@@ -160,6 +162,10 @@ QUEUE_COUNTS = """
 SELECT escalation_code, count(*) FROM support_tickets WHERE status = 'escalated' GROUP BY 1 ORDER BY 2 DESC
 """
 
+SUMMARY_BY_MODEL = """
+SELECT 1 FROM llm_calls WHERE ticket_id = %(ticket_id)s AND purpose = 'summary' AND ok LIMIT 1
+"""
+
 TICKET_HAS_EMBEDDING = """
 SELECT 1 FROM ticket_embeddings WHERE ticket_id = %(ticket_id)s AND model = %(model)s
 """
@@ -172,8 +178,12 @@ ON CONFLICT (ticket_id) DO NOTHING
 # How each similar past ticket (supportflow.ai.embeddings.SIMILAR_TICKETS_SQL) was decided.
 SIMILAR_TICKET_DETAILS = """
 SELECT t.ticket_id, t.decided_by IS NOT NULL AS by_agent, t.remedy_granted::text AS remedy,
-       (SELECT split_part(body, E'\\n', 1) FROM ticket_notes n WHERE n.ticket_id = t.ticket_id
-          AND n.kind = 'customer_facing_reason' ORDER BY note_id DESC LIMIT 1) AS reason
+       -- For staff: the rule checks that stopped an automatic approval, from the latest engine decision.
+       (SELECT string_agg((ch->>'label') || ': ' || (ch->>'found'), '; ')
+        FROM (SELECT rule_trace FROM audit_events a WHERE a.ticket_id = t.ticket_id AND a.rule_trace IS NOT NULL
+              ORDER BY a.event_id DESC LIMIT 1) d,
+             jsonb_array_elements(d.rule_trace->'checks') ch
+        WHERE ch->>'result' NOT IN ('pass', 'info')) AS reason
 FROM support_tickets t WHERE t.ticket_id = ANY(%(ids)s)
 """
 

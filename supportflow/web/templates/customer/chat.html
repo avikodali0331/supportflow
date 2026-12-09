@@ -51,4 +51,4 @@
 </div>
 <script id="activity-data" type="application/json">{{ activity | safe }}</script>
 {% endblock %}
-{% block scripts %}<script src="/static/chat.js"></script>{% endblock %}
+{% block scripts %}<script src="{{ asset("chat.js") }}"></script>{% endblock %}

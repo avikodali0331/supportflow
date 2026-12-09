@@ -65,6 +65,8 @@ def workspace(request: Request, ticket_id: int, user: User = STAFF, conn: psycop
         request, "agent/workspace.html", v=view, t=t, decision=decision,
         history=timeline(view, staff=True),
         summary=(view.notes_of("ai_summary") or [None])[-1],
+        # Generated history tickets carry a template summary; only a logged call means the model wrote it.
+        summary_by_model=bool(one(conn, q.SUMMARY_BY_MODEL, ticket_id=ticket_id)),
         customer=one(conn, q.CUSTOMER_HISTORY, customer_id=t["customer_id"], ticket_id=ticket_id),
         verification=one(conn, q.CUSTOMER_VERIFICATION, customer_id=t["customer_id"]),
         policies=rows(conn, q.POLICY_VERSIONS_BY_ID, ids=policy_ids), remedies=REMEDIES[t["intent"]],

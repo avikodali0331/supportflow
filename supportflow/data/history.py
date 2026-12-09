@@ -504,9 +504,12 @@ class History:
             # The overdue sweep runs a few times a day.
             self.schedule(d.respond_by + timedelta(hours=float(r.uniform(0, 8))), "deadline", t.ticket_id)
         elif d.outcome == "escalate":
-            summary = (f"Customer sent {LABEL[t.intent]}" + (f" on order #{t.order_id}" if t.order_id else "")
-                       + f". Sent to an agent: {d.escalation_code}. " + (d.explanations[0] if d.explanations else ""))
-            self.note(t, "ai_summary", summary.strip(), None, now)
+            # Written for the agent, from the checks that escalated it (a stand-in for the model's brief,
+            # which the workspace labels plainly as "Summary").
+            stopped = "; ".join(f"“{c.label}”: {c.found}" for c in d.checks if c.result == "escalate")
+            summary = (f"The customer sent {LABEL[t.intent]}" + (f" on order #{t.order_id}" if t.order_id else "")
+                       + "." + (f" The rules escalated it at {stopped}." if stopped else ""))
+            self.note(t, "ai_summary", summary, None, now)
             self.schedule(now + timedelta(hours=agent_delay_hours(r)), "agent", t.ticket_id)
         elif d.refund_amount is not None:
             self.queue_payout(t, now)

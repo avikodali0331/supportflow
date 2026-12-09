@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 from decimal import Decimal
+from functools import cache
 
 from supportflow import clock
+
+from .paths import STATIC
 
 INTENTS = {"order_status": "Order status", "return": "Return", "damage": "Damaged item",
            "lost_shipment": "Package not delivered", "disputed_delivery": "Delivered but not received",
@@ -121,9 +125,17 @@ def order_state(o: dict) -> tuple[str, str, str]:
     return "Processing", "info", f"Ordered {day(o['purchased_at'])}" + (f", expected {day(est)}" if est else "")
 
 
+@cache
+def asset(name: str) -> str:
+    """URL of a static file with a hash of its contents, so browsers fetch it again after a change
+    (StaticFiles sends no Cache-Control, so an unversioned URL can stay cached for days)."""
+    digest = hashlib.sha256((STATIC / name).read_bytes()).hexdigest()[:10]
+    return f"/static/{name}?v={digest}"
+
+
 def install(env) -> None:
     env.filters.update(money=money, day=day, when=when, clock_time=clock_time,
                        days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
                        remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
                        status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c))
-    env.globals.update(ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE)
+    env.globals.update(ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE, asset=asset)
