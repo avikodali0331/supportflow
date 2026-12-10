@@ -96,7 +96,7 @@ def waited(ts: datetime | None) -> str:
 def ticket_badge(status: str, outcome: str | None) -> tuple[str, str]:
     """(label, css class) for a ticket's state."""
     if status == "resolved":
-        return {"approved": ("Approved", "ok"), "denied": ("Not approved", "bad"),
+        return {"approved": ("Approved", "ok"), "denied": ("Denied", "bad"),
                 "answered": ("Answered", "info")}.get(outcome or "", ("Resolved", "neutral"))
     return {"escalated": ("With an agent", "warn"), "evidence_pending": ("Needs photos", "warn"),
             "verification_pending": ("Needs verification", "warn")}.get(status, (STATUS.get(status, status), "neutral"))

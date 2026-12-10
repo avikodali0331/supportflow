@@ -80,6 +80,21 @@ def read_request(llm: LLM, ctx: CallContext, message: str, orders: list[dict]) -
 
 # --------------------------------------------------------------------------- summaries
 
+# Why a ticket reached the queue, in the agent's terms (the fallback brief; never a raw code).
+ESCALATION_WHY = {
+    "POLICY_CONFLICT": "two policies give different answers and no precedence rule settles it",
+    "DELIVERY_DISPUTE": "the customer disputes a delivery the carrier recorded",
+    "MISSING_REQUIRED_DATA": "the request is missing information the policy requires",
+    "EVIDENCE_MISSING": "the required photos never arrived",
+    "OUT_OF_SCOPE": "it isn't a request type the rules decide",
+    "AUTO_APPROVAL_LIMIT": "the amount is over the automatic approval limit",
+    "REFUND_LIMIT_EXCEEDED": "it would exceed what the order can be refunded",
+    "REPEAT_REQUEST_REVIEW": "the customer had a recent refund, so repeat requests get a review",
+    "VERIFICATION_REQUIRED": "identity verification wasn't completed in time",
+    "PRIOR_DAMAGE_CLAIM": "the order already has a damage claim",
+    "UNAUTHORIZED_REQUESTER": "the requester doesn't own the order",
+}
+
 SUMMARY_SYSTEM = """You write a two-sentence summary of an escalated support ticket for a human agent.
 Use only the facts given. Say what the customer wants and why the rules sent it to a person.
 Do not recommend an outcome and do not add facts."""
@@ -90,8 +105,9 @@ def escalation_summary(llm: LLM, ctx: CallContext, *, customer_text: str, intent
     """A short brief for the agent queue; falls back to a template if the model fails."""
     facts = json.dumps({"customer_message": customer_text, "request_type": intent, "order": order_line,
                         "escalation_code": escalation_code, "rule_explanations": reasons})
+    why = ESCALATION_WHY.get(escalation_code, escalation_code.replace("_", " ").lower())
     fallback = (f"Customer sent a {intent.replace('_', ' ')} request about {order_line}. "
-                f"Sent to an agent: {escalation_code}. {reasons[0] if reasons else ''}").strip()
+                + (f"The rules sent it to an agent because {why}." if why else "The rules sent it to an agent."))
     try:
         text = llm.generate(ctx, model=fast_model(), system=SUMMARY_SYSTEM, turns=[Turn("user", facts)]).text.strip()
     except LLMError:

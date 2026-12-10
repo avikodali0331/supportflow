@@ -77,9 +77,9 @@ def test_reading_falls_back_to_the_form(llm):
 def test_summary_falls_back_to_a_template():
     text = escalation_summary(FakeLLM(fail=True), CallContext("summary"), customer_text="Box was empty",
                               intent="disputed_delivery", order_line="order 7 (Coffee grinder)",
-                              escalation_code="DISPUTED_DELIVERY", reasons=["Tracking shows delivered."])
-    assert text.startswith("Customer sent a disputed delivery request about order 7 (Coffee grinder).")
-    assert "DISPUTED_DELIVERY" in text
+                              escalation_code="DELIVERY_DISPUTE", reasons=["Tracking shows delivered."])
+    assert text == ("Customer sent a disputed delivery request about order 7 (Coffee grinder). "
+                    "The rules sent it to an agent because the customer disputes a delivery the carrier recorded.")
 
 
 def test_fake_embeddings_are_unit_vectors_and_share_words():
@@ -489,7 +489,7 @@ def test_summary_with_an_invented_fact_uses_the_template():
     llm = FakeLLM([Reply("The customer paid R$ 5,000 and is eligible for a refund.")])
     text = escalation_summary(llm, CallContext("summary"), customer_text="Box was empty",
                               intent="disputed_delivery", order_line="order 7 (Coffee grinder)",
-                              escalation_code="DISPUTED_DELIVERY", reasons=["Tracking shows delivered."])
+                              escalation_code="DELIVERY_DISPUTE", reasons=["Tracking shows delivered."])
     assert text.startswith("Customer sent a disputed delivery request about order 7")
 
 

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "macros.html" import csrf_field, badge %}
-{% block title %}Help with order #{{ order.order_id }}{% endblock %}
+{% block title %}Help with your {{ lines[0].product | lower if lines else "order" }}{% endblock %}
 {% block content %}
 {% set first = lines[0] if lines else None %}
 {% set item = first.product | lower if first else "order" %}
@@ -9,7 +9,8 @@
 <div class="split">
   <section class="main">
     <a class="back" href="/orders">Back to my orders</a>
-    <h1>Help with order #{{ order.order_id }}</h1>
+    <h1>Help with your {{ item }}{% if lines | length > 1 %} and {{ lines | length - 1 }} more{% endif %}</h1>
+    <p class="muted">Order #{{ order.order_id }}, placed {{ order.purchased_at | day }}</p>
 
     <form class="stack" method="post" action="/orders/{{ order.order_id }}/help" enctype="multipart/form-data" id="request-form">
       {{ csrf_field(csrf) }}
@@ -133,7 +134,10 @@
       <div class="kv"><span>Placed</span><span>{{ order.purchased_at | day }}</span></div>
       {% if order.shipped_at %}<div class="kv"><span>Shipped</span><span>{{ order.shipped_at | day }}</span></div>{% endif %}
       {% if order.delivered_at %}
-      <div class="kv"><span>Delivered</span><span>{{ order.delivered_at | day }} (day {{ (today - order.delivered_at.date()).days }})</span></div>
+      <div class="kv"><span>Delivered</span><span>{{ order.delivered_at | day }}, {{ order.delivered_at | days_ago }}</span></div>
+      {% for label, last, code in deadlines %}{% set left = (last - today).days %}
+      <p class="small" style="margin:2px 0" title="{{ code }}"><strong>{{ label }}</strong> {% if left < 0 %}closed {{ last | day }}{% else %}until {{ last | day }}, {{ "today is the last day" if left == 0 else (left ~ " day" ~ ("s" if left > 1 else "") ~ " left") }}{% endif %}</p>
+      {% endfor %}
       {% elif order.estimated_delivery_date %}
       <div class="kv"><span>Expected</span><span>{{ order.estimated_delivery_date | day }}</span></div>
       {% endif %}

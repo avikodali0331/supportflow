@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import date, timedelta
 
 import psycopg
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
@@ -72,7 +73,30 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
     return render(request, "customer/request.html", status_code, order=order, lines=lines, form=form, reading=reading,
                   error=error, remedies=REMEDIES, types=types,
                   policies=[dict(policies[c], intents=" ".join(applies[c])) for c in sorted(applies) if c in policies],
-                  earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]))
+                  earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]),
+                  deadlines=_deadlines(order, classes, types, policies, holiday))
+
+
+def _deadlines(order, classes: set[str], types, policies: dict, holiday: bool) -> list[tuple[str, date, str]]:
+    """Last day for each claim this order still allows, from the active policy settings
+    (day 0 is the delivery day, as in the rules engine)."""
+    if not order["delivered_at"]:
+        return []
+    delivered = order["delivered_at"].astimezone(clock.BUSINESS_ZONE).date()
+    param = lambda code, key: (policies.get(code) or {}).get("params", {}).get(key)
+    electronics = "electronics" in classes
+    out = []
+    if "damage" in types:
+        code, days = ("POL-09", param("POL-09", "damage_window_days")) if electronics else ("POL-02", param("POL-02", "window_days"))
+        if days is not None:
+            out.append(("Damage claims", delivered + timedelta(days=days), code))
+    if "return" in types and not classes & set(param("POL-06", "non_returnable_classes") or ()):
+        code, days = ("POL-09", param("POL-09", "return_window_days")) if electronics else ("POL-01", param("POL-01", "window_days"))
+        if days is not None:
+            out.append(("Returns", delivered + timedelta(days=days), code))
+        if holiday and not electronics and param("POL-08", "window_days") is not None:
+            out.append(("Holiday returns", delivered + timedelta(days=param("POL-08", "window_days")), "POL-08"))
+    return out
 
 
 @router.get("/orders/{order_id}/help")

@@ -36,7 +36,7 @@
 
     {% if v.why %}
     <div class="card">
-      <h2>{{ {"approved": "Why this was approved", "denied": "Why this wasn't approved"}.get(t.outcome or "", "What we found" if t.status == "resolved" else "Where this stands") }}</h2>
+      <h2>{{ {"approved": "Why this was approved", "denied": "Why this wasn't approved"}.get(t.outcome or "", "Details" if t.status == "resolved" else "Where this stands") }}</h2>
       <ul class="why">{% for line in v.why %}<li>{{ line }}</li>{% endfor %}</ul>
     </div>
     {% endif %}
