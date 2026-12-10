@@ -97,8 +97,11 @@ def waited(ts: datetime | None) -> str:
     return f"{d} day" + ("s" if d != 1 else "")
 
 
-def ticket_badge(status: str, outcome: str | None) -> tuple[str, str]:
-    """(label, css class) for a ticket's state."""
+def ticket_badge(status: str, outcome: str | None, intent: str | None = None) -> tuple[str, str]:
+    """(label, css class) for a ticket's state. A delivery dispute waits for where the customer
+    looked as well as a photo, so it needs details rather than photos."""
+    if status == "evidence_pending" and intent == "disputed_delivery":
+        return "Needs details", "warn"
     if status == "resolved":
         return {"approved": ("Approved", "ok"), "denied": ("Denied", "bad"),
                 "answered": ("Answered", "info")}.get(outcome or "", ("Resolved", "neutral"))
@@ -113,7 +116,7 @@ def order_request_badge(o: dict) -> tuple[str, str] | None:
     if o.get("ticket_awaiting_reply"):
         return "Reply needed", "warn"
     if o.get("ticket_status") != "resolved":
-        return "Request: " + ticket_badge(o["ticket_status"], None)[0].lower(), "warn"
+        return "Request: " + ticket_badge(o["ticket_status"], None, o.get("ticket_intent"))[0].lower(), "warn"
     if o.get("ticket_outcome") == "denied":
         return "Request denied", "bad"
     return {"replacement": ("Replacement sent", "ok"), "reshipment": ("Sent again", "ok")}.get(o.get("ticket_remedy") or "")

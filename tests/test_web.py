@@ -627,3 +627,19 @@ def test_saved_approval_reasons_show_the_deciding_rule_first(client, conn):
     page = client.get(f"/tickets/{tid}").text
     why = re.findall(r"<li>(.*?)</li>", page.split("Why this was approved")[1])
     assert why[0].startswith("You asked on day") and "POL-06" in why[-2] and "Shipping (" not in " ".join(why)
+
+
+def test_a_waiting_dispute_needs_details_not_photos(client, conn):
+    from supportflow.web.format import ticket_badge
+    assert ticket_badge("evidence_pending", None, "disputed_delivery") == ("Needs details", "warn")
+    assert ticket_badge("evidence_pending", None, "damage") == ("Needs photos", "warn")
+    cid, uid = customer_user(conn)
+    oid = order(conn, "disputed_delivery", cid)
+    login(client, conn, uid)
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {"intent": "disputed_delivery", "remedy": "reshipment",
+                                                            "key": "nd", "accurate": "true"}, page=f"/orders/{oid}/help"))
+    for page in (f"/tickets/{tid}", "/tickets", "/orders"):
+        text = client.get(page).text
+        assert "Needs details" in text or "Request: needs details" in text, page
+        assert "Needs photos" not in text and "needs photos" not in text, page
+    assert 'class="wide-only">Order</th>' in client.get("/tickets").text

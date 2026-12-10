@@ -10,7 +10,7 @@
     <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %} for order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | lower_first }}{% endif %}</p>
 
     <div class="card {{ 'accent' if t.status == 'resolved' and t.outcome == 'approved' else ('warn' if t.status != 'resolved' else '') }}">
-      <div>{{ badge(t.status, t.outcome, v.open_question is not none) }}</div>
+      <div>{{ badge(t.status, t.outcome, v.open_question is not none, t.intent) }}</div>
       {% if v.open_question %}
         <h1>The support agent has a question for you</h1>
         <blockquote class="soft" style="white-space: pre-wrap; margin: 8px 0">{{ v.open_question.body }}</blockquote>

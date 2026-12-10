@@ -7,7 +7,7 @@
   <a class="back" href="/audit">Back to audit log</a>
   <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | lower_first }}{% endif %}</p>
   <div class="head"><h1>How this decision was made</h1>
-    <div class="row">{{ badge(t.status, t.outcome) }}
+    <div class="row">{{ badge(t.status, t.outcome, intent=t.intent) }}
       <span class="soft">{% if t.refund_amount %}Refund {{ t.refund_amount | money }}, {% endif %}{% if t.decided_by_name %}decided by {{ t.decided_by_name }}{% elif t.status == "resolved" %}decided by the rules engine{% endif %}</span></div>
   </div>
 

@@ -8,8 +8,8 @@
 {%- endif %}</svg>
 {%- endmacro %}
 
-{% macro badge(status, outcome, awaiting=false) -%}
-{% set b = ("Reply needed", "warn") if awaiting else ticket_badge(status, outcome) %}<span class="badge {{ b[1] }}">{{ b[0] }}</span>
+{% macro badge(status, outcome, awaiting=false, intent=none) -%}
+{% set b = ("Reply needed", "warn") if awaiting else ticket_badge(status, outcome, intent) %}<span class="badge {{ b[1] }}">{{ b[0] }}</span>
 {%- endmacro %}
 
 {% macro pols(codes) -%}

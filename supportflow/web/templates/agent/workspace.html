@@ -11,7 +11,7 @@
         <p class="muted">Ticket T-{{ t.ticket_id }}, {{ t.customer_name }}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}</p>
         <h1>{{ t.intent | intent }}{% if products %}: {{ products | lower_first }}{% endif %}</h1>
       </div>
-      <div class="row">{{ badge(t.status, t.outcome) }}
+      <div class="row">{{ badge(t.status, t.outcome, intent=t.intent) }}
         {% if t.escalation_code %}<span class="badge warn">{{ t.escalation_code | escalation }}</span>{% endif %}
         {% if decision and decision.governing_policy_code %}<span class="pol">{{ decision.governing_policy_code }}</span>{% endif %}</div>
     </div>
@@ -97,7 +97,7 @@
     </form>
     {% else %}
     <div class="card"><h2>Decision</h2>
-      <p class="soft">{{ badge(t.status, t.outcome) }} {% if t.decided_by_name %}by {{ t.decided_by_name }}{% elif t.status == "resolved" %}by the rules engine{% endif %}{% if t.decided_at %}, {{ t.decided_at | when }}{% endif %}</p>
+      <p class="soft">{{ badge(t.status, t.outcome, intent=t.intent) }} {% if t.decided_by_name %}by {{ t.decided_by_name }}{% elif t.status == "resolved" %}by the rules engine{% endif %}{% if t.decided_at %}, {{ t.decided_at | when }}{% endif %}</p>
       {% if t.refund_amount %}<div class="kv"><span>Refund</span><span>{{ t.refund_amount | money }}</span></div>{% endif %}
       {% if t.remedy_granted and not t.refund_amount %}<div class="kv"><span>Remedy</span><span>{{ t.remedy_granted | remedy }}</span></div>{% endif %}
     </div>

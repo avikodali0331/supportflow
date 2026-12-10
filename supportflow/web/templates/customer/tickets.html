@@ -6,15 +6,15 @@
   <div class="head"><div><h1>Support tickets</h1><p>Every request you've sent, newest first.</p></div></div>
   <div class="table-wrap">
     <table class="data">
-      <thead><tr><th>Ticket</th><th>Request</th><th>Order</th><th>Sent</th><th>Status</th><th>Result</th></tr></thead>
+      <thead><tr><th>Ticket</th><th>Request</th><th class="wide-only">Order</th><th class="wide-only">Sent</th><th>Status</th><th>Result</th></tr></thead>
       <tbody>
       {% for t in tickets %}
       <tr>
         <td><a href="/tickets/{{ t.ticket_id }}">T-{{ t.ticket_id }}</a></td>
         <td>{{ t.intent | intent }}<div class="small muted">{{ t.products or "" }}</div></td>
-        <td>{% if t.order_id %}#{{ t.order_id }}{% endif %}</td>
-        <td class="nowrap">{{ t.created_at | when }}</td>
-        <td>{{ badge(t.status, t.outcome, t.awaiting_reply) }}</td>
+        <td class="wide-only">{% if t.order_id %}#{{ t.order_id }}{% endif %}</td>
+        <td class="nowrap wide-only">{{ t.created_at | when }}</td>
+        <td>{{ badge(t.status, t.outcome, t.awaiting_reply, t.intent) }}</td>
         <td>{% if t.refund_amount %}Refund {{ t.refund_amount | money }}{% elif t.remedy_granted %}{{ t.remedy_granted | remedy }}{% endif %}</td>
       </tr>
       {% else %}

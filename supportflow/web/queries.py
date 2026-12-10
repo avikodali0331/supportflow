@@ -17,7 +17,7 @@ CUSTOMER_ORDERS = """
 SELECT o.order_id, o.purchased_at, o.shipped_at, o.delivered_at, o.estimated_delivery_date,
        o.status::text AS status, i.names, i.lines, i.total, i.freight, i.category, i.policy_class,
        r.refunded, r.refunded_at, tk.ticket_id, tk.status AS ticket_status, tk.outcome AS ticket_outcome,
-       tk.remedy_granted AS ticket_remedy, tk.awaiting_reply AS ticket_awaiting_reply
+       tk.remedy_granted AS ticket_remedy, tk.awaiting_reply AS ticket_awaiting_reply, tk.intent AS ticket_intent
 FROM orders o
 CROSS JOIN LATERAL (
     SELECT array_agg(p.name ORDER BY oi.line_no) AS names, count(*) AS lines, sum(oi.price) AS total,
@@ -29,7 +29,7 @@ LEFT JOIN LATERAL (
     SELECT sum(t.refund_amount) AS refunded, max(t.decided_at) AS refunded_at
     FROM support_tickets t WHERE t.order_id = o.order_id AND t.refund_amount IS NOT NULL) r ON true
 LEFT JOIN LATERAL (
-    SELECT t.ticket_id, t.status::text AS status, t.outcome::text AS outcome,
+    SELECT t.ticket_id, t.status::text AS status, t.outcome::text AS outcome, t.intent::text AS intent,
            t.remedy_granted::text AS remedy_granted, """ + AWAITING_REPLY + """ AS awaiting_reply
     FROM support_tickets t WHERE t.order_id = o.order_id AND t.customer_id = o.customer_id
     ORDER BY t.created_at DESC, t.ticket_id DESC LIMIT 1) tk ON true

@@ -34,7 +34,7 @@ def ticket_cards(tool_calls) -> list[dict]:
     for call in tool_calls or []:
         result = call.get("result") or {}
         if call.get("name") in TICKET_TOOLS and result.get("ticket_id"):
-            label, css = fmt.ticket_badge(result.get("status", ""), result.get("outcome"))
+            label, css = fmt.ticket_badge(result.get("status", ""), result.get("outcome"), result.get("intent"))
             cards.append({"ticket_id": result["ticket_id"], "label": label, "css": css})
     return cards
 
@@ -57,9 +57,10 @@ def proposal_card(conn: psycopg.Connection, user: User, conversation_id: int, me
             "attest": proposal.get("request_type") == "return", "ticket": None}
     ticket_id = proposal_ticket(conn, user.customer_id, conversation_id, proposal)
     if ticket_id is not None:
-        status, outcome = conn.execute("SELECT status::text, outcome::text FROM support_tickets WHERE ticket_id = %s",
-                                       (ticket_id,)).fetchone()
-        label, css = fmt.ticket_badge(status, outcome)
+        status, outcome, intent = conn.execute(
+            "SELECT status::text, outcome::text, intent::text FROM support_tickets WHERE ticket_id = %s",
+            (ticket_id,)).fetchone()
+        label, css = fmt.ticket_badge(status, outcome, intent)
         card["ticket"] = {"ticket_id": ticket_id, "label": label, "css": css}
     return card
 

@@ -45,7 +45,7 @@
       <tr class="clickable">
         <td class="nowrap"><a href="/agent/tickets/{{ r.ticket_id }}">T-{{ r.ticket_id }}</a></td>
         <td>{{ r.customer }}<div class="small muted">{% if r.order_id %}#{{ r.order_id }}, {% endif %}{{ r.intent | intent }}</div></td>
-        <td>{{ badge(r.status, r.outcome) }}</td>
+        <td>{{ badge(r.status, r.outcome, intent=r.intent) }}</td>
         <td class="small soft">{{ r.reply | truncate(140) }}</td>
         <td class="nowrap">{{ r.replied_at | waited }}</td>
       </tr>

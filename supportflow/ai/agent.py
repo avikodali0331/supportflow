@@ -271,6 +271,7 @@ class ChatAgent:
             summarize_ticket(self.conn, self.llm, ticket.ticket_id)
         log = [{"name": CONFIRMED, "args": {"message_id": message_id},
                 "result": {"ticket_id": ticket.ticket_id, "status": ticket.status, "outcome": ticket.outcome,
+                           "intent": ticket.intent,
                            "remedy": ticket.remedy_granted,
                            "refund": str(ticket.refund_amount) if ticket.refund_amount is not None else None,
                            "explanations": list(ticket.explanations)}}]

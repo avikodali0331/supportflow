@@ -12,7 +12,7 @@
     <h1>Help with your {{ item }}{% if lines | length > 1 %} and {{ lines | length - 1 }} more{% endif %}</h1>
     <p class="muted">Order #{{ order.order_id }}, placed {{ order.purchased_at | day }}</p>
     {% for t in earlier if t.status != "resolved" %}
-    <div class="flash warn">You already have an open request on this order: <a href="/tickets/{{ t.ticket_id }}">T-{{ t.ticket_id }}, {{ t.intent | intent }}</a> ({{ badge(t.status, t.outcome) | striptags }}). If something changed, reply on that ticket; sending the same request again just takes you back to it.</div>
+    <div class="flash warn">You already have an open request on this order: <a href="/tickets/{{ t.ticket_id }}">T-{{ t.ticket_id }}, {{ t.intent | intent }}</a> ({{ badge(t.status, t.outcome, intent=t.intent) | striptags }}). If something changed, reply on that ticket; sending the same request again just takes you back to it.</div>
     {% endfor %}
 
     <form class="stack" method="post" action="/orders/{{ order.order_id }}/help" enctype="multipart/form-data" id="request-form">
@@ -154,7 +154,7 @@
       <div class="kv"><span>Shipping</span><span>{{ lines | sum(attribute="freight") | money }}</span></div>
       <div class="kv"><span>Earlier requests on this order</span><span>{{ earlier | length or "None" }}</span></div>
       {% for t in earlier %}
-      <a class="ticket-link" href="/tickets/{{ t.ticket_id }}"><span class="row between"><span>T-{{ t.ticket_id }}, {{ t.intent | intent }}</span>{{ badge(t.status, t.outcome) }}</span></a>
+      <a class="ticket-link" href="/tickets/{{ t.ticket_id }}"><span class="row between"><span>T-{{ t.ticket_id }}, {{ t.intent | intent }}</span>{{ badge(t.status, t.outcome, intent=t.intent) }}</span></a>
       {% endfor %}
     </div>
     {% if policies %}
