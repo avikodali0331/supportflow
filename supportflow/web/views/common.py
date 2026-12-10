@@ -66,8 +66,9 @@ class TicketView:
 
     @property
     def request_text(self) -> str | None:
+        """The customer's own words: the request, then anything added with photos later."""
         found = self.notes_of("customer_request")
-        return found[0]["body"] if found else None
+        return "\n\n".join(n["body"] for n in found) if found else None
 
     @property
     def decided_at(self):

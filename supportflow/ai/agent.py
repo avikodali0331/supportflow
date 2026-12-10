@@ -509,6 +509,9 @@ REWRITE = ("Fact check (from the app, not the customer): your reply stated {clai
 def decision_message(t: TicketResult) -> str:
     """The reply after a submission, written from the rules engine's output only."""
     ref = f"ticket T-{t.ticket_id}"
+    if t.already_open:
+        return (f"You already have this request open ({ref}), so I didn't send it again. "
+                "Anything new can go in a reply on the ticket page.")
     if t.status == "resolved" and t.outcome == "approved":
         head = (f"Good news: your refund of R$ {t.refund_amount:,.2f} is approved ({ref})."
                 if t.refund_amount is not None

@@ -13,7 +13,7 @@
   </div>
 
   <form class="card tight filters" method="get" action="/audit">
-    <label>Ticket or order number <input type="search" name="number" value="{{ filters.number }}" placeholder="58842 or #104287"></label>
+    <label>Ticket or order number <input type="search" name="number" value="{{ filters.number }}" placeholder="T-58842 or #104287"></label>
     <label>Outcome <select name="outcome">
       {% for v, l in [("", "All outcomes"), ("approved", "Approved"), ("denied", "Denied"), ("answered", "Answered"), ("escalated", "Escalated"), ("waiting", "Waiting for evidence or verification")] %}
       <option value="{{ v }}" {{ "selected" if filters.outcome == v }}>{{ l }}</option>{% endfor %}</select></label>
@@ -24,6 +24,7 @@
       <option value="{{ v }}" {{ "selected" if filters.by == v }}>{{ l }}</option>{% endfor %}</select></label>
     <button class="btn">Filter</button>
   </form>
+  {% if number_error %}<div class="flash warn">“{{ filters.number }}” isn't a ticket or order number, so it was left out. Type the digits, like T-58842 for a ticket or #104287 for an order.</div>{% endif %}
 
   <div class="table-wrap">
     <table class="data">

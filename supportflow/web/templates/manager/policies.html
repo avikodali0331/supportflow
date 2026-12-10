@@ -34,7 +34,7 @@
           {% elif value is iterable and value is not string %}
           <fieldset style="flex: 1 1 100%"><legend class="small">{{ labels.get(key, key) }}</legend>
             <div class="row">{% for option in choices.get(key, value) %}
-              <label class="check"><input type="checkbox" name="param_{{ key }}" value="{{ option }}" {{ "checked" if option in value }}> <span>{{ option | replace("_", " ") }}</span></label>
+              <label class="check"><input type="checkbox" name="param_{{ key }}" value="{{ option }}" {{ "checked" if option in value }}> <span>{{ option_label(option) }}</span></label>
             {% endfor %}</div></fieldset>
           {% elif value is number %}
           <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="number" name="param_{{ key }}" value="{{ value }}" min="1" max="{{ 365 if key.endswith('_days') else 100000 }}" required></label>
@@ -84,7 +84,7 @@
       <div class="card">
         <h2>Precedence rules in effect</h2>
         {% for r in precedence %}
-        <div class="row between"><span><span class="pol">{{ r.policy }}</span> {{ "over" if r.resolution == "prefer" else "vs" }} <span class="pol">{{ r.over }}</span> <span class="muted small">{{ r.scope | replace("_", " ") }}</span></span>
+        <div class="row between"><span><span class="pol">{{ r.policy }}</span> {{ "over" if r.resolution == "prefer" else "vs" }} <span class="pol">{{ r.over }}</span></span>
           {% if r.resolution == "escalate" %}<span class="badge warn">to agents</span>{% endif %}</div>
         {% if r.note %}<p class="small muted" style="margin-top:-6px">{{ r.note }}{% if r.created_by %} ({{ r.created_by }}){% endif %}</p>{% endif %}
         {% endfor %}

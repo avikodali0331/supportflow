@@ -44,6 +44,18 @@ def param_labels(code: str) -> dict[str, str]:
     return dict(PARAM_LABELS, window_days="Damage claim window (days)") if code == "POL-02" else PARAM_LABELS
 
 
+# List settings in words, for the editor's checkboxes and the version history.
+OPTION_LABELS = {"perishable": "Perishable goods", "custom": "Personalized or custom items",
+                 "digital": "Digital products", "gift_card": "Gift cards", "electronics": "Electronics",
+                 "standard": "Ordinary items", "unknown": "Items with no category",
+                 "damage_photo": "Photo of the damage", "packaging_photo": "Photo of the packaging",
+                 "delivery_description": "Where they checked, with a delivery-area photo"}
+
+
+def option_label(value: str) -> str:
+    return OPTION_LABELS.get(value, value.replace("_", " "))
+
+
 def describe_settings(params: dict, code: str = "") -> list[str]:
     """A policy version's settings in words, for the version history ("Return window: 45 days")."""
     labels = param_labels(code)
@@ -56,7 +68,7 @@ def describe_settings(params: dict, code: str = "") -> list[str]:
         if isinstance(value, bool):
             text = "yes" if value else "no"
         elif isinstance(value, list):
-            text = ", ".join(str(v).replace("_", " ") for v in value) or "none"
+            text = ", ".join(option_label(str(v)).lower() for v in value) or "none"
         elif key.endswith("_days") or key == "window_days":
             text = f"{value} day{'s' if value != 1 else ''}"
         elif "R$" in labels.get(key, ""):
@@ -121,7 +133,8 @@ def policy_page(request: Request, code: str, error: str | None = None, user: Use
                   history=[dict(h, settings=describe_settings(h["params"], code)) for h in rows(conn, q.POLICY_HISTORY, code=code)], conflict_rule=rule, waiting=waiting,
                   show_conflict=code in (CONFLICT["a"], CONFLICT["b"]), windows=_windows(conn),
                   error=error, labels=param_labels(code), retired=RETIRED_PARAMS,
-                  choices={k: sorted(v) for k, v in LIST_CHOICES.items()},
+                  choices={k: sorted(v, key=option_label) for k, v in LIST_CHOICES.items()},
+                  option_label=option_label,
                   conflicted={CONFLICT["a"], CONFLICT["b"]} if rule and rule["resolution"] == "escalate" else set())
 
 
@@ -237,7 +250,8 @@ def audit(request: Request, number: str = "", outcome: str = "", policy: str = "
     filters = dict(number=number, outcome=outcome, policy=policy, by=by)
     return render(request, "manager/audit.html", events=found, next_cursor=nxt, filters=filters,
                   first_page=not after, codes=[r["code"] for r in rows(conn, q.ACTIVE_POLICIES)],
-                  summary=one(conn, q.AUDIT_SUMMARY, since=clock.now() - timedelta(days=7)))
+                  summary=one(conn, q.AUDIT_SUMMARY, since=clock.now() - timedelta(days=7)),
+                  number_error=bool(number.strip()) and wanted is None)
 
 
 @router.get("/audit/tickets/{ticket_id}")

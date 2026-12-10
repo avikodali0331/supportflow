@@ -32,10 +32,11 @@
         {% if answered and answered | days_ago != "today" %}<p class="soft">Answered {{ answered | day }}, from the order records at that time. The order panel below shows where it is now.</p>{% endif %}
         {% for line in v.why %}<p>{{ line | pols }}</p>{% endfor %}
       {% elif t.status == "evidence_pending" %}
-        <h1>We need photos to decide</h1>
-        <p class="soft">Upload them below{% if t.respond_by %} by {{ t.respond_by | day }}{% endif %}. Your request is checked again as soon as they arrive.</p>
+        <h1>{{ "Tell us where you looked" if "delivery_description" in required else "We need photos to decide" }}</h1>
+        <p class="soft">{{ "Add the details and a photo below" if "delivery_description" in required else "Add them below" }}{% if t.respond_by %} by {{ t.respond_by | day }}{% endif %}. Your request is checked again as soon as they arrive.</p>
       {% elif t.status == "verification_pending" %}
-        <h1>Confirm your email and phone to continue</h1>
+        {% set todo = [] %}{% if verification and not verification.email_verified_at %}{% set _ = todo.append("email") %}{% endif %}{% if verification and not verification.phone_confirmed_at %}{% set _ = todo.append("phone") %}{% endif %}
+        <h1>Confirm your {{ todo | join(" and ") if todo else "email and phone" }} to continue</h1>
         <p class="soft">Refunds above {{ pol05.high_value_threshold | money }} need both confirmed ({{ 'POL-05' | pols }}){% if t.respond_by %}. If they aren't confirmed by {{ t.respond_by | day }}, an agent will review the request{% endif %}.</p>
       {% else %}
         <h1>A support agent is reviewing this</h1>
@@ -54,7 +55,9 @@
     {% if t.status == "evidence_pending" %}
     <form class="card" method="post" action="/tickets/{{ t.ticket_id }}/evidence" enctype="multipart/form-data">
       {{ csrf_field(csrf) }}
-      <h2>Add photos</h2>
+      <h2>{{ "Where you looked" if "delivery_description" in required else "Add photos" }}</h2>
+      {% if "delivery_description" in required %}<label>Where did you check? <span class="hint">Front desk, neighbors, mailbox, building entrance.</span>
+        <textarea name="details" maxlength="4000"></textarea></label>{% endif %}
       {% if "damage_photo" in required %}<label>Photo of the damage <input type="file" name="damage_photo" accept="image/*"></label>{% endif %}
       {% if "packaging_photo" in required %}<label>Photo of the outer box or packaging <input type="file" name="packaging_photo" accept="image/*"></label>{% endif %}
       {% if "delivery_description" in required %}<label>Photo of the delivery area <input type="file" name="delivery_photo" accept="image/*"></label>{% endif %}

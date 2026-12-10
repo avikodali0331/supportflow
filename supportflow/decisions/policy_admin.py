@@ -25,7 +25,10 @@ from .service import InvalidState, NotFound, TicketResult, _require_role, _reche
 OPEN = ("escalated", "evidence_pending", "verification_pending")
 POLICY_CLASSES = {"standard", "electronics", "perishable", "custom", "digital", "gift_card", "unknown"}
 EVIDENCE_KINDS = {"damage_photo", "packaging_photo", "delivery_description"}
-LIST_CHOICES = {"non_returnable_classes": POLICY_CLASSES, "required_evidence": EVIDENCE_KINDS}
+# What a manager can mark non-returnable. "standard" is every ordinary item, and "unknown" (no
+# category) already goes to an agent under POL-06, so neither is offered.
+LIST_CHOICES = {"non_returnable_classes": POLICY_CLASSES - {"standard", "unknown"},
+                "required_evidence": EVIDENCE_KINDS}
 MONTH_DAY = re.compile(r"^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
 
 

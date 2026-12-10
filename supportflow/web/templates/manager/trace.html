@@ -37,7 +37,7 @@
 {{ lines_sql }};</pre>
     <div class="kv"><span>Delivered</span><span>{% if v.order.delivered_at %}{{ v.order.delivered_at | day }}, {{ (t.created_at.date() - v.order.delivered_at.date()).days }} days before the request{% else %}no delivery recorded{% endif %}</span></div>
     {% for l in v.lines %}
-    <div class="kv"><span>{{ l.product }}</span><span>{{ l.category }}{% if (l.policy_class or "") | replace("_", " ") != (l.category or "") | lower %} ({{ l.policy_class | replace("_", " ") }}){% endif %}, {{ l.price | money }} plus {{ l.freight | money }} freight</span></div>
+    <div class="kv"><span>{{ l.product }}</span><span>{{ l.category }}{% if l.policy_class not in ("standard", none) and l.policy_class | replace("_", " ") != (l.category or "") | lower %} (policy class: {{ l.policy_class | replace("_", " ") }}){% endif %}, {{ l.price | money }} plus {{ l.freight | money }} freight</span></div>
     {% endfor %}
     <div class="kv"><span>Evidence files</span><span>{{ v.evidence | length or "none" }}</span></div>
     {% endif %}
@@ -67,7 +67,7 @@
     <div class="table-wrap"><table class="data">
       <thead><tr><th>Time</th><th>Audit event</th><th>Actor</th><th>Policies</th><th>Versions</th></tr></thead>
       <tbody>{% for e in v.events %}
-      <tr><td class="nowrap">{{ e.created_at | when }}</td><td class="mono">{{ e.action }}</td>
+      <tr><td class="nowrap">{{ e.created_at | when }}</td><td>{{ e.action | audit_event }} <span class="mono small muted">{{ e.action }}</span></td>
         <td>{{ e.actor or ("payment step" if e.action.startswith("refund_") else "rules engine") }}</td><td>{{ pols(e.policy_codes) }}</td><td class="mono">{{ e.policy_version_ids | join(", ") }}</td></tr>
       {% endfor %}</tbody>
     </table></div>

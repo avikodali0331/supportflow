@@ -60,6 +60,8 @@ def workspace(request: Request, ticket_id: int, user: User = STAFF, conn: psycop
     view = load_ticket(conn, ticket_id)
     t = view.ticket
     decision = view.decision_event
+    draft = request.session.pop("draft", None)            # what the agent typed before a refused decision
+    draft = draft if draft and draft.get("ticket_id") == ticket_id else {}
     policy_ids = list(decision["policy_version_ids"]) if decision else []
     return render(
         request, "agent/workspace.html", v=view, t=t, decision=decision,
@@ -71,7 +73,7 @@ def workspace(request: Request, ticket_id: int, user: User = STAFF, conn: psycop
         verification=one(conn, q.CUSTOMER_VERIFICATION, customer_id=t["customer_id"]),
         policies=rows(conn, q.POLICY_VERSIONS_BY_ID, ids=policy_ids), remedies=REMEDIES[t["intent"]],
         similar=_similar(request, conn, ticket_id, view.request_text),
-        refundable=_refundable(view), can_summarize=request.app.state.llm is not None)
+        refundable=_refundable(view), can_summarize=request.app.state.llm is not None, draft=draft)
 
 
 def _refundable(view) -> object:
@@ -82,28 +84,32 @@ def _refundable(view) -> object:
 
 
 @router.post("/agent/tickets/{ticket_id}/decide", dependencies=CSRF)
-def decide(request: Request, ticket_id: int, action: str = Form(...), message: str = Form(""),
+def decide(request: Request, ticket_id: int, action: str = Form(""), message: str = Form(""),
            note: str = Form(""), user: User = STAFF, conn: psycopg.Connection = Depends(db)):
     message, note = message.strip(), note.strip()
-    back = RedirectResponse(f"/agent/tickets/{ticket_id}", status_code=303)
+
+    def back(problem: str) -> RedirectResponse:
+        """Back to the workspace with the problem, keeping what the agent wrote."""
+        flash(request, problem, "bad")
+        request.session["draft"] = {"ticket_id": ticket_id, "action": action, "message": message[:2000],
+                                    "note": note[:2000]}
+        return RedirectResponse(f"/agent/tickets/{ticket_id}", status_code=303)
+
     if action not in ACTIONS:
-        flash(request, "Choose what to do with the ticket.", "bad")
-        return back
+        return back("Choose what to do with the ticket.")
     if not message:
-        flash(request, "Write the reason shown to the customer.", "bad")
-        return back
+        return back("Write the reason shown to the customer.")
     try:
         if action == "ask":
             request_info(conn, ticket_id, user.user_id, message, internal_note=note or None)
             flash(request, f"Question sent on T-{ticket_id}. The ticket stays in the queue.")
-            return back
+            return RedirectResponse(f"/agent/tickets/{ticket_id}", status_code=303)
         approve = action != "deny"
         remedy = action if action in REMEDY_ACTIONS else None
         result = agent_decide(conn, ticket_id, user.user_id, approve=approve, remedy=remedy,
                               customer_message=message, internal_note=note or None)
     except (NotAllowed, InvalidState, ValueError) as exc:
-        flash(request, str(exc), "bad")
-        return back
+        return back(str(exc))
     after_decision(request, conn, result)
     label = fmt.ticket_badge(result.status, result.outcome)[0]
     flash(request, f"T-{ticket_id} recorded: {label.lower()}"

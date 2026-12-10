@@ -11,6 +11,9 @@
     <a class="back" href="/orders">Back to my orders</a>
     <h1>Help with your {{ item }}{% if lines | length > 1 %} and {{ lines | length - 1 }} more{% endif %}</h1>
     <p class="muted">Order #{{ order.order_id }}, placed {{ order.purchased_at | day }}</p>
+    {% for t in earlier if t.status != "resolved" %}
+    <div class="flash warn">You already have an open request on this order: <a href="/tickets/{{ t.ticket_id }}">T-{{ t.ticket_id }}, {{ t.intent | intent }}</a> ({{ badge(t.status, t.outcome) | striptags }}). If something changed, reply on that ticket; sending the same request again just takes you back to it.</div>
+    {% endfor %}
 
     <form class="stack" method="post" action="/orders/{{ order.order_id }}/help" enctype="multipart/form-data" id="request-form">
       {{ csrf_field(csrf) }}
@@ -24,6 +27,7 @@
           <button class="btn ghost small" formaction="/orders/{{ order.order_id }}/help/read" formnovalidate>Fill in the form from my message</button>
           <span class="hint">The assistant picks the request type below. Check it before you send.</span>
         </div>
+        {% if read_error %}<p class="error">{{ read_error }}</p>{% endif %}
         {% if reading %}
         <div class="sub stack">
           <strong>SupportFlow assistant</strong>
@@ -98,6 +102,7 @@
           <legend>Return conditions ({{ 'POL-01' | pols }})</legend>
           <label class="check"><input type="checkbox" name="attested_unused" value="true" {{ "checked" if form.attested_unused }}> <span>The item is unused.</span></label>
           <label class="check"><input type="checkbox" name="attested_packaging" value="true" {{ "checked" if form.attested_packaging }}> <span>It's in its original packaging.</span></label>
+          <p class="hint">If you can't confirm both, you can still send it: a support agent reviews the return instead of the automatic check.</p>
         </fieldset>
       </div>
 

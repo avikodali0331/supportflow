@@ -82,16 +82,16 @@
       <fieldset class="stack">
         {% set labels = {"answer": "Answer the question", "refund": "Refund " ~ (refundable | money),
                          "replacement": "Send a replacement", "reshipment": "Reship the order"} %}
-        <label class="choice"><input type="radio" name="action" value="ask" required><span>Ask customer for more information<small>The ticket stays in the queue</small></span></label>
+        <label class="choice"><input type="radio" name="action" value="ask" required {{ "checked" if draft.action == "ask" }}><span>Ask customer for more information<small>The ticket stays in the queue</small></span></label>
         {% for value in remedies or ["answer"] %}
-        <label class="choice"><input type="radio" name="action" value="{{ value }}"><span>{{ labels[value] }}</span></label>
+        <label class="choice"><input type="radio" name="action" value="{{ value }}" {{ "checked" if draft.action == value }}><span>{{ labels[value] }}</span></label>
         {% endfor %}
         {% if remedies %}
-        <label class="choice"><input type="radio" name="action" value="deny"><span>Deny</span></label>
+        <label class="choice"><input type="radio" name="action" value="deny" {{ "checked" if draft.action == "deny" }}><span>Deny</span></label>
         {% endif %}
       </fieldset>
-      <label>Reason shown to the customer <textarea name="message" required maxlength="2000" placeholder="What you decided or need, in words the customer will see"></textarea></label>
-      <label>Internal note <span class="hint">Only staff see this.</span><textarea name="note" maxlength="2000" style="min-height:60px"></textarea></label>
+      <label>Reason shown to the customer <textarea name="message" required maxlength="2000" placeholder="What you decided or need, in words the customer will see">{{ draft.message }}</textarea></label>
+      <label>Internal note <span class="hint">Only staff see this.</span><textarea name="note" maxlength="2000" style="min-height:60px">{{ draft.note }}</textarea></label>
       <button class="btn">Record decision</button>
       <p class="hint">Saves the ticket outcome, any refund and an audit entry with your name in one transaction. Refunds still can't pay an order twice (POL-04).</p>
     </form>

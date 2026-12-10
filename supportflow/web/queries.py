@@ -7,10 +7,17 @@ Every customer-facing query filters on the signed-in customer's ID from the sess
 
 # --------------------------------------------------------------------------- customer
 
+# An agent asked something on ticket t that the customer hasn't answered yet.
+AWAITING_REPLY = """(t.status <> 'resolved' AND coalesce((SELECT max(note_id) FROM ticket_notes n
+           WHERE n.ticket_id = t.ticket_id AND n.kind = 'agent_message'), 0)
+         > coalesce((SELECT max(note_id) FROM ticket_notes n
+           WHERE n.ticket_id = t.ticket_id AND n.kind = 'customer_reply'), 0))"""
+
 CUSTOMER_ORDERS = """
 SELECT o.order_id, o.purchased_at, o.shipped_at, o.delivered_at, o.estimated_delivery_date,
        o.status::text AS status, i.names, i.lines, i.total, i.freight, i.category, i.policy_class,
-       r.refunded, r.refunded_at, tk.ticket_id, tk.status AS ticket_status, tk.outcome AS ticket_outcome
+       r.refunded, r.refunded_at, tk.ticket_id, tk.status AS ticket_status, tk.outcome AS ticket_outcome,
+       tk.remedy_granted AS ticket_remedy, tk.awaiting_reply AS ticket_awaiting_reply
 FROM orders o
 CROSS JOIN LATERAL (
     SELECT array_agg(p.name ORDER BY oi.line_no) AS names, count(*) AS lines, sum(oi.price) AS total,
@@ -22,7 +29,8 @@ LEFT JOIN LATERAL (
     SELECT sum(t.refund_amount) AS refunded, max(t.decided_at) AS refunded_at
     FROM support_tickets t WHERE t.order_id = o.order_id AND t.refund_amount IS NOT NULL) r ON true
 LEFT JOIN LATERAL (
-    SELECT t.ticket_id, t.status::text AS status, t.outcome::text AS outcome
+    SELECT t.ticket_id, t.status::text AS status, t.outcome::text AS outcome,
+           t.remedy_granted::text AS remedy_granted, """ + AWAITING_REPLY + """ AS awaiting_reply
     FROM support_tickets t WHERE t.order_id = o.order_id AND t.customer_id = o.customer_id
     ORDER BY t.created_at DESC, t.ticket_id DESC LIMIT 1) tk ON true
 WHERE o.customer_id = %(customer_id)s
@@ -36,11 +44,7 @@ SELECT t.ticket_id, t.order_id, t.intent::text AS intent, t.status::text AS stat
        t.remedy_granted::text AS remedy_granted, t.refund_amount, t.created_at, t.channel,
        (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
         FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products,
-       -- an agent asked something the customer hasn't answered yet
-       t.status <> 'resolved' AND coalesce((SELECT max(note_id) FROM ticket_notes n
-           WHERE n.ticket_id = t.ticket_id AND n.kind = 'agent_message'), 0)
-         > coalesce((SELECT max(note_id) FROM ticket_notes n
-           WHERE n.ticket_id = t.ticket_id AND n.kind = 'customer_reply'), 0) AS awaiting_reply
+       """ + AWAITING_REPLY + """ AS awaiting_reply
 FROM support_tickets t
 WHERE t.customer_id = %(customer_id)s
 ORDER BY t.created_at DESC, t.ticket_id DESC

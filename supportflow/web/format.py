@@ -106,6 +106,19 @@ def ticket_badge(status: str, outcome: str | None) -> tuple[str, str]:
             "verification_pending": ("Needs verification", "warn")}.get(status, (STATUS.get(status, status), "neutral"))
 
 
+def order_request_badge(o: dict) -> tuple[str, str] | None:
+    """(label, css class) for the order's latest request, when the order card doesn't already say it."""
+    if not o.get("ticket_id"):
+        return None
+    if o.get("ticket_awaiting_reply"):
+        return "Reply needed", "warn"
+    if o.get("ticket_status") != "resolved":
+        return "Request: " + ticket_badge(o["ticket_status"], None)[0].lower(), "warn"
+    if o.get("ticket_outcome") == "denied":
+        return "Request denied", "bad"
+    return {"replacement": ("Replacement sent", "ok"), "reshipment": ("Sent again", "ok")}.get(o.get("ticket_remedy") or "")
+
+
 def order_state(o: dict) -> tuple[str, str, str]:
     """(badge, css class, one-line description) for an order card."""
     today = clock.today()
@@ -119,6 +132,8 @@ def order_state(o: dict) -> tuple[str, str, str]:
         if refunded:
             return "Partly refunded", "neutral", f"{line}. {money(refunded)} refunded"
         return "Delivered", "ok", line
+    if o["status"] == "delivered":       # marked delivered, but tracking never recorded the day
+        return "Delivered", "ok", "Marked delivered, but no delivery date was recorded."
     est = o.get("estimated_delivery_date")
     if o["shipped_at"]:
         if est and est < today:
@@ -157,6 +172,28 @@ def policy_links(text) -> Markup:
             return code
         return f'<a class="pol-ref" href="/policies#{code}" title="{escape(titles[code])}">{code}</a>'
     return Markup(POLICY_CODE.sub(link, str(escape(text or ""))))
+
+
+# Evidence kinds as the rule tables show them (the trace stores the kind names).
+EVIDENCE_WORDS = {"damage_photo": "damage photo", "packaging_photo": "packaging photo",
+                  "delivery_description": "where they checked and a delivery-area photo"}
+
+
+# Audit events as the decision trace lists them.
+AUDIT_EVENTS = {"received": "Request received", "classified": "Request type read from the message",
+                "evidence_requested": "Asked for photos", "verification_requested": "Asked for verification",
+                "auto_approve": "Approved by the rules", "auto_deny": "Denied by the rules",
+                "auto_answer": "Answered by the rules", "escalate": "Sent to an agent",
+                "agent_decision": "Decided by an agent", "info_requested": "Agent asked a question",
+                "recheck": "Checked again", "refund_executed": "Refund paid", "refund_failed": "Refund payment failed"}
+
+
+def found_words(text) -> str:
+    """A rule check's 'value found', with evidence kind names in words."""
+    text = str(text or "")
+    for kind, words in EVIDENCE_WORDS.items():
+        text = text.replace(kind, words)
+    return text
 
 
 def lower_first(value) -> str:
@@ -198,5 +235,7 @@ def install(env) -> None:
                        days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
                        remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
                        status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c),
-                       pols=policy_links, lower_first=lower_first)
-    env.globals.update(queue_reason=queue_reason, ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE, asset=asset)
+                       pols=policy_links, lower_first=lower_first, found=found_words,
+                       audit_event=lambda a: AUDIT_EVENTS.get(a, a))
+    env.globals.update(queue_reason=queue_reason, ticket_badge=ticket_badge, order_state=order_state,
+                       order_request_badge=order_request_badge, INTENT_PHRASE=INTENT_PHRASE, asset=asset)

@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
 from supportflow.ai import FakeLLM, Reply, ToolCall
+from supportflow.decisions import NewRequest, submit
 from supportflow.security import hash_password
 from supportflow.web.app import create_app
 
@@ -184,7 +185,8 @@ def test_verification_button_rechecks_a_waiting_refund(client, conn):
     tid = ticket_from(post(client, f"/orders/{oid}/help", dict(form, intent="return", attested_unused="true",
                                                                 attested_packaging="true", lines="1"),
                            page=f"/orders/{oid}/help"))
-    assert "Confirm your email and phone" in client.get(f"/tickets/{tid}").text
+    page = client.get(f"/tickets/{tid}").text
+    assert "Confirm your phone to continue" in page and "Confirm your email" not in page
     r = post(client, "/account/verify", {"what": "phone", "back": f"/tickets/{tid}"}, page=f"/tickets/{tid}")
     assert r.headers["location"] == f"/tickets/{tid}"
     assert "Your refund of R$ 1,240.00 was issued" in client.get(f"/tickets/{tid}").text
@@ -523,7 +525,7 @@ def test_policy_versions_list_their_settings_in_words():
     assert describe_settings({"window_days": 45, "period_end": "12-31", "period_start": "thanksgiving"}) == \
         ["Period starts: Thanksgiving Day", "Period ends: December 31", "Return window: 45 days"]
     assert describe_settings({"auto_approve_limit": 500, "required_evidence": ["damage_photo", "packaging_photo"]}) == \
-        ["Automatic approval limit: R$ 500.00", "Required evidence: damage photo, packaging photo"]
+        ["Automatic approval limit: R$ 500.00", "Required evidence: photo of the damage, photo of the packaging"]
 
 
 def test_an_agents_question_is_put_in_front_of_the_customer(client, conn):
@@ -564,3 +566,47 @@ def test_product_names_keep_their_capitals_mid_sentence():
     assert lower_first("Gift card R$ 100") == "gift card R$ 100"
     assert lower_first(["Pillow pair", "Watch gift set"]) == lower_first("Pillow pair, Watch gift set") == \
         "pillow pair, watch gift set"
+
+
+def test_sending_the_same_request_again_returns_the_open_one(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "return_in_window", cid)
+    login(client, conn, uid)
+    form = {"intent": "return", "remedy": "refund", "lines": "1", "accurate": "true"}     # not confirmed: to an agent
+    first = ticket_from(post(client, f"/orders/{oid}/help", dict(form, key="s1"), page=f"/orders/{oid}/help"))
+    page = client.get(f"/orders/{oid}/help").text
+    assert "You already have an open request on this order" in page and f"T-{first}" in page
+    again = post(client, f"/orders/{oid}/help", dict(form, key="s2"), page=f"/orders/{oid}/help")
+    assert ticket_from(again) == first
+    assert "nothing new was sent" in client.get(f"/tickets/{first}").text
+    assert conn.execute("SELECT count(*) FROM support_tickets WHERE order_id = %s", (oid,)).fetchone()[0] == 1
+    assert "Request: with an agent" in client.get("/orders").text
+
+
+def test_a_delivery_dispute_takes_where_the_customer_looked(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "disputed_delivery", cid)
+    login(client, conn, uid)
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {"intent": "disputed_delivery", "remedy": "reshipment",
+                                                            "key": "dd", "accurate": "true"}, page=f"/orders/{oid}/help"))
+    page = client.get(f"/tickets/{tid}").text
+    assert "Tell us where you looked" in page and 'name="details"' in page
+    post(client, f"/tickets/{tid}/evidence", {"details": "Asked the front desk and two neighbors"},
+         files={"delivery_photo": ("door.jpg", b"\xff\xd8" + b"1" * 500, "image/jpeg")}, page=f"/tickets/{tid}")
+    login(client, conn, staff(conn, "agent"))
+    page = client.get(f"/agent/tickets/{tid}").text
+    assert "Asked the front desk and two neighbors" in page and "delivery_description</td>" not in page
+
+
+def test_a_refused_agent_decision_keeps_what_the_agent_wrote(client, conn):
+    cid, _ = customer_user(conn)
+    oid = order(conn, "unknown_category", cid)
+    tid = submit(conn, NewRequest(cid, "return", "w1", oid, line_nos=(1,), remedy="refund", attested_unused=True,
+                                  attested_packaging=True)).ticket_id
+    login(client, conn, staff(conn, "agent"))
+    r = post(client, f"/agent/tickets/{tid}/decide", {"message": "It's a toy set, returnable."}, page=f"/agent/tickets/{tid}")
+    assert r.status_code == 303
+    page = client.get(f"/agent/tickets/{tid}").text
+    assert "Choose what to do with the ticket." in page and "It&#39;s a toy set, returnable." in page
+    assert "isn't a ticket or order number" in client.get("/audit?number=abc").text
+    assert "isn't a ticket or order number" not in client.get(f"/audit?number=T-{tid}").text

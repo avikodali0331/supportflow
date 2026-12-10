@@ -90,6 +90,7 @@ class TicketResult:
     governing_policy: str | None
     policies: tuple[str, ...]
     explanations: tuple[str, ...]
+    already_open: bool = False    # the same request was already open on the order, so that one came back
 
 
 # --------------------------------------------------------------------------- customer actions
@@ -112,6 +113,16 @@ def submit(conn: psycopg.Connection, req: NewRequest, *, now: datetime | None = 
                                 (key,)).fetchone()
         if existing:
             return replace(load_result(conn, existing[0]), created=False)
+        if order is not None:
+            # Sending the same request again while the first is still open would only queue a
+            # second copy (and a "repeat refund" review of the customer's own request): return the
+            # open one. The order row is locked, so two copies can't both get past this.
+            same = conn.execute("""
+                SELECT ticket_id FROM support_tickets
+                WHERE order_id = %s AND customer_id = %s AND intent = %s AND status <> 'resolved'
+                ORDER BY ticket_id LIMIT 1""", (req.order_id, req.requester_customer_id, req.intent)).fetchone()
+            if same:
+                return replace(load_result(conn, same[0]), created=False, already_open=True)
 
         facts = Facts(
             request=Request(intent=req.intent, requester_customer_id=req.requester_customer_id,
@@ -158,8 +169,10 @@ def submit(conn: psycopg.Connection, req: NewRequest, *, now: datetime | None = 
 
 
 def add_evidence(conn: psycopg.Connection, ticket_id: int, requester_customer_id: int,
-                 files: tuple[EvidenceFile, ...], *, now: datetime | None = None) -> TicketResult:
-    """Attach evidence to a ticket waiting for it, then decide again."""
+                 files: tuple[EvidenceFile, ...], *, details: str | None = None,
+                 now: datetime | None = None) -> TicketResult:
+    """Attach evidence to a ticket waiting for it (and the customer's description of it, such as
+    where they looked for a missing package), then decide again."""
     now = now or clock.now()
     require_autocommit(conn)
     with conn.transaction():
@@ -169,6 +182,9 @@ def add_evidence(conn: psycopg.Connection, ticket_id: int, requester_customer_id
         if ticket["status"] != "evidence_pending":
             raise InvalidState(f"T-{ticket_id} is {STATE_WORDS[ticket['status']]}, so it doesn't take photos now")
         _insert_evidence(conn, ticket_id, files, now)
+        if details and details.strip():
+            _note(conn, ticket_id, "customer_request", details.strip()[:4000],
+                  user_for_customer(conn, requester_customer_id), now)
         _recheck(conn, ticket, "evidence_added", user_for_customer(conn, requester_customer_id), now)
     return load_result(conn, ticket_id)
 

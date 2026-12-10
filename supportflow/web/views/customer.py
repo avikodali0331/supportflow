@@ -60,7 +60,8 @@ def _order_or_404(conn, order_id: int, user: User) -> tuple[dict, list[dict]]:
     return order, rows(conn, q.ORDER_LINES, order_id=order_id)
 
 
-def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=None, status_code=200):
+def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=None, read_error=None,
+               status_code=200):
     classes = {line["policy_class"] for line in lines}
     policies = {r["code"]: r for r in rows(conn, q.ACTIVE_POLICIES)}
     bought = order["purchased_at"].astimezone(clock.BUSINESS_ZONE).date()
@@ -71,7 +72,7 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
         for code in policies_for(intent, classes, holiday):
             applies.setdefault(code, []).append(intent)
     return render(request, "customer/request.html", status_code, order=order, lines=lines, form=form, reading=reading,
-                  error=error, remedies=REMEDIES, types=types,
+                  error=error, read_error=read_error, remedies=REMEDIES, types=types,
                   policies=[dict(policies[c], intents=" ".join(applies[c])) for c in sorted(applies) if c in policies],
                   earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]),
                   deadlines=_deadlines(order, classes, types, policies, holiday), **_lost_from(order, types, policies),
@@ -134,10 +135,11 @@ def read_message(request: Request, order_id: int, message: str = Form(""), key: 
             "key": key or uuid.uuid4().hex}
     llm = request.app.state.llm
     if not message.strip():
-        return _form_page(request, conn, order, lines, form=form, error="Describe the problem first.")
-    if llm is None:
+        # Said next to the button the customer pressed, not by Send at the bottom of the form.
         return _form_page(request, conn, order, lines, form=form,
-                          error="The assistant isn't available right now. Choose the request type below.")
+                          read_error="Write what happened in the box first, then press the button.")
+    if llm is None:
+        return _form_page(request, conn, order, lines, form=form, reading={"source": "fallback"})
     listing = [{"order_id": order["order_id"], "purchased": f"{order['purchased_at']:%Y-%m-%d}",
                 "items": [l["product"] for l in lines]}]
     reading = read_request(llm, CallContext("intent", conn), message, listing)
@@ -233,6 +235,9 @@ def send_request(request: Request, order_id: int, intent: str = Form(""), messag
     request.session.get("readings", {}).pop(key[:64], None)
     if result.created:
         after_decision(request, conn, result)
+    elif result.already_open:
+        flash(request, "You already have this request open, so nothing new was sent. "
+                       "If something changed, reply below.", "warn")
     return RedirectResponse(f"/tickets/{result.ticket_id}", status_code=303)
 
 
@@ -259,13 +264,13 @@ def _missing_evidence(conn: psycopg.Connection, view) -> list[str]:
 @router.post("/tickets/{ticket_id}/evidence", dependencies=CSRF)
 def upload_evidence(request: Request, ticket_id: int, damage_photo: UploadFile | None = File(None),
                     packaging_photo: UploadFile | None = File(None), delivery_photo: UploadFile | None = File(None),
-                    user: User = CUSTOMER, conn: psycopg.Connection = Depends(db)):
+                    details: str = Form(""), user: User = CUSTOMER, conn: psycopg.Connection = Depends(db)):
     find_ticket(conn, ticket_id, customer_id=user.customer_id)
     try:
         files = _photos(damage_photo, packaging_photo, delivery_photo)
         if not files:
             raise ValueError("Choose a photo to upload.")
-        result = add_evidence(conn, ticket_id, user.customer_id, files)
+        result = add_evidence(conn, ticket_id, user.customer_id, files, details=details)
     except (ValueError, InvalidState, NotAllowed) as exc:
         flash(request, str(exc), "bad")
         return RedirectResponse(f"/tickets/{ticket_id}", status_code=303)
