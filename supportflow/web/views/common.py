@@ -50,6 +50,10 @@ def policy_params(conn: psycopg.Connection, code: str) -> dict:
     return row["params"] if row else {}
 
 
+# Audit actions that record a decision (by the rules or an agent).
+DECIDED = ("auto_approve", "auto_deny", "auto_answer", "agent_decision")
+
+
 @dataclass
 class TicketView:
     ticket: dict
@@ -73,7 +77,7 @@ class TicketView:
     @property
     def decided_at(self):
         """When the latest decision (rules or agent) was recorded, or None."""
-        done = [e["created_at"] for e in self.events if e["action"] in ("auto_approve", "auto_deny", "auto_answer", "agent_decision")]
+        done = [e["created_at"] for e in self.events if e["action"] in DECIDED]
         return done[-1] if done else None
 
     @property
@@ -87,7 +91,13 @@ class TicketView:
     @property
     def why(self) -> list[str]:
         found = self.notes_of("customer_facing_reason")
-        return found[-1]["body"].split("\n") if found else []
+        lines = found[-1]["body"].split("\n") if found else []
+        # An automatic approval reads with the rule that decided it first. Decisions saved before
+        # the engine ordered them that way (and every approval, where each check is listed) get the
+        # same order here: the deciding policy's reasons first, the rest as they were.
+        decided = [e for e in self.events if e["action"] in DECIDED]
+        code = decided[-1].get("governing_policy_code") if decided and decided[-1]["action"] == "auto_approve" else None
+        return sorted(lines, key=lambda line: code not in line) if code else lines
 
     @property
     def decision_event(self) -> dict | None:

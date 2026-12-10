@@ -610,3 +610,20 @@ def test_a_refused_agent_decision_keeps_what_the_agent_wrote(client, conn):
     assert "Choose what to do with the ticket." in page and "It&#39;s a toy set, returnable." in page
     assert "isn't a ticket or order number" in client.get("/audit?number=abc").text
     assert "isn't a ticket or order number" not in client.get(f"/audit?number=T-{tid}").text
+
+
+def test_saved_approval_reasons_show_the_deciding_rule_first(client, conn):
+    """Approvals saved before the engine listed the deciding rule first read the same as new ones."""
+    cid, uid = customer_user(conn)
+    oid = order(conn, "return_in_window", cid)
+    tid = submit(conn, NewRequest(cid, "return", "old1", oid, line_nos=(1,), remedy="refund", attested_unused=True,
+                                  attested_packaging=True)).ticket_id
+    body = conn.execute("SELECT body FROM ticket_notes WHERE ticket_id = %s AND kind = 'customer_facing_reason'",
+                        (tid,)).fetchone()[0].split("\n")
+    category = next(line for line in body if "non-returnable list" in line)
+    conn.execute("UPDATE ticket_notes SET body = %s WHERE ticket_id = %s AND kind = 'customer_facing_reason'",
+                 ("\n".join([category] + [line for line in body if line != category]), tid))     # the old order
+    login(client, conn, uid)
+    page = client.get(f"/tickets/{tid}").text
+    why = re.findall(r"<li>(.*?)</li>", page.split("Why this was approved")[1])
+    assert why[0].startswith("You asked on day") and "POL-06" in why[-2] and "Shipping (" not in " ".join(why)
