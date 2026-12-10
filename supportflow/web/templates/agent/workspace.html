@@ -27,7 +27,17 @@
 
     {% if v.request_text %}
     <div class="card"><h2>Customer's message</h2><p class="soft" style="white-space: pre-wrap">{{ v.request_text }}</p>
-      {% if t.conversation_id %}<p class="small muted">Sent from the chat (conversation {{ t.conversation_id }}).</p>{% endif %}</div>
+      {% if t.conversation_id %}<p class="small muted">Sent from the chat{% if chat and chat.messages %}; the conversation is below{% endif %}.</p>{% endif %}</div>
+    {% endif %}
+
+    {% if chat and chat.messages %}
+    <div class="card"><h2>Chat that led to this ticket</h2>
+      <p class="small muted">Both sides of the assistant chat, up to the request{% if chat.more %} (the latest {{ chat.messages | length }} messages){% endif %}. The assistant's messages are what the customer was told; the rules made the decision.</p>
+      {% for m in chat.messages %}
+      <div class="sub"><div class="small muted">{% if m.sender == "customer" %}{{ t.customer_name }}{% elif m.sender == "assistant" %}Assistant (AI){% else %}{{ m.author or "Support agent" }}{% endif %}, {{ m.created_at | when }}</div>
+        <p style="white-space: pre-wrap">{{ m.body }}</p></div>
+      {% endfor %}
+    </div>
     {% endif %}
 
     {% if v.conversation %}

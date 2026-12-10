@@ -41,7 +41,7 @@ from when the database was built.
 | customer | `/chat` | Question | Chat assistant. Requests and handoffs appear as cards built from the database, sent only when the customer presses the button; the side panel shows each tool call with its arguments and result |
 | customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, photo upload while evidence is pending, reply to an agent |
 | agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason; below them, customer replies on tickets that aren't escalated and haven't been answered |
-| agent | `/agent/tickets/{id}` | Workspace | Order facts, customer history, rule checks, AI summary, similar past tickets (pgvector), decision form |
+| agent | `/agent/tickets/{id}` | Workspace | Order facts, customer history, the chat that led to the ticket, rule checks, AI summary, similar past tickets (pgvector), decision form |
 | manager | `/manager/policies/{code}` | Policies | Save a new version; resolve the POL-08 vs POL-01 holiday conflict |
 | agent, manager | `/audit` | Audit | Filters (ticket or order number, outcome, policy, rules or agent), keyset pagination, 25 per page |
 | agent, manager | `/audit/tickets/{id}` | Trace | The five steps of a decision, with the SQL that ran and the policy versions it used |

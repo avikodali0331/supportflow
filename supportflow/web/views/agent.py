@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 
 from supportflow.ai import CallContext, LLMError, embed_model, similar_tickets, summarize_ticket
+from supportflow.ai.agent import CONFIRMED
 from supportflow.ai.embeddings import vector_literal
 from supportflow.decisions import InvalidState, NotAllowed, agent_decide, agent_reply, request_info
 from supportflow.rules import REMEDIES
@@ -24,6 +25,7 @@ CSRF = [Depends(check_csrf)]
 log = logging.getLogger("supportflow.web")
 REMEDY_ACTIONS = ("refund", "replacement", "reshipment")
 ACTIONS = {"ask", "answer", "deny", *REMEDY_ACTIONS}       # the workspace form's choices
+CHAT_SHOWN = 20                                          # latest chat messages shown with a ticket
 
 
 @router.get("/agent/queue")
@@ -72,8 +74,17 @@ def workspace(request: Request, ticket_id: int, user: User = STAFF, conn: psycop
         customer=one(conn, q.CUSTOMER_HISTORY, customer_id=t["customer_id"], ticket_id=ticket_id),
         verification=one(conn, q.CUSTOMER_VERIFICATION, customer_id=t["customer_id"]),
         policies=rows(conn, q.POLICY_VERSIONS_BY_ID, ids=policy_ids), remedies=REMEDIES[t["intent"]],
-        similar=_similar(request, conn, ticket_id, view.request_text),
+        similar=_similar(request, conn, ticket_id, view.request_text), chat=_chat(conn, t),
         refundable=_refundable(view), can_summarize=request.app.state.llm is not None, draft=draft)
+
+
+def _chat(conn: psycopg.Connection, t: dict) -> dict | None:
+    """The chat that led to a ticket, so the agent sees what the assistant told the customer."""
+    if not t["conversation_id"]:
+        return None
+    found = rows(conn, q.TICKET_CHAT, conversation_id=t["conversation_id"], ticket_id=t["ticket_id"],
+                 confirmed=CONFIRMED, created_at=t["created_at"], limit=CHAT_SHOWN + 1)
+    return {"messages": found[:CHAT_SHOWN][::-1], "more": len(found) > CHAT_SHOWN}
 
 
 def _refundable(view) -> object:

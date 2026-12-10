@@ -293,6 +293,24 @@ WHERE m.conversation_id = %(conversation_id)s AND c.customer_id = %(customer_id)
 ORDER BY m.created_at, m.message_id
 """
 
+# The chat behind a ticket, for the agent: the conversation up to the reply that confirmed this
+# ticket (or, for tickets without one, up to when the ticket was made), newest last. Later chat
+# about other things is left out. At most %(limit)s messages; the caller shows them oldest first.
+TICKET_CHAT = """
+WITH upto AS (
+    SELECT min(m.message_id) AS last_id FROM messages m
+    WHERE m.conversation_id = %(conversation_id)s
+      AND m.tool_calls @> jsonb_build_array(jsonb_build_object(
+              'name', %(confirmed)s::text, 'result', jsonb_build_object('ticket_id', %(ticket_id)s::int))))
+SELECT m.message_id, m.sender, m.body, m.created_at, u.display_name AS author
+FROM messages m CROSS JOIN upto LEFT JOIN app_users u ON u.user_id = m.sender_user_id
+WHERE m.conversation_id = %(conversation_id)s AND m.sender <> 'system'
+  AND CASE WHEN upto.last_id IS NOT NULL THEN m.message_id <= upto.last_id
+           ELSE m.created_at <= %(created_at)s END
+ORDER BY m.created_at DESC, m.message_id DESC
+LIMIT %(limit)s
+"""
+
 HOW_DECISIONS = """
 SELECT count(*) FILTER (WHERE status = 'resolved' AND decided_by IS NULL) AS by_rules,
        count(*) FILTER (WHERE status = 'resolved' AND decided_by IS NOT NULL) AS by_agents,

@@ -318,6 +318,15 @@ def test_chat_proposes_and_the_customer_presses_submit(client, conn):
     page = client.get("/chat").text
     assert "return my towels" in page and f"T-{tid}" in page and "data-confirm" not in page
 
+    # The agent sees both sides of the chat that led to the ticket, and nothing said after it.
+    conversation = conn.execute("SELECT conversation_id FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone()[0]
+    conn.execute("INSERT INTO messages (conversation_id, sender, body) VALUES (%s, 'customer', 'a later question')",
+                 (conversation,))
+    login(client, conn, staff(conn, "agent"))
+    page = client.get(f"/agent/tickets/{tid}").text
+    assert "Chat that led to this ticket" in page and "Assistant (AI)" in page
+    assert "return my towels" in page and "Good news: your refund of R$ " in page and "a later question" not in page
+
     other, other_uid = customer_user(conn)
     login(client, conn, other_uid)
     r = client.post("/chat/confirm", json=confirm, headers={"X-CSRF-Token": csrf(client, "/chat")})
