@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "macros.html" import csrf_field, badge %}
-{% block title %}Help with your {{ lines[0].product | lower if lines else "order" }}{% endblock %}
+{% block title %}Help with your {{ lines[0].product | lower_first if lines else "order" }}{% endblock %}
 {% block content %}
 {% set first = lines[0] if lines else None %}
-{% set item = first.product | lower if first else "order" %}
+{% set item = first.product | lower_first if first else "order" %}
 {% set example = ("The " ~ item ~ " arrived damaged and the box was crushed.") if "damage" in types
    else ("When will my " ~ item ~ " arrive?") if "lost_shipment" in types else "What happened with this order?" %}
 <div class="split">
@@ -33,7 +33,7 @@
           <p>I couldn't tell what kind of request this is. Please choose below.</p>
           {% elif reading.elsewhere %}
           {% set other = reading.elsewhere %}
-          <p>You mentioned the {{ reading.item_mentioned }}, but this order is for the {{ lines | map(attribute="product") | map("lower") | join(", ") }}. Order #{{ other.order_id }} has the {{ other.product | lower }}: <a href="/orders/{{ other.order_id }}/help">get help with order #{{ other.order_id }}</a>, or choose below if this is the right order.</p>
+          <p>You mentioned the {{ reading.item_mentioned }}, but this order is for the {{ lines | map(attribute="product") | map("lower_first") | join(", ") }}. Order #{{ other.order_id }} has the {{ other.product | lower }}: <a href="/orders/{{ other.order_id }}/help">get help with order #{{ other.order_id }}</a>, or choose below if this is the right order.</p>
           {% elif reading.intent not in types %}
           <p>This reads as {{ INTENT_PHRASE[reading.intent] }}, but {% if order.status in ("canceled", "unavailable") %}this order was {{ "canceled" if order.status == "canceled" else "marked unavailable" }}{% else %}this order hasn't been delivered yet{% if order.estimated_delivery_date %} (expected {{ order.estimated_delivery_date | day }}){% endif %}, and that can only be requested once it arrives{% endif %}. Please choose below.</p>
           {% else %}
@@ -54,9 +54,9 @@
               ("lost_shipment", "Lost package", "Tracking hasn't shown a delivery"),
               ("disputed_delivery", "Delivered but not received", "Tracking says delivered, nothing came"),
               ("order_status", "Where is my order?", "Shipping and delivery status")] if code in types %}
-            {% set early = code == "lost_shipment" and lost_from %}
+            {% set early = (code == "lost_shipment" and lost_from) or (code == "return" and no_return) %}
             <label class="choice{{ ' disabled' if early }}"><input type="radio" name="intent" value="{{ code }}" {{ "checked" if (form.intent == code and not early) or (code == "order_status" and form.intent == "lost_shipment" and lost_from) }} {{ "disabled" if early }} required>
-              <span>{{ label }}<small>{% if early %}You can report it lost from {{ lost_from | day }}, {{ lost_after }} days after the expected date ({{ 'POL-03' | pols }}){% else %}{{ help }}{% endif %}</small></span></label>
+              <span>{{ label }}<small>{% if early and code == "return" %}This item can't be returned ({{ 'POL-06' | pols }}). If it arrived damaged, choose Damaged item.{% elif early %}You can report it lost from {{ lost_from | day }}, {{ lost_after }} days after the expected date ({{ 'POL-03' | pols }}){% else %}{{ help }}{% endif %}</small></span></label>
             {% endfor %}
           </div>
         </fieldset>

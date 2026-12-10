@@ -182,7 +182,10 @@ def save_precedence(request: Request, choice: str = Form(...), back: str = Form(
         try:
             change = set_precedence(conn, policy, over, scope, resolution, user.user_id, note=note)
             rechecked = _after_recheck(conn, change.rechecked)
-            flash(request, f"Saved: {change.description}. {rechecked}")
+            said = {"a": f"{a} wins: holiday orders can be returned up to day {holiday}.",
+                    "b": f"{b} wins: holiday orders use the standard {base}-day window.",
+                    "escalate": f"Holiday returns on days {base + 1} to {holiday} go to an agent again."}[choice]
+            flash(request, f"Saved. {said} {rechecked}")
         except (InvalidState, NotAllowed, NotFound, ValueError) as exc:
             flash(request, str(exc), "warn")
     return RedirectResponse(back if back.startswith("/manager/") else "/manager/policies", status_code=303)

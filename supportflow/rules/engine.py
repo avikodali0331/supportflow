@@ -623,7 +623,9 @@ class _Evaluation:
         # final, so it leaves out what would only matter if it weren't: missing photos, a review.
         if outcome in ("approve", "answer"):
             relevant = [c for c in self.checks if c.cited or c is governing_check]
-            explained = [c for c in self.checks if c.explanation]
+            # The rule that decided it reads first; the shipping note isn't a reason, so it goes last.
+            explained = sorted((c for c in self.checks if c.explanation),
+                               key=lambda c: (c is not governing_check, c.rule == "freight"))
         else:
             blocking = [c for c in self.checks if c.result == "deny" or (c.result in PRIORITY and outcome != "deny")]
             relevant = explained = [decider] + [c for c in blocking if c is not decider]

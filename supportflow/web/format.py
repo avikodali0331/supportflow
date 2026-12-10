@@ -30,7 +30,7 @@ ESCALATIONS = {
     "PRIOR_DAMAGE_CLAIM": "Earlier damage claim", "NON_RETURNABLE_CATEGORY": "Category unknown",
 }
 REASONS = {
-    "WITHIN_RETURN_WINDOW": "within the return window", "RETURN_WINDOW_EXPIRED": "after the window",
+    "WITHIN_RETURN_WINDOW": "within the time limit", "RETURN_WINDOW_EXPIRED": "past the time limit",
     "SHIPMENT_WITHIN_CARRIER_WINDOW": "too early to call it lost", "EVIDENCE_MISSING": "photos missing",
     "VERIFICATION_REQUIRED": "verification needed", "REFUND_LIMIT_EXCEEDED": "already refunded",
     "REPEAT_REQUEST_REVIEW": "repeat refund request", "POLICY_CONFLICT": "policies disagree",
@@ -159,6 +159,13 @@ def policy_links(text) -> Markup:
     return Markup(POLICY_CODE.sub(link, str(escape(text or ""))))
 
 
+def lower_first(value) -> str:
+    """'Gift card R$ 100' -> 'gift card R$ 100': product names mid-sentence, without
+    lowercasing the rest of each name. Takes a name, a list of names or 'A, B' text."""
+    names = value if isinstance(value, (list, tuple)) else str(value or "").split(", ")
+    return ", ".join(n[:1].lower() + n[1:] for n in names)
+
+
 def queue_reason(checks: list[dict] | None) -> str:
     """Why a ticket is in the agent queue, from the rule checks that escalated it, in an agent's words."""
     out = []
@@ -191,5 +198,5 @@ def install(env) -> None:
                        days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
                        remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
                        status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c),
-                       pols=policy_links)
+                       pols=policy_links, lower_first=lower_first)
     env.globals.update(queue_reason=queue_reason, ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE, asset=asset)

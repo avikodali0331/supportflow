@@ -5,10 +5,11 @@
 <div class="stack">
   <div class="head"><div><h1>Decision audit log</h1>
     <p>Every outcome, the policies it cited and who made it. Open any row to see the full trace.</p></div>
-    {% if summary %}<div class="row small muted">
+    {% if summary %}<div class="row small muted" title="Totals for all tickets; the filters below don't change them">
+      <span>All decisions so far:</span>
       <span><strong class="soft">{{ "{:,}".format(summary.by_rules) }}</strong> by the rules</span>
       <span><strong class="soft">{{ "{:,}".format(summary.by_agents) }}</strong> by agents</span>
-      <span><strong class="soft">{{ "{:,}".format(summary.last_7_days) }}</strong> in the last 7 days</span></div>{% endif %}
+      <span><strong class="soft">{{ "{:,}".format(summary.last_7_days) }}</strong> of them in the last 7 days</span></div>{% endif %}
   </div>
 
   <form class="card tight filters" method="get" action="/audit">

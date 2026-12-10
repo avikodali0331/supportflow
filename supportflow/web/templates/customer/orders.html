@@ -47,7 +47,7 @@
       <h2>Your support tickets</h2>
       {% for t in tickets %}
       <a class="ticket-link" href="/tickets/{{ t.ticket_id }}">
-        <span class="row between"><strong>Ticket T-{{ t.ticket_id }}</strong>{{ badge(t.status, t.outcome) }}</span>
+        <span class="row between"><strong>Ticket T-{{ t.ticket_id }}</strong>{{ badge(t.status, t.outcome, t.awaiting_reply) }}</span>
         <span class="small muted">{{ t.intent | intent }}{% if t.products %}, {{ t.products }}{% endif %}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}</span>
       </a>
       {% else %}

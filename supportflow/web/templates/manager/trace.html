@@ -5,10 +5,10 @@
 {% set products = v.lines | map(attribute="product") | list %}
 <div class="stack" style="max-width: 1000px">
   <a class="back" href="/audit">Back to audit log</a>
-  <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | join(", ") | lower }}{% endif %}</p>
+  <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | lower_first }}{% endif %}</p>
   <div class="head"><h1>How this decision was made</h1>
     <div class="row">{{ badge(t.status, t.outcome) }}
-      <span class="soft">{% if t.refund_amount %}Refund {{ t.refund_amount | money }}, {% endif %}{% if t.decided_by_name %}decided by {{ t.decided_by_name }}{% elif t.status == "resolved" %}decided by rules{% endif %}</span></div>
+      <span class="soft">{% if t.refund_amount %}Refund {{ t.refund_amount | money }}, {% endif %}{% if t.decided_by_name %}decided by {{ t.decided_by_name }}{% elif t.status == "resolved" %}decided by the rules engine{% endif %}</span></div>
   </div>
 
   <div class="card">
@@ -25,7 +25,7 @@
     {% else %}<p class="soft">No language model was involved: the customer picked the request type, and the rules decide from it.</p>{% endif %}
     {% if v.request_text %}<div class="sub soft" style="white-space: pre-wrap">{{ v.request_text }}</div>{% endif %}
     {% if classified %}<pre class="sql">{{ classified.rule_trace | tojson(indent=2) }}</pre>
-    {% else %}<p class="small muted">Sent through the form: intent <span class="mono">{{ t.intent }}</span>{% if t.remedy_requested %}, remedy <span class="mono">{{ t.remedy_requested }}</span>{% endif %}.</p>{% endif %}
+    {% else %}<p class="small muted">Sent through the form: request type “{{ t.intent | intent }}”{% if t.remedy_requested %}, asking for “{{ t.remedy_requested | remedy }}”{% endif %}.</p>{% endif %}
   </div>
 
   <div class="card">
@@ -37,7 +37,7 @@
 {{ lines_sql }};</pre>
     <div class="kv"><span>Delivered</span><span>{% if v.order.delivered_at %}{{ v.order.delivered_at | day }}, {{ (t.created_at.date() - v.order.delivered_at.date()).days }} days before the request{% else %}no delivery recorded{% endif %}</span></div>
     {% for l in v.lines %}
-    <div class="kv"><span>{{ l.product }}</span><span>{{ l.category }} ({{ l.policy_class }}), {{ l.price | money }} plus {{ l.freight | money }} freight</span></div>
+    <div class="kv"><span>{{ l.product }}</span><span>{{ l.category }}{% if (l.policy_class or "") | replace("_", " ") != (l.category or "") | lower %} ({{ l.policy_class | replace("_", " ") }}){% endif %}, {{ l.price | money }} plus {{ l.freight | money }} freight</span></div>
     {% endfor %}
     <div class="kv"><span>Evidence files</span><span>{{ v.evidence | length or "none" }}</span></div>
     {% endif %}
@@ -52,7 +52,7 @@
   <div class="card">
     <div class="row"><span class="step-no">4</span><h2>Business rules decide</h2></div>
     {% if decision %}
-    <p class="soft">Decision by the rules engine ({{ decision.created_at | when }}): <strong>{{ decision.rule_trace.outcome | replace("_", " ") }}</strong>{% if decision.governing_policy_code %}, governed by <span class="pol">{{ decision.governing_policy_code }}</span>{% endif %}{% if decision.reason_codes %} ({% for c in decision.reason_codes %}{{ c | replace("_", " ") | lower }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}.</p>
+    <p class="soft">Decision by the rules engine ({{ decision.created_at | when }}): <strong>{{ decision.rule_trace.outcome | replace("_", " ") }}</strong>{% if decision.governing_policy_code %}, governed by <span class="pol">{{ decision.governing_policy_code }}</span>{% endif %}{% if decision.reason_codes %} ({% for c in decision.reason_codes %}{{ c | reason }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}.</p>
     {{ trace_table(decision.rule_trace.checks) }}
     {% for r in precedence %}
     <p class="small soft">Precedence recorded: <span class="pol">{{ r.policy }}</span> {{ "over" if r.resolution == "prefer" else "vs" }} <span class="pol">{{ r.over }}</span>. {{ r.note }}</p>

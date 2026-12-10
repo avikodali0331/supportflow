@@ -9,7 +9,7 @@
     <div class="head">
       <div>
         <p class="muted">Ticket T-{{ t.ticket_id }}, {{ t.customer_name }}{% if t.order_id %}, order #{{ t.order_id }}{% endif %}</p>
-        <h1>{{ t.intent | intent }}{% if products %}: {{ products | join(", ") | lower }}{% endif %}</h1>
+        <h1>{{ t.intent | intent }}{% if products %}: {{ products | lower_first }}{% endif %}</h1>
       </div>
       <div class="row">{{ badge(t.status, t.outcome) }}
         {% if t.escalation_code %}<span class="badge warn">{{ t.escalation_code | escalation }}</span>{% endif %}

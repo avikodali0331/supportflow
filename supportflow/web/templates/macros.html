@@ -8,8 +8,8 @@
 {%- endif %}</svg>
 {%- endmacro %}
 
-{% macro badge(status, outcome) -%}
-{% set b = ticket_badge(status, outcome) %}<span class="badge {{ b[1] }}">{{ b[0] }}</span>
+{% macro badge(status, outcome, awaiting=false) -%}
+{% set b = ("Reply needed", "warn") if awaiting else ticket_badge(status, outcome) %}<span class="badge {{ b[1] }}">{{ b[0] }}</span>
 {%- endmacro %}
 
 {% macro pols(codes) -%}
@@ -23,10 +23,10 @@
 <table class="data">
   <thead><tr><th>Check</th><th>Policy</th><th>Value found</th><th>Result</th></tr></thead>
   <tbody>
-  {% for c in checks %}
+  {% for c in checks if c.rule != "route" %}
   <tr>
     <td>{{ c.label }}</td>
-    <td>{{ pols(c.policies) if c.policies else '<span class="muted">none</span>'|safe }}</td>
+    <td>{{ pols(c.policies) if c.policies else '<span class="muted">—</span>'|safe }}</td>
     <td class="soft">{{ c.found }}</td>
     {% set r = {"pass": ("Pass", "pass"), "deny": ("Deny", "fail"), "escalate": ("Escalate", "escalate"),
               "evidence_pending": ("Needs evidence", "missing"), "verification_pending": ("Needs verification", "missing"),

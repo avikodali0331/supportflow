@@ -306,16 +306,21 @@ def agent_reply(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, me
 
 
 def customer_reply(conn: psycopg.Connection, ticket_id: int, requester_customer_id: int, text: str, *,
-                   now: datetime | None = None) -> None:
-    """The ticket's owner adds a message for the agents (an answer, or "this looks wrong")."""
+                   files: tuple[EvidenceFile, ...] = (), now: datetime | None = None) -> None:
+    """The ticket's owner adds a message for the agents (an answer, or "this looks wrong"), with
+    any photos an agent asked for. It doesn't decide the ticket again: the agent does."""
     now = now or clock.now()
     text = (text or "").strip()
+    if not text and not files:
+        raise ValueError("Write a message or attach a photo.")
     if not text:
-        raise ValueError("write a message")
+        text = "Sent " + ", ".join(f.file_name for f in files) + "."
     owner = conn.execute("SELECT customer_id FROM support_tickets WHERE ticket_id = %s", (ticket_id,)).fetchone()
     if owner is None or owner[0] != requester_customer_id:
         raise NotFound(f"ticket {ticket_id} does not exist")
-    _note(conn, ticket_id, "customer_reply", text[:4000], user_for_customer(conn, requester_customer_id), now)
+    with conn.transaction():
+        _note(conn, ticket_id, "customer_reply", text[:4000], user_for_customer(conn, requester_customer_id), now)
+        _insert_evidence(conn, ticket_id, files, now)
 
 
 # --------------------------------------------------------------------------- reading

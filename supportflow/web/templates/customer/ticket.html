@@ -7,11 +7,15 @@
 <div class="split">
   <section class="main">
     <a class="back" href="/tickets">Back to my tickets</a>
-    <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %} for order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | join(", ") | lower }}{% endif %}</p>
+    <p class="muted">Ticket T-{{ t.ticket_id }}{% if t.order_id %} for order #{{ t.order_id }}{% endif %}{% if products %}, {{ products | lower_first }}{% endif %}</p>
 
     <div class="card {{ 'accent' if t.status == 'resolved' and t.outcome == 'approved' else ('warn' if t.status != 'resolved' else '') }}">
-      <div>{{ badge(t.status, t.outcome) }}</div>
-      {% if t.status == "resolved" and t.outcome == "approved" %}
+      <div>{{ badge(t.status, t.outcome, v.open_question is not none) }}</div>
+      {% if v.open_question %}
+        <h1>The support agent has a question for you</h1>
+        <blockquote class="soft" style="white-space: pre-wrap; margin: 8px 0">{{ v.open_question.body }}</blockquote>
+        <p><a class="btn small" href="#conversation">Answer below</a></p>
+      {% elif t.status == "resolved" and t.outcome == "approved" %}
         {% if t.refund_amount %}
         <h1>{% if paid %}Your refund of {{ t.refund_amount | money }} was issued{% else %}Your refund of {{ t.refund_amount | money }} is approved{% endif %}</h1>
         <p class="soft">It goes back to your original payment method{% if paid %} ({{ paid[-1].completed_at | day }}){% endif %}. Banks usually show it within a few business days.</p>
@@ -26,6 +30,7 @@
         <h1>Here's what we found</h1>
         {% set answered = v.decided_at %}
         {% if answered and answered | days_ago != "today" %}<p class="soft">Answered {{ answered | day }}, from the order records at that time. The order panel below shows where it is now.</p>{% endif %}
+        {% for line in v.why %}<p>{{ line | pols }}</p>{% endfor %}
       {% elif t.status == "evidence_pending" %}
         <h1>We need photos to decide</h1>
         <p class="soft">Upload them below{% if t.respond_by %} by {{ t.respond_by | day }}{% endif %}. Your request is checked again as soon as they arrive.</p>
@@ -38,10 +43,11 @@
       {% endif %}
     </div>
 
-    {% if v.why %}
+    {% if v.why and not (t.status == "resolved" and t.outcome not in ("approved", "denied")) %}
     <div class="card">
       <h2>{{ {"approved": "Why this was approved", "denied": "Why this wasn't approved"}.get(t.outcome or "", "Details" if t.status == "resolved" else "Where this stands") }}</h2>
-      <ul class="why">{% for line in v.why %}<li>{{ line | pols }}</li>{% endfor %}</ul>
+      <ul class="why">{% for line in v.reasons %}<li>{{ line | pols }}</li>{% endfor %}</ul>
+      {% for line in v.shipping_note %}<p class="small muted">{{ line | pols }}</p>{% endfor %}
     </div>
     {% endif %}
 
@@ -85,10 +91,11 @@
       {% else %}
       <p class="muted small">Something look wrong? Reply here and an agent will review it.</p>
       {% endfor %}
-      <form method="post" action="/tickets/{{ t.ticket_id }}/reply" class="stack">
+      <form method="post" action="/tickets/{{ t.ticket_id }}/reply" class="stack" enctype="multipart/form-data">
         {{ csrf_field(csrf) }}
-        <textarea name="text" maxlength="4000" required placeholder="Write to the support team"></textarea>
-        <div><button class="btn ghost">Reply on this ticket</button></div>
+        <textarea name="text" maxlength="4000" placeholder="Write to the support team"></textarea>
+        <label class="small">Attach a photo (optional) <input type="file" name="photo" accept="image/*"></label>
+        <div><button class="btn {{ '' if v.open_question else 'ghost' }}">Reply on this ticket</button></div>
       </form>
     </div>
   </section>

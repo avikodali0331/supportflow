@@ -95,6 +95,27 @@ class TicketView:
         return found[-1] if found else None
 
     @property
+    def reasons(self) -> list[str]:
+        """The decision's reasons, without the note that shipping isn't refunded (not a reason)."""
+        return [w for w in self.why if not w.startswith("Shipping (")]
+
+    @property
+    def shipping_note(self) -> list[str]:
+        return [w for w in self.why if w.startswith("Shipping (")]
+
+    @property
+    def open_question(self) -> dict | None:
+        """The agent's latest message, while the ticket is open and the customer hasn't answered it."""
+        if self.ticket["status"] == "resolved":
+            return None
+        last = {}
+        for n in self.notes:
+            if n["kind"] in ("agent_message", "customer_reply"):
+                last[n["kind"]] = n
+        q, r = last.get("agent_message"), last.get("customer_reply")
+        return q if q and (r is None or r["note_id"] < q["note_id"]) else None
+
+    @property
     def conversation(self) -> list[dict]:
         """Customer replies and agent messages, in order."""
         return [n for n in self.notes if n["kind"] in ("customer_reply", "agent_message")]

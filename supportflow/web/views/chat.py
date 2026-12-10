@@ -49,7 +49,7 @@ def proposal_card(conn: psycopg.Connection, user: User, conversation_id: int, me
             details.append(f"About order {proposal['order_id']}")
     else:
         title, button = f"Request: {fmt.INTENT_PHRASE[proposal['request_type']]}", "Submit request"
-        details = [f"Order {proposal['order_id']}, bought {fmt.day(date.fromisoformat(proposal['purchased']))}",
+        details = [f"Order #{proposal['order_id']}, bought {fmt.day(date.fromisoformat(proposal['purchased']))}",
                    "Items: " + ", ".join(proposal["items"])]
         if proposal["remedy"]:
             details.append(f"You'd like: {fmt.REMEDIES[proposal['remedy']].lower()}")

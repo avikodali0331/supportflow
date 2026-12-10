@@ -14,7 +14,7 @@
         <td>{{ t.intent | intent }}<div class="small muted">{{ t.products or "" }}</div></td>
         <td>{% if t.order_id %}#{{ t.order_id }}{% endif %}</td>
         <td class="nowrap">{{ t.created_at | when }}</td>
-        <td>{{ badge(t.status, t.outcome) }}</td>
+        <td>{{ badge(t.status, t.outcome, t.awaiting_reply) }}</td>
         <td>{% if t.refund_amount %}Refund {{ t.refund_amount | money }}{% elif t.remedy_granted %}{{ t.remedy_granted | remedy }}{% endif %}</td>
       </tr>
       {% else %}

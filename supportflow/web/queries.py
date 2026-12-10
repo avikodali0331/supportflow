@@ -24,7 +24,7 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
     SELECT t.ticket_id, t.status::text AS status, t.outcome::text AS outcome
     FROM support_tickets t WHERE t.order_id = o.order_id AND t.customer_id = o.customer_id
-    ORDER BY t.created_at DESC LIMIT 1) tk ON true
+    ORDER BY t.created_at DESC, t.ticket_id DESC LIMIT 1) tk ON true
 WHERE o.customer_id = %(customer_id)s
   AND (%(before_ts)s::timestamptz IS NULL OR (o.purchased_at, o.order_id) < (%(before_ts)s, %(before_id)s))
 ORDER BY o.purchased_at DESC, o.order_id DESC
@@ -35,10 +35,15 @@ CUSTOMER_TICKETS = """
 SELECT t.ticket_id, t.order_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
        t.remedy_granted::text AS remedy_granted, t.refund_amount, t.created_at, t.channel,
        (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
-        FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products
+        FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products,
+       -- an agent asked something the customer hasn't answered yet
+       t.status <> 'resolved' AND coalesce((SELECT max(note_id) FROM ticket_notes n
+           WHERE n.ticket_id = t.ticket_id AND n.kind = 'agent_message'), 0)
+         > coalesce((SELECT max(note_id) FROM ticket_notes n
+           WHERE n.ticket_id = t.ticket_id AND n.kind = 'customer_reply'), 0) AS awaiting_reply
 FROM support_tickets t
 WHERE t.customer_id = %(customer_id)s
-ORDER BY t.created_at DESC
+ORDER BY t.created_at DESC, t.ticket_id DESC
 LIMIT %(limit)s
 """
 
@@ -74,7 +79,7 @@ LIMIT 200
 ORDER_TICKETS = """
 SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
        t.refund_amount, t.remedy_granted::text AS remedy_granted, t.created_at
-FROM support_tickets t WHERE t.order_id = %(order_id)s ORDER BY t.created_at
+FROM support_tickets t WHERE t.order_id = %(order_id)s ORDER BY t.created_at, t.ticket_id
 """
 
 TICKET = """

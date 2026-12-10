@@ -74,7 +74,14 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
                   error=error, remedies=REMEDIES, types=types,
                   policies=[dict(policies[c], intents=" ".join(applies[c])) for c in sorted(applies) if c in policies],
                   earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]),
-                  deadlines=_deadlines(order, classes, types, policies, holiday), **_lost_from(order, types, policies))
+                  deadlines=_deadlines(order, classes, types, policies, holiday), **_lost_from(order, types, policies),
+                  no_return=_no_return(classes, types, policies))
+
+
+def _no_return(classes: set[str], types, policies: dict) -> bool:
+    """POL-06: every item on the order is in a non-returnable class, so a return can only be denied."""
+    blocked = set((policies.get("POL-06") or {}).get("params", {}).get("non_returnable_classes") or ())
+    return "return" in types and bool(classes) and classes <= blocked
 
 
 def _lost_from(order, types, policies: dict) -> dict:
@@ -186,7 +193,7 @@ def _photos(damage: UploadFile | None, packaging: UploadFile | None,
 
 
 @router.post("/orders/{order_id}/help", dependencies=CSRF)
-def send_request(request: Request, order_id: int, intent: str = Form(...), message: str = Form(""),
+def send_request(request: Request, order_id: int, intent: str = Form(""), message: str = Form(""),
                  lines: list[int] = Form([]), remedy: str | None = Form(None), key: str = Form(...),
                  attested_unused: bool = Form(False), attested_packaging: bool = Form(False),
                  accurate: bool = Form(False),
@@ -268,10 +275,11 @@ def upload_evidence(request: Request, ticket_id: int, damage_photo: UploadFile |
 
 
 @router.post("/tickets/{ticket_id}/reply", dependencies=CSRF)
-def reply(request: Request, ticket_id: int, text: str = Form(""), user: User = CUSTOMER,
-          conn: psycopg.Connection = Depends(db)):
+def reply(request: Request, ticket_id: int, text: str = Form(""), photo: UploadFile | None = File(None),
+          user: User = CUSTOMER, conn: psycopg.Connection = Depends(db)):
     try:
-        customer_reply(conn, ticket_id, user.customer_id, text)
+        found = _photo(photo, "other")
+        customer_reply(conn, ticket_id, user.customer_id, text, files=(found,) if found else ())
         flash(request, "Sent. An agent will read it.")
     except ValueError as exc:
         flash(request, str(exc), "bad")

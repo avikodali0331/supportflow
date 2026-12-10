@@ -179,3 +179,4 @@ pre.sql { margin: 0; background: var(--input); border: 1px solid var(--surface-2
 .side .timeline li { grid-template-columns: 1fr; gap: 0; }
 .pol-ref { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
 :target { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card blockquote { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; }

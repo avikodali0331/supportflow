@@ -97,8 +97,11 @@ def test_errors_are_pages_not_json(client, conn):
     cid, uid = customer_user(conn)
     login(client, conn, uid)
     oid = order(conn, "return_in_window", cid)
-    r = post(client, f"/orders/{oid}/help", {"key": "k"}, page=f"/orders/{oid}/help")      # no request type at all
+    r = post(client, f"/orders/{oid}/help", {}, page=f"/orders/{oid}/help")              # a broken form
     assert r.status_code == 422 and r.headers["content-type"].startswith("text/html") and "missing something" in r.text
+    # No request type chosen: the form comes back with the customer's words kept and says what to fix.
+    r = post(client, f"/orders/{oid}/help", {"key": "k", "message": "They don't fit"}, page=f"/orders/{oid}/help")
+    assert r.status_code == 422 and "Choose what the request is about." in r.text and "They don&#39;t fit" in r.text
 
 
 @pytest.mark.parametrize("target, lands_on", [
@@ -521,3 +524,43 @@ def test_policy_versions_list_their_settings_in_words():
         ["Period starts: Thanksgiving Day", "Period ends: December 31", "Return window: 45 days"]
     assert describe_settings({"auto_approve_limit": 500, "required_evidence": ["damage_photo", "packaging_photo"]}) == \
         ["Automatic approval limit: R$ 500.00", "Required evidence: damage photo, packaging photo"]
+
+
+def test_an_agents_question_is_put_in_front_of_the_customer(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "damage_over_limit", cid)
+    login(client, conn, uid)
+    photos = {"damage_photo": ("d.jpg", b"\xff\xd8" + b"1" * 500, "image/jpeg"),
+              "packaging_photo": ("p.jpg", b"\xff\xd8" + b"2" * 500, "image/jpeg")}
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {"intent": "damage", "remedy": "refund", "lines": "1",
+                                                            "key": "q1", "accurate": "true"}, files=photos,
+                           page=f"/orders/{oid}/help"))
+    login(client, conn, staff(conn, "agent"))
+    post(client, f"/agent/tickets/{tid}/decide", {"action": "ask", "message": "Can you send a closer photo?"},
+         page=f"/agent/tickets/{tid}")
+    login(client, conn, uid)
+    page = client.get(f"/tickets/{tid}").text
+    assert "The support agent has a question for you" in page and "Can you send a closer photo?" in page
+    assert "Reply needed" in client.get("/tickets").text and "Reply needed" in client.get("/orders").text
+    # A photo alone answers it; the agent sees the file, and the question is no longer open.
+    r = post(client, f"/tickets/{tid}/reply", {"text": ""}, files={"photo": ("close.jpg", b"\xff\xd8" + b"3" * 500,
+                                                                             "image/jpeg")}, page=f"/tickets/{tid}")
+    assert r.status_code == 303
+    page = client.get(f"/tickets/{tid}").text
+    assert "has a question for you" not in page and "close.jpg" in page and "Reply needed" not in client.get("/tickets").text
+
+
+def test_items_that_cant_be_returned_are_not_offered_as_returns(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "non_returnable_perishable", cid)
+    login(client, conn, uid)
+    page = client.get(f"/orders/{oid}/help").text
+    assert re.search(r'value="return"\s+disabled', page) and "This item can't be returned" in page
+    assert not re.search(r'value="damage"\s+disabled', page)
+
+
+def test_product_names_keep_their_capitals_mid_sentence():
+    from supportflow.web.format import lower_first
+    assert lower_first("Gift card R$ 100") == "gift card R$ 100"
+    assert lower_first(["Pillow pair", "Watch gift set"]) == lower_first("Pillow pair, Watch gift set") == \
+        "pillow pair, watch gift set"

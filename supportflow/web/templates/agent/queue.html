@@ -22,7 +22,7 @@
       <tr class="clickable">
         <td class="nowrap"><a href="/agent/tickets/{{ t.ticket_id }}">T-{{ t.ticket_id }}</a>
           {% if t.customer_replied %}<div><span class="badge info">Customer replied</span></div>{% endif %}</td>
-        <td>{{ t.customer }}<div class="small muted">{% if t.order_id %}#{{ t.order_id }}, {{ (t.products or "") | lower }}{% else %}no order{% endif %}</div></td>
+        <td>{{ t.customer }}<div class="small muted">{% if t.order_id %}#{{ t.order_id }}, {{ t.products | lower_first }}{% else %}no order{% endif %}</div></td>
         <td><span class="badge warn">{{ t.escalation_code | escalation }}</span><div class="small soft" style="margin-top:4px">{{ queue_reason(t.escalated_checks) or (t.intent | intent) }}</div></td>
         <td>{{ pols(t.policy_codes[:3] if t.policy_codes else []) }}</td>
         <td class="nowrap">{{ t.amount | money }}</td>
