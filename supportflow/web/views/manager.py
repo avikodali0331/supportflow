@@ -113,7 +113,7 @@ async def form_data(request: Request):
 
 @router.get("/manager/policies")
 def policies_home(user: User = MANAGER):
-    return RedirectResponse("/manager/policies/POL-08", status_code=303)
+    return RedirectResponse("/manager/policies/POL-01", status_code=303)      # the standard return window
 
 
 @router.get("/manager/policies/{code}")

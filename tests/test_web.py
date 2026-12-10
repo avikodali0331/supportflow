@@ -409,6 +409,10 @@ def test_manager_saves_a_policy_version_and_resolves_the_holiday_conflict(client
     assert conn.execute("SELECT escalation_code FROM support_tickets WHERE ticket_id = %s", (tid,)).fetchone()[0] == "POLICY_CONFLICT"
 
     login(client, conn, staff(conn, "manager"))
+    # Policies opens on the standard return window, and the conflict shows there too.
+    home = client.get("/manager/policies", follow_redirects=False)
+    assert home.headers["location"] == "/manager/policies/POL-01"
+    assert f"T-{tid}" in client.get("/manager/policies/POL-01").text
     page = client.get("/manager/policies/POL-08").text
     assert "Unresolved conflict with POL-01" in page and f"T-{tid}" in page
     assert page.index("Period starts") < page.index("Period ends") < page.index("Return window")
