@@ -69,7 +69,7 @@ Checked on 2026-12-01: `/healthz` answers `ok` (GET and HEAD); signed-out pages 
 `/login` over https; the session cookie is `Secure`, `HttpOnly`, `SameSite=Lax`; static files
 and the 404 page work; the security headers are present.
 
-**If the assistant says it isn't available** ("Read my message" can't fill the form, or the
+**If the assistant says it isn't available** ("Fill in the form from my message" can't fill the form, or the
 chat gives its fallback reply), the site is working but Gemini refused the call. Every call
 is logged with its error, so the hosted database says why:
 

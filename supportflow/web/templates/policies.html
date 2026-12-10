@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Store policies{% endblock %}
+{% block content %}
+<div class="stack" style="max-width: 760px">
+  <h1>Store policies</h1>
+  <p class="soft">Every decision on a request names the policy behind it by its code. These are the versions in force today.</p>
+  {% for p in policies %}
+  <div class="card" id="{{ p.code }}">
+    <h2><span class="pol">{{ p.code }}</span> {{ p.title }}</h2>
+    <p>{{ p.body | pols }}</p>
+    <p class="small muted">Version {{ p.version }}, in force since {{ p.created_at | day }}.</p>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

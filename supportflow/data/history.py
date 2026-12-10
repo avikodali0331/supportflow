@@ -81,7 +81,7 @@ TEXT = {
               "How do I update the email on my account?", "Can I get an invoice for order #{o}?"],
 }
 LABEL = {"order_status": "an order status question", "return": "a return", "damage": "a damaged-item claim",
-         "lost_shipment": "a lost-shipment claim", "disputed_delivery": "a disputed delivery",
+         "lost_shipment": "a lost-package claim", "disputed_delivery": "a delivered-but-not-received claim",
          "other": "a general question"}
 # The customer's words on each demo account's refunded return (scenario already_refunded).
 RETURN_TEXT = {

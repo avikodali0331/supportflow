@@ -34,6 +34,7 @@ from when the database was built.
 | Role | Path | Mockup | Notes |
 |---|---|---|---|
 | all | `/login` | Main | Throttled: 10 failed attempts per 15 minutes per IP |
+| all (public) | `/policies` | Policies | The active policies in full; every policy code on a customer page links here, with the title on hover |
 | all (public) | `/how-it-works` | none | When the language model is used and when it isn't (indexing ahead of time, the form and the chat, the rules engine, the agent's brief), with live counts of decisions, vectors and model calls from the database |
 | customer | `/orders` | Orders | Keyset pagination, 10 per page, each order's latest ticket |
 | customer | `/orders/{id}/help` | Request | Offers only the request types that fit the order's state (`rules.request_types`: damage, return and "delivered but not received" after delivery; "not delivered" before it). "Read my message" asks Gemini to fill in the form; a type the order isn't ready for, or an item that is on another of the customer's orders, is explained instead of filled in. The customer can change anything before sending |
@@ -54,7 +55,7 @@ transaction with its audit event.
 
 | Form | Service call |
 |---|---|
-| Request form | `submit` with the order lines, attestations and photos. If the customer used "Read my message", Gemini's reading is stored as the ticket's classification. The idempotency key is a hidden field, so a double click or a resubmitted form returns the same ticket. |
+| Request form | `submit` with the order lines, attestations and photos. If the customer used "Fill in the form from my message", Gemini's reading is stored as the ticket's classification. The idempotency key is a hidden field, so a double click or a resubmitted form returns the same ticket. |
 | Photo upload | `add_evidence`, then a re-check |
 | Verification button | `record_verification`, then a re-check of tickets waiting for it |
 | Customer reply | `customer_reply` (a note on the ticket) |
@@ -118,7 +119,7 @@ request form, and policy search uses keywords.
 - a return is decided, paid and idempotent;
 - a damage claim waits for photos, and the upload decides it;
 - verification re-checks a waiting refund;
-- "Read my message" fills the form, and the reading is stored on the ticket;
+- "Fill in the form from my message" fills the form, and the reading is stored on the ticket;
 - the chat endpoint returns a reply, ticket cards and tool activity;
 - an agent asks the customer a question, then approves a reshipment;
 - the audit log and trace pages;

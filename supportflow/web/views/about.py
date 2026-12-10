@@ -15,6 +15,12 @@ from .common import one, rows
 router = APIRouter()
 
 
+@router.get("/policies")
+def policies(request: Request, conn: psycopg.Connection = Depends(db)):
+    """The store's active policies in full, for anyone: decisions cite them by code."""
+    return render(request, "policies.html", policies=rows(conn, q.ACTIVE_POLICIES))
+
+
 @router.get("/how-it-works")
 def how_it_works(request: Request, conn: psycopg.Connection = Depends(db)):
     calls = {r["purpose"]: r for r in rows(conn, q.HOW_MODEL_CALLS)}

@@ -103,7 +103,7 @@ Signed-cookie sessions, CSRF tokens, role-gated routes, a psycopg connection poo
 (no ORM). All page SQL lives in `supportflow/web/queries.py`, so the benchmark EXPLAINs
 exactly what the pages run.
 
-- Customer: sign in, my orders, chat, request form ("Read my message" pre-fill), decision, ticket (photos, replies, verification).
+- Customer: sign in, my orders, chat, request form ("Fill in the form from my message"), decision, ticket (photos, replies, verification).
 - Agent: escalation queue, ticket workspace (rule checks, AI summary, similar tickets, ask the customer or decide).
 - Manager: policies (new versions, POL-08 vs POL-01 precedence), audit log (filters, keyset pagination), decision trace.
 

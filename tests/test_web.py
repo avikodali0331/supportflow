@@ -504,3 +504,12 @@ def test_queue_reasons_are_written_for_agents():
         "Another refund request (T-12) in the last 30 days"
     assert queue_reason([{"rule": "new_rule", "label": "Something new", "found": "x"}]) == "Something new: x"
     assert queue_reason(None) == ""
+
+
+def test_policy_codes_link_to_the_published_policies(client):
+    page = client.get("/policies").text
+    assert 'id="POL-03"' in page and "Lost shipments" in page
+    from supportflow.web.format import policy_links
+    html = str(policy_links("Returns end on day 30 (POL-01). <b>"))
+    assert '<a class="pol-ref" href="/policies#POL-01" title="Standard return window">POL-01</a>' in html
+    assert "&lt;b&gt;" in html and str(policy_links("POL-99")) == "POL-99"

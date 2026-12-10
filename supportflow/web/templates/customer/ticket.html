@@ -19,7 +19,7 @@
         {% elif t.remedy_granted == "reshipment" %}<h1>We'll send your order again</h1><p class="soft">It ships to the same address at no cost.</p>
         {% else %}<h1>Your request is approved</h1>{% endif %}
       {% elif t.status == "resolved" and t.outcome == "denied" and v.file_from %}
-        <h1>It's too early to report this package lost</h1><p class="soft">It may still arrive. If it hasn't come by {{ v.file_from | day }}, send a new request from your orders and it will be checked as lost (POL-03).</p>
+        <h1>It's too early to report this package lost</h1><p class="soft">It may still arrive. If it hasn't come by {{ v.file_from | day }}, send a new request from your orders and it will be checked as lost ({{ 'POL-03' | pols }}).</p>
       {% elif t.status == "resolved" and t.outcome == "denied" %}
         <h1>We can't approve this request</h1><p class="soft">The reasons are below. If something looks wrong, reply on this ticket and an agent will review it.</p>
       {% elif t.status == "resolved" %}
@@ -31,7 +31,7 @@
         <p class="soft">Upload them below{% if t.respond_by %} by {{ t.respond_by | day }}{% endif %}. Your request is checked again as soon as they arrive.</p>
       {% elif t.status == "verification_pending" %}
         <h1>Confirm your email and phone to continue</h1>
-        <p class="soft">Refunds above {{ pol05.high_value_threshold | money }} need both confirmed (POL-05){% if t.respond_by %}. If they aren't confirmed by {{ t.respond_by | day }}, an agent will review the request{% endif %}.</p>
+        <p class="soft">Refunds above {{ pol05.high_value_threshold | money }} need both confirmed ({{ 'POL-05' | pols }}){% if t.respond_by %}. If they aren't confirmed by {{ t.respond_by | day }}, an agent will review the request{% endif %}.</p>
       {% else %}
         <h1>A support agent is reviewing this</h1>
         <p class="soft">The store's rules couldn't settle it automatically, so a person will decide. You'll see the decision here.</p>
@@ -41,7 +41,7 @@
     {% if v.why %}
     <div class="card">
       <h2>{{ {"approved": "Why this was approved", "denied": "Why this wasn't approved"}.get(t.outcome or "", "Details" if t.status == "resolved" else "Where this stands") }}</h2>
-      <ul class="why">{% for line in v.why %}<li>{{ line }}</li>{% endfor %}</ul>
+      <ul class="why">{% for line in v.why %}<li>{{ line | pols }}</li>{% endfor %}</ul>
     </div>
     {% endif %}
 
@@ -97,7 +97,7 @@
     <div class="card">
       <h2>Ticket history</h2>
       <ol class="timeline">
-        {% for ts, text in history %}<li><time>{{ ts | when }}</time><span>{{ text }}</span></li>{% endfor %}
+        {% for ts, text in history %}<li><time>{{ ts | when }}</time><span>{{ text | pols }}</span></li>{% endfor %}
       </ol>
     </div>
     {% if v.order %}

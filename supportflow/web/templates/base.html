@@ -13,8 +13,8 @@
 <body>
 {% if user %}
 {% set nav = {
-  "customer": [("/orders", "My orders"), ("/tickets", "Support tickets"), ("/chat", "Chat")],
-  "agent": [("/agent/queue", "Escalation queue"), ("/audit", "Decision log")],
+  "customer": [("/orders", "My orders"), ("/tickets", "Support tickets"), ("/chat", "Assistant chat"), ("/policies", "Policies")],
+  "agent": [("/agent/queue", "Escalation queue"), ("/audit", "Decision log"), ("/policies", "Policies")],
   "manager": [("/manager/policies", "Policies"), ("/audit", "Audit log"), ("/agent/queue", "Queue")],
 }[user.role] + [("/how-it-works", "How it works")] %}
 <header class="top {{ user.role }}">

@@ -9,7 +9,7 @@
         <h1>My orders</h1>
         <p>Choose an order to ask about a delivery, a return or a refund.</p>
       </div>
-      <a class="btn ghost" href="/chat">Ask a question</a>
+      <a class="btn ghost" href="/chat">Chat with the assistant</a>
     </div>
 
     {% for o in orders %}
@@ -62,7 +62,7 @@
       {% set pc = verification.phone_confirmed_at if verification else None %}
       <div class="kv"><span>Email</span><span>{{ "Verified" if ev else "Not verified" }}</span></div>
       <div class="kv"><span>Phone</span><span>{{ "Confirmed" if pc else "Not confirmed" }}</span></div>
-      <p class="small muted">Refunds above {{ pol05.high_value_threshold | money }} need both confirmed (POL-05).</p>
+      <p class="small muted">Refunds above {{ pol05.high_value_threshold | money }} need both confirmed ({{ 'POL-05' | pols }}).</p>
       {% if not ev or not pc %}
       <form method="post" action="/account/verify" class="row">
         {{ csrf_field(csrf) }}

@@ -24,7 +24,7 @@ question with live counts from the database:
 
 - **Ahead of time**: policies are versioned and embedded into pgvector when saved; past tickets
   are embedded once.
-- **Customer asks**: the form needs no model unless the customer presses *Read my message*; the
+- **Customer asks**: the form needs no model unless the customer presses *Fill in the form from my message*; the
   chat model calls tools (SQL over the customer's own orders, pgvector policy search), every reply
   is fact-checked against the tool results, and it can only *propose* a request.
 - **Decision**: the rules engine, in real time, in one transaction. The model never decides.
@@ -45,8 +45,8 @@ the value it found, and the audit events written in the same transaction.
 | Damaged item | Wireless headphones | Damaged item with both photos | **Approved**: electronics get 14 days (POL-09 overrides POL-02's 7) |
 | | Ceramic vase | Damaged item, send without photos, then upload them on the ticket | **Waits for photos** (POL-02), then **approved** on upload |
 | | Office chair | Damaged item with both photos | **Escalated**: R$ 612.40 is above POL-02's R$ 500 automatic limit |
-| Lost shipment | Desk lamp | Not delivered | **Approved**: 16 days past the estimate (POL-03) |
-| | Yoga mat | Only *Not delivered* and *Where is my order?* are offered | Status answer (POL-07); too early for a lost claim (POL-03) |
+| Lost shipment | Desk lamp | Lost package | **Approved**: 16 days past the estimate (POL-03) |
+| | Yoga mat | *Lost package* is greyed out until February 9; *Where is my order?* is offered | Status answer (POL-07); too early for a lost claim (POL-03) |
 | Repeat refund on the same order | Running shoes | Return | **Denied**: already refunded in full in December (POL-04) |
 | | Notebook set + Fountain pen | Return the notebook set, then return the pen | First **approved** (partial refund); second **escalated** as a repeat request within 30 days (POL-04) |
 | Policies conflict | Toy kitchen set | Return | **Escalated**: a holiday order on day 38, POL-01 says 30 days and POL-08 says 45 |

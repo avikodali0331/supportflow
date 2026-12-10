@@ -17,12 +17,12 @@
       <input type="hidden" name="key" value="{{ form.key }}">
 
       <div class="card">
-        <label>What happened? <span class="hint">In your own words. The assistant can read it and fill in the form for you.</span>
+        <label>What happened? <span class="hint">In your own words.</span>
           <textarea name="message" maxlength="4000" placeholder="{{ example }}">{{ form.message }}</textarea>
         </label>
         <div class="row">
-          <button class="btn ghost small" formaction="/orders/{{ order.order_id }}/help/read" formnovalidate>Read my message</button>
-          <span class="hint">Suggests the request type. You check it before sending.</span>
+          <button class="btn ghost small" formaction="/orders/{{ order.order_id }}/help/read" formnovalidate>Fill in the form from my message</button>
+          <span class="hint">The assistant picks the request type below. Check it before you send.</span>
         </div>
         {% if reading %}
         <div class="sub stack">
@@ -51,12 +51,12 @@
             {% for code, label, help in [
               ("damage", "Damaged item", "Arrived broken, cracked or defective"),
               ("return", "Return", "Unused, changed my mind, wrong size"),
-              ("lost_shipment", "Not delivered", "Tracking hasn't shown a delivery"),
+              ("lost_shipment", "Lost package", "Tracking hasn't shown a delivery"),
               ("disputed_delivery", "Delivered but not received", "Tracking says delivered, nothing came"),
               ("order_status", "Where is my order?", "Shipping and delivery status")] if code in types %}
             {% set early = code == "lost_shipment" and lost_from %}
             <label class="choice{{ ' disabled' if early }}"><input type="radio" name="intent" value="{{ code }}" {{ "checked" if (form.intent == code and not early) or (code == "order_status" and form.intent == "lost_shipment" and lost_from) }} {{ "disabled" if early }} required>
-              <span>{{ label }}<small>{% if early %}You can report it lost from {{ lost_from | day }}, {{ lost_after }} days after the expected date (POL-03){% else %}{{ help }}{% endif %}</small></span></label>
+              <span>{{ label }}<small>{% if early %}You can report it lost from {{ lost_from | day }}, {{ lost_after }} days after the expected date ({{ 'POL-03' | pols }}){% else %}{{ help }}{% endif %}</small></span></label>
             {% endfor %}
           </div>
         </fieldset>
@@ -79,7 +79,7 @@
       <div class="card" data-intents="damage">
         <fieldset>
           <legend>Photos of the damage and the outer packaging</legend>
-          <p class="hint">Both are needed for a damage claim (POL-02). Only the file name and size are kept in this demo.</p>
+          <p class="hint">Both are needed for a damage claim ({{ 'POL-02' | pols }}). Only the file name and size are kept in this demo.</p>
           <label>Photo of the damage <input type="file" name="damage_photo" accept="image/*"></label>
           <label>Photo of the outer box or packaging <input type="file" name="packaging_photo" accept="image/*"></label>
         </fieldset>
@@ -88,14 +88,14 @@
       <div class="card" data-intents="disputed_delivery">
         <fieldset>
           <legend>Where did you check?</legend>
-          <p class="hint">Describe where you looked in the box above (front desk, neighbors, mailbox) and add a photo of the delivery area (POL-10).</p>
+          <p class="hint">Describe where you looked in the box above (front desk, neighbors, mailbox) and add a photo of the delivery area ({{ 'POL-10' | pols }}).</p>
           <label>Photo of the delivery area <input type="file" name="delivery_photo" accept="image/*"></label>
         </fieldset>
       </div>
 
       <div class="card" data-intents="return">
         <fieldset>
-          <legend>Return conditions (POL-01)</legend>
+          <legend>Return conditions ({{ 'POL-01' | pols }})</legend>
           <label class="check"><input type="checkbox" name="attested_unused" value="true" {{ "checked" if form.attested_unused }}> <span>The item is unused.</span></label>
           <label class="check"><input type="checkbox" name="attested_packaging" value="true" {{ "checked" if form.attested_packaging }}> <span>It's in its original packaging.</span></label>
         </fieldset>
@@ -158,7 +158,7 @@
       <p class="small muted">For the request type chosen. The rules engine checks them when you send it.</p>
       {% for p in policies %}
       <div class="stack" style="gap:4px" data-intents="{{ p.intents }}"><span><span class="pol">{{ p.code }}</span> <strong>{{ p.title }}</strong></span>
-        <span class="small muted">{{ p.body | truncate(190) }}</span></div>
+        <span class="small muted">{{ p.body | truncate(190) }} <a href="/policies#{{ p.code }}">Read the full policy</a></span></div>
       {% endfor %}
     </div>
     {% endif %}

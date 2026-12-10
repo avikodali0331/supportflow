@@ -337,7 +337,7 @@ second. The server time of every query stays under 1 ms except the four listed a
 
 A signed-in walk-through of every page and form also ran against Neon (minted session cookies,
 real Gemini): returns approved and paid, an expired return denied, a damage claim over R$ 500
-escalated, a claim without photos waiting and then decided by the upload, "Read my message"
+escalated, a claim without photos waiting and then decided by the upload, "Fill in the form from my message"
 and the chat assistant answering from the database, an agent asking a question and then
 refunding, the audit search and decision trace, and the role and ownership checks (another
 customer's ticket is a 404, staff pages are a 403).

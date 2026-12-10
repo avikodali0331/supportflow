@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from datetime import datetime
 from decimal import Decimal
 from functools import cache
 
-from supportflow import clock
+from markupsafe import Markup, escape
+
+from supportflow import clock, config
 
 from .paths import STATIC
 
 INTENTS = {"order_status": "Order status", "return": "Return", "damage": "Damaged item",
-           "lost_shipment": "Package not delivered", "disputed_delivery": "Delivered but not received",
+           "lost_shipment": "Lost package", "disputed_delivery": "Delivered but not received",
            "other": "Other question"}
 INTENT_PHRASE = {"order_status": "a question about order status", "return": "a return of an unused item",
-                 "damage": "a damaged-item claim", "lost_shipment": "a missing-package claim",
-                 "disputed_delivery": "a delivery dispute", "other": "a general question"}
+                 "damage": "a damaged-item claim", "lost_shipment": "a lost-package claim",
+                 "disputed_delivery": "a delivered-but-not-received claim", "other": "a general question"}
 REMEDIES = {"refund": "Refund", "replacement": "Replacement", "reshipment": "Reshipment"}
 ESCALATIONS = {
     "DELIVERY_DISPUTE": "Disputed delivery", "AUTO_APPROVAL_LIMIT": "Above automatic limit",
@@ -134,6 +137,28 @@ def asset(name: str) -> str:
     return f"/static/{name}?v={digest}"
 
 
+@cache
+def policy_titles() -> dict[str, str]:
+    """Policy code -> title. Titles are fixed by the seed; managers edit only text and settings."""
+    seed = json.loads((config.SEED_DIR / "policies.json").read_text(encoding="utf-8"))
+    rows = seed["policies"] if isinstance(seed, dict) else seed
+    return {p["code"]: p["title"] for p in rows}
+
+
+POLICY_CODE = re.compile(r"\bPOL-\d{2}\b")
+
+
+def policy_links(text) -> Markup:
+    """Escape text and turn each policy code into a link to its full text, titled for hover."""
+    titles = policy_titles()
+    def link(m):
+        code = m.group(0)
+        if code not in titles:
+            return code
+        return f'<a class="pol-ref" href="/policies#{code}" title="{escape(titles[code])}">{code}</a>'
+    return Markup(POLICY_CODE.sub(link, str(escape(text or ""))))
+
+
 def queue_reason(checks: list[dict] | None) -> str:
     """Why a ticket is in the agent queue, from the rule checks that escalated it, in an agent's words."""
     out = []
@@ -165,5 +190,6 @@ def install(env) -> None:
     env.filters.update(money=money, day=day, when=when, clock_time=clock_time,
                        days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
                        remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
-                       status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c))
+                       status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c),
+                       pols=policy_links)
     env.globals.update(queue_reason=queue_reason, ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE, asset=asset)
