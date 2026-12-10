@@ -232,7 +232,10 @@ class _Evaluation:
             else:
                 parts.append("there are no tracking updates since then")
         else:
-            parts.append(f"This order is being prepared (status: {o.status})")
+            stage = {"created": "the order is received", "approved": "payment is approved",
+                     "invoiced": "it's invoiced and waiting to ship",
+                     "processing": "it's being packed"}.get(o.status, f"status {o.status}")
+            parts.append(f"This order hasn't shipped yet: {stage}")
         if o.estimated_delivery_date and o.status != "delivered":
             est = o.estimated_delivery_date
             verb = "is" if est >= today else "was"

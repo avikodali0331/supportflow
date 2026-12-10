@@ -127,10 +127,10 @@ SELECT t.ticket_id, t.created_at, t.order_id, t.intent::text AS intent, t.escala
        (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
         FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products,
        (SELECT sum(requested_amount) FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS amount,
-       -- For staff: the rule checks that escalated it ("Holiday return window: ..., day 40: ..."),
+       -- For staff: the rule checks that escalated it (worded by format.queue_reason),
        -- not the sentence the customer was shown.
-       (SELECT string_agg((ch->>'label') || ': ' || (ch->>'found'), '; ')
-        FROM jsonb_array_elements(esc.rule_trace->'checks') ch WHERE ch->>'result' = 'escalate') AS reason,
+       (SELECT jsonb_agg(ch) FROM jsonb_array_elements(esc.rule_trace->'checks') ch
+        WHERE ch->>'result' = 'escalate') AS escalated_checks,
        EXISTS (SELECT 1 FROM ticket_notes n WHERE n.ticket_id = t.ticket_id AND n.kind = 'customer_reply'
                AND n.created_at > coalesce((SELECT max(created_at) FROM ticket_notes m
                    WHERE m.ticket_id = t.ticket_id AND m.kind = 'agent_message'), '-infinity')) AS customer_replied
@@ -252,7 +252,7 @@ AUDIT_LOG = """
 SELECT a.event_id, a.created_at, a.ticket_id, t.order_id, t.intent::text AS intent, a.action,
        a.governing_policy_code, a.policy_codes, a.reason_codes, a.actor_user_id, u.display_name AS actor,
        a.rule_trace->>'decision' AS agent_outcome, a.rule_trace->>'refund_amount' AS refund_amount,
-       a.rule_trace->>'remedy' AS agent_remedy, a.rule_trace->>'file_from' AS file_from
+       a.rule_trace->>'remedy' AS agent_remedy, (a.rule_trace->>'file_from')::date AS file_from
 FROM audit_events a
 JOIN support_tickets t USING (ticket_id)
 LEFT JOIN app_users u ON u.user_id = a.actor_user_id

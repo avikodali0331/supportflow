@@ -86,6 +86,7 @@ input:focus, select:focus, textarea:focus, .btn:focus-visible, .choice:focus-wit
 .choice { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 12px 14px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--input); color: var(--text); cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-bg); }
+.choice.disabled { opacity: .6; cursor: not-allowed; }
 .choice input { margin-top: 3px; accent-color: var(--accent); }
 .choice span small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
 .check { flex-direction: row; align-items: flex-start; gap: 10px; color: var(--text); }

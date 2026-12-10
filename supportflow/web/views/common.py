@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 
 import psycopg
 from fastapi import Request
@@ -70,6 +70,20 @@ class TicketView:
         return found[0]["body"] if found else None
 
     @property
+    def decided_at(self):
+        """When the latest decision (rules or agent) was recorded, or None."""
+        done = [e["created_at"] for e in self.events if e["action"] in ("auto_approve", "auto_deny", "auto_answer", "agent_decision")]
+        return done[-1] if done else None
+
+    @property
+    def file_from(self):
+        """POL-03: the first day a too-early lost-shipment claim can be filed, from the latest decision."""
+        for e in reversed(self.events):
+            if (e["rule_trace"] or {}).get("file_from"):
+                return date.fromisoformat(e["rule_trace"]["file_from"])
+        return None
+
+    @property
     def why(self) -> list[str]:
         found = self.notes_of("customer_facing_reason")
         return found[-1]["body"].split("\n") if found else []
@@ -119,7 +133,7 @@ def timeline(view: TicketView, *, staff: bool = False) -> list[tuple]:
             "evidence_requested": "Asked for photos" + (f" (checked against {codes})" if codes else ""),
             "verification_requested": "Asked to confirm email and phone (POL-05)",
             "auto_approve": f"Checked against {codes}. Approved automatically",
-            "auto_deny": f"Checked against {codes}. Not approved",
+            "auto_deny": f"Checked against {codes}. Denied",
             "auto_answer": f"Answered from the order records ({codes})" if codes else "Answered",
             "escalate": f"Sent to a support agent ({codes})" if codes else "Sent to a support agent",
             "agent_decision": f"Decided by {who}",

@@ -39,7 +39,7 @@
         <td class="nowrap"><a href="/audit/tickets/{{ e.ticket_id }}">T-{{ e.ticket_id }}</a>{% if e.order_id %}<div class="small muted">#{{ e.order_id }}</div>{% endif %}</td>
         <td>{{ e.intent | intent }}{% if e.reason_codes %}<div class="small muted">{{ e.reason_codes | map("reason") | join(", ") }}</div>{% endif %}</td>
         <td><span class="badge {{ out[1] }}">{{ out[0] }}</span>
-          <div class="small muted">{% if e.refund_amount %}Refund {{ e.refund_amount | money }}{% elif e.agent_remedy and e.agent_outcome == "approved" %}{{ e.agent_remedy | remedy }}{% elif e.file_from %}Can file from {{ e.file_from[:10] }}{% endif %}</div></td>
+          <div class="small muted">{% if e.refund_amount %}Refund {{ e.refund_amount | money }}{% elif e.agent_remedy and e.agent_outcome == "approved" %}{{ e.agent_remedy | remedy }}{% elif e.file_from %}Can file from {{ e.file_from | day }}{% endif %}</div></td>
         <td>{{ pols(e.policy_codes) }}</td>
         <td>{{ e.actor if e.actor_user_id else "Rules engine" }}</td>
       </tr>

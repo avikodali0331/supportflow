@@ -54,8 +54,9 @@
               ("lost_shipment", "Not delivered", "Tracking hasn't shown a delivery"),
               ("disputed_delivery", "Delivered but not received", "Tracking says delivered, nothing came"),
               ("order_status", "Where is my order?", "Shipping and delivery status")] if code in types %}
-            <label class="choice"><input type="radio" name="intent" value="{{ code }}" {{ "checked" if form.intent == code }} required>
-              <span>{{ label }}<small>{{ help }}</small></span></label>
+            {% set early = code == "lost_shipment" and lost_from %}
+            <label class="choice{{ ' disabled' if early }}"><input type="radio" name="intent" value="{{ code }}" {{ "checked" if (form.intent == code and not early) or (code == "order_status" and form.intent == "lost_shipment" and lost_from) }} {{ "disabled" if early }} required>
+              <span>{{ label }}<small>{% if early %}You can report it lost from {{ lost_from | day }}, {{ lost_after }} days after the expected date (POL-03){% else %}{{ help }}{% endif %}</small></span></label>
             {% endfor %}
           </div>
         </fieldset>

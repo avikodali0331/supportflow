@@ -74,7 +74,16 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
                   error=error, remedies=REMEDIES, types=types,
                   policies=[dict(policies[c], intents=" ".join(applies[c])) for c in sorted(applies) if c in policies],
                   earlier=rows(conn, q.ORDER_TICKETS, order_id=order["order_id"]),
-                  deadlines=_deadlines(order, classes, types, policies, holiday))
+                  deadlines=_deadlines(order, classes, types, policies, holiday), **_lost_from(order, types, policies))
+
+
+def _lost_from(order, types, policies: dict) -> dict:
+    """POL-03: before this day a missing package isn't lost yet, so the form doesn't offer the claim."""
+    after = (policies.get("POL-03") or {}).get("params", {}).get("lost_after_days")
+    est = order.get("estimated_delivery_date")
+    if "lost_shipment" not in types or after is None or est is None or clock.today() >= est + timedelta(days=after):
+        return {"lost_from": None, "lost_after": after}
+    return {"lost_from": est + timedelta(days=after), "lost_after": after}
 
 
 def _deadlines(order, classes: set[str], types, policies: dict, holiday: bool) -> list[tuple[str, date, str]]:

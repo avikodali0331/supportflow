@@ -18,10 +18,14 @@
         {% elif t.remedy_granted == "replacement" %}<h1>A replacement is on its way</h1><p class="soft">It ships to the same address. You don't need to send the damaged item back.</p>
         {% elif t.remedy_granted == "reshipment" %}<h1>We'll send your order again</h1><p class="soft">It ships to the same address at no cost.</p>
         {% else %}<h1>Your request is approved</h1>{% endif %}
+      {% elif t.status == "resolved" and t.outcome == "denied" and v.file_from %}
+        <h1>It's too early to report this package lost</h1><p class="soft">It may still arrive. If it hasn't come by {{ v.file_from | day }}, send a new request from your orders and it will be checked as lost (POL-03).</p>
       {% elif t.status == "resolved" and t.outcome == "denied" %}
         <h1>We can't approve this request</h1><p class="soft">The reasons are below. If something looks wrong, reply on this ticket and an agent will review it.</p>
       {% elif t.status == "resolved" %}
         <h1>Here's what we found</h1>
+        {% set answered = v.decided_at %}
+        {% if answered and answered | days_ago != "today" %}<p class="soft">Answered {{ answered | day }}, from the order records at that time. The order panel below shows where it is now.</p>{% endif %}
       {% elif t.status == "evidence_pending" %}
         <h1>We need photos to decide</h1>
         <p class="soft">Upload them below{% if t.respond_by %} by {{ t.respond_by | day }}{% endif %}. Your request is checked again as soon as they arrive.</p>

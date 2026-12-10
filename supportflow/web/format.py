@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from datetime import datetime
 from decimal import Decimal
 from functools import cache
@@ -133,9 +134,36 @@ def asset(name: str) -> str:
     return f"/static/{name}?v={digest}"
 
 
+def queue_reason(checks: list[dict] | None) -> str:
+    """Why a ticket is in the agent queue, from the rule checks that escalated it, in an agent's words."""
+    out = []
+    for c in checks or []:
+        rule, found = c.get("rule"), c.get("found") or ""
+        amounts = found.split(" of ")
+        repeat = re.match(r"earlier request (T-\d+) within (\d+) days", found)
+        text = {
+            "scope": "Not a refund, return or delivery request",
+            "order": "No order on the request",
+            "items": "No items on record for this order",
+            "delivery_date": "Marked delivered, but tracking has no delivery date",
+            "category": "Product category unknown, so return rules can't be checked",
+            "attestation": "Customer didn't confirm the item is unused and in its original packaging",
+            "dispute": "Customer says it never arrived, but tracking says delivered",
+            "prior_damage": "The order already has a damage claim",
+            "auto_limit": (f"Claim of {amounts[0]} is over the {amounts[1]} automatic limit"
+                           if len(amounts) == 2 else "Over the automatic approval limit"),
+            "repeat": (f"Another refund request ({repeat[1]}) in the last {repeat[2]} days"
+                       if repeat else "Repeat refund request"),
+            "verification": f"Customer's {found}" if found else "Verification not finished",
+            "window": found[:1].upper() + found[1:],
+        }.get(rule) or f"{c.get('label', '')}: {found}".strip(": ")
+        out.append(text)
+    return "; ".join(out)
+
+
 def install(env) -> None:
     env.filters.update(money=money, day=day, when=when, clock_time=clock_time,
                        days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
                        remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
                        status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c))
-    env.globals.update(ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE, asset=asset)
+    env.globals.update(queue_reason=queue_reason, ticket_badge=ticket_badge, order_state=order_state, INTENT_PHRASE=INTENT_PHRASE, asset=asset)

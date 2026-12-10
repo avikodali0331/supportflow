@@ -334,8 +334,8 @@ def test_agent_queue_workspace_and_decision(client, conn):
 
     login(client, conn, staff(conn, "agent"))
     queue = client.get("/agent/queue").text
-    # Staff see the rule check that escalated it, not the sentence written to the customer.
-    assert f"T-{tid}" in queue and "Send disputed delivery to an agent: details provided" in queue
+    # Staff see why the rules escalated it, in an agent's words, not the sentence written to the customer.
+    assert f"T-{tid}" in queue and "Customer says it never arrived, but tracking says delivered" in queue
     assert f"T-{tid}" in client.get("/agent/queue?reason=DELIVERY_DISPUTE").text
     page = client.get(f"/agent/tickets/{tid}").text
     assert "Front desk has nothing" in page and "Your decision" in page and "POL-10" in page
@@ -478,3 +478,29 @@ def test_how_it_works_is_public_and_counts_from_the_database(client, conn):
     assert page.status_code == 200 and "The rules engine decides, in real time" in page.text
     assert re.search(r"[\d,]+ decided by the rules", page.text) and "policy vectors" in page.text
     assert 'href="/how-it-works"' in client.get("/login").text
+
+
+def test_a_package_that_is_not_late_enough_is_not_offered_as_lost(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "in_transit", cid)
+    login(client, conn, uid)
+    page = client.get(f"/orders/{oid}/help").text
+    assert re.search(r'value="lost_shipment"\s+disabled', page) and "You can report it lost from" in page
+    # The chat can still send one; the ticket then says when to try again instead of "can't approve".
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {"intent": "lost_shipment", "remedy": "refund",
+                                                            "key": "early1", "accurate": "true"},
+                           page=f"/orders/{oid}/help"))
+    ticket = client.get(f"/tickets/{tid}").text
+    assert "It's too early to report this package lost" in ticket and "can't approve" not in ticket
+
+
+def test_queue_reasons_are_written_for_agents():
+    from supportflow.web.format import queue_reason
+    assert queue_reason([{"rule": "auto_limit", "found": "R$ 612.40 of R$ 500.00"}]) == \
+        "Claim of R$ 612.40 is over the R$ 500.00 automatic limit"
+    assert queue_reason([{"rule": "window", "found": "holiday order (bought December 7, 2026), day 38: "
+                                                     "POL-01 allows 30, POL-08 allows 45"}]).startswith("Holiday order")
+    assert queue_reason([{"rule": "repeat", "found": "earlier request T-12 within 30 days"}]) == \
+        "Another refund request (T-12) in the last 30 days"
+    assert queue_reason([{"rule": "new_rule", "label": "Something new", "found": "x"}]) == "Something new: x"
+    assert queue_reason(None) == ""
