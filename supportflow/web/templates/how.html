@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}How it works{% endblock %}
 {% macro n(value) %}{{ "{:,}".format(value or 0) }}{% endmacro %}
-{% macro used(purpose) %}{% set c = calls.get(purpose) %}{% if c %}{{ n(c.calls) }} call{{ "s" if c.calls != 1 }}{% if c.ms %}, {{ n(c.ms) }} ms on average{% endif %}{% if c.ok < c.calls %} ({{ n(c.calls - c.ok) }} failed and fell back){% endif %}{% else %}No calls yet{% endif %}{% endmacro %}
+{% macro used(purpose) %}{% set c = calls.get(purpose) %}{% if c %}{{ n(c.calls) }} call{{ "s" if c.calls != 1 }}{% if c.ms %}, {{ n(c.ms) }} ms on average{% endif %}{% if c.ok < c.calls %} ({{ n(c.calls - c.ok) }} failed and fell back){% endif %}{% else %}No model calls so far{% endif %}{% endmacro %}
 {% block content %}
 <div class="stack" style="max-width: 980px">
   <div>

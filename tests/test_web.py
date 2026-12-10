@@ -422,7 +422,7 @@ def test_manager_saves_a_policy_version_and_resolves_the_holiday_conflict(client
                                                   "param_required_evidence": ["damage_photo", "packaging_photo"]},
              page="/manager/policies/POL-02")
         page = client.get("/manager/policies/POL-02").text
-        assert "Version 2" in page and "Save as version 3" in page and "window_days=10" in page
+        assert "Version 2" in page and "Save as version 3" in page and "Damage claim window: 10 days" in page
     finally:
         post(client, "/manager/precedence", {"choice": "escalate"}, page="/manager/policies/POL-08")
         post(client, "/manager/policies/POL-02", {"body": body, "param_window_days": "7", "param_auto_approve_limit": "500",
@@ -513,3 +513,11 @@ def test_policy_codes_link_to_the_published_policies(client):
     html = str(policy_links("Returns end on day 30 (POL-01). <b>"))
     assert '<a class="pol-ref" href="/policies#POL-01" title="Standard return window">POL-01</a>' in html
     assert "&lt;b&gt;" in html and str(policy_links("POL-99")) == "POL-99"
+
+
+def test_policy_versions_list_their_settings_in_words():
+    from supportflow.web.views.manager import describe_settings
+    assert describe_settings({"window_days": 45, "period_end": "12-31", "period_start": "thanksgiving"}) == \
+        ["Period starts: Thanksgiving Day", "Period ends: December 31", "Return window: 45 days"]
+    assert describe_settings({"auto_approve_limit": 500, "required_evidence": ["damage_photo", "packaging_photo"]}) == \
+        ["Automatic approval limit: R$ 500.00", "Required evidence: damage photo, packaging photo"]

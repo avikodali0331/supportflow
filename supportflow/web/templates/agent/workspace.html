@@ -42,7 +42,7 @@
     <div class="card">
       <h2>Why the rules {{ "escalated this" if t.status == "escalated" else "decided this way" }}</h2>
       {% if decision %}{{ trace_table(decision.rule_trace.checks) }}
-      <p class="small muted">Rule trace from the engine decision of {{ decision.created_at | when }}. <a href="/audit/tickets/{{ t.ticket_id }}">Full decision trace</a></p>
+      <p class="small muted">Checked by the rules: {{ decision.created_at | when }}. <a href="/audit/tickets/{{ t.ticket_id }}">Full decision trace</a></p>
       {% endif %}
       {% if v.why %}<h3>What the customer was told</h3>
       <ul class="why soft">{% for line in v.why %}<li>&ldquo;{{ line }}&rdquo;</li>{% endfor %}</ul>{% endif %}

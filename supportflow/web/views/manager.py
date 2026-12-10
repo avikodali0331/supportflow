@@ -17,6 +17,7 @@ from supportflow.decisions import InvalidState, NotAllowed, NotFound, save_polic
 from supportflow.decisions.facts import LOCK_ORDER_SQL, ORDER_LINES_SQL
 from supportflow.decisions.policy_admin import LIST_CHOICES
 
+from .. import format as fmt
 from .. import queries as q
 from ..deps import User, check_csrf, db, flash, render, require
 from .common import cursor, keyset, load_ticket, one, pay_refund, policy_params, rows, timeline
@@ -28,7 +29,7 @@ CSRF = [Depends(check_csrf)]
 log = logging.getLogger("supportflow.web")
 
 PARAM_LABELS = {
-    "period_start": "Period starts", "period_end": "Period ends (MM-DD)",
+    "period_start": "Period starts (MM-DD, or thanksgiving)", "period_end": "Period ends (MM-DD)",
     "window_days": "Return window (days)",
     "auto_approve_limit": "Automatic approval limit (R$)", "required_evidence": "Required evidence",
     "lost_after_days": "Lost after this many days past the estimate", "max_full_refunds": "Full refunds per order",
@@ -37,6 +38,44 @@ PARAM_LABELS = {
     "non_returnable_classes": "Non-returnable categories", "return_window_days": "Return window (days)",
     "damage_window_days": "Damage claim window (days)", "requires_attestation": "Customer must confirm unused and packaged",
 }
+
+def param_labels(code: str) -> dict[str, str]:
+    """Setting labels for one policy: POL-02's window is for damage claims, not returns."""
+    return dict(PARAM_LABELS, window_days="Damage claim window (days)") if code == "POL-02" else PARAM_LABELS
+
+
+def describe_settings(params: dict, code: str = "") -> list[str]:
+    """A policy version's settings in words, for the version history ("Return window: 45 days")."""
+    labels = param_labels(code)
+    out = []
+    order = list(PARAM_LABELS)
+    for key, value in sorted(params.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99):
+        if key in RETIRED_PARAMS:
+            continue
+        label = re.sub(r" \((days|R\$|MM-DD.*)\)$", "", labels.get(key, key.replace("_", " ").capitalize()))
+        if isinstance(value, bool):
+            text = "yes" if value else "no"
+        elif isinstance(value, list):
+            text = ", ".join(str(v).replace("_", " ") for v in value) or "none"
+        elif key.endswith("_days") or key == "window_days":
+            text = f"{value} day{'s' if value != 1 else ''}"
+        elif "R$" in labels.get(key, ""):
+            text = fmt.money(value)
+        elif key.startswith("period_"):
+            text = "Thanksgiving Day" if value == "thanksgiving" else _month_day(str(value))
+        else:
+            text = str(value)
+        out.append(f"{label}: {text}")
+    return out
+
+
+def _month_day(value: str) -> str:
+    try:
+        month, day = (int(x) for x in value.split("-"))
+        return f"{['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][month - 1]} {day}"
+    except (ValueError, IndexError):
+        return value
+
 
 # Settings a newer seed no longer has, kept as they are on databases built before: POL-08's
 # copy of the standard window (the engine reads POL-01's own window instead).
@@ -79,9 +118,9 @@ def policy_page(request: Request, code: str, error: str | None = None, user: Use
     rule = next((r for r in precedence if r["scope"] == CONFLICT["scope"]), None)
     waiting = [r["ticket_id"] for r in rows(conn, q.CONFLICT_WAITING)]
     return render(request, "manager/policies.html", policies=policies, p=current, precedence=precedence,
-                  history=rows(conn, q.POLICY_HISTORY, code=code), conflict_rule=rule, waiting=waiting,
+                  history=[dict(h, settings=describe_settings(h["params"], code)) for h in rows(conn, q.POLICY_HISTORY, code=code)], conflict_rule=rule, waiting=waiting,
                   show_conflict=code in (CONFLICT["a"], CONFLICT["b"]), windows=_windows(conn),
-                  error=error, labels=PARAM_LABELS, retired=RETIRED_PARAMS,
+                  error=error, labels=param_labels(code), retired=RETIRED_PARAMS,
                   choices={k: sorted(v) for k, v in LIST_CHOICES.items()},
                   conflicted={CONFLICT["a"], CONFLICT["b"]} if rule and rule["resolution"] == "escalate" else set())
 

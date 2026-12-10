@@ -52,7 +52,7 @@
   <div class="card">
     <div class="row"><span class="step-no">4</span><h2>Business rules decide</h2></div>
     {% if decision %}
-    <p class="soft">Engine decision of {{ decision.created_at | when }}: <strong>{{ decision.rule_trace.outcome | replace("_", " ") }}</strong>{% if decision.governing_policy_code %}, governed by <span class="pol">{{ decision.governing_policy_code }}</span>{% endif %}{% if decision.reason_codes %} ({% for c in decision.reason_codes %}{{ c | replace("_", " ") | lower }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}.</p>
+    <p class="soft">Decision by the rules engine ({{ decision.created_at | when }}): <strong>{{ decision.rule_trace.outcome | replace("_", " ") }}</strong>{% if decision.governing_policy_code %}, governed by <span class="pol">{{ decision.governing_policy_code }}</span>{% endif %}{% if decision.reason_codes %} ({% for c in decision.reason_codes %}{{ c | replace("_", " ") | lower }}{% if not loop.last %}, {% endif %}{% endfor %}){% endif %}.</p>
     {{ trace_table(decision.rule_trace.checks) }}
     {% for r in precedence %}
     <p class="small soft">Precedence recorded: <span class="pol">{{ r.policy }}</span> {{ "over" if r.resolution == "prefer" else "vs" }} <span class="pol">{{ r.over }}</span>. {{ r.note }}</p>

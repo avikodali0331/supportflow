@@ -39,7 +39,7 @@
           {% elif value is number %}
           <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="number" name="param_{{ key }}" value="{{ value }}" min="1" max="{{ 365 if key.endswith('_days') else 100000 }}" required></label>
           {% else %}
-          <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="text" name="param_{{ key }}" value="{{ value }}" required></label>
+          <label style="flex: 1 1 180px">{{ labels.get(key, key) }} <input type="text" name="param_{{ key }}" value="{{ value }}" required{% if key == "period_start" %} pattern="thanksgiving|\d{2}-\d{2}"{% elif key == "period_end" %} pattern="\d{2}-\d{2}"{% endif %}></label>
           {% endif %}
           {% endfor %}
         </div>
@@ -74,8 +74,8 @@
           <thead><tr><th>Version</th><th>Saved</th><th>By</th><th>Settings</th><th>Decisions citing it</th></tr></thead>
           <tbody>{% for h in history %}
           <tr><td>v{{ h.version }}{% if h.is_active %} <span class="badge ok">active</span>{% endif %}</td>
-            <td class="nowrap">{{ h.created_at | when }}</td><td>{{ h.created_by or "seeded" }}</td>
-            <td class="mono">{% for k, val in h.params.items() %}{{ k }}={{ val | join(",") if val is iterable and val is not string else val }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+            <td class="nowrap">{{ h.created_at | when }}</td><td>{{ h.created_by or "Original policy" }}</td>
+            <td class="small">{{ h.settings | join("; ") }}</td>
             <td>{{ "{:,}".format(h.decisions) }}</td></tr>
           {% endfor %}</tbody>
         </table></div>
