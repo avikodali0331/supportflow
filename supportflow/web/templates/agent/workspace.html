@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge, pols, csrf_field, trace_table %}
+{% from "macros.html" import badge, pols, csrf_field, trace_table, photo_list %}
 {% block title %}Ticket T-{{ t.ticket_id }}{% endblock %}
 {% block content %}
 {% set products = v.lines | map(attribute="product") | list %}
@@ -131,7 +131,7 @@
       <div class="kv"><span>Freight</span><span>{{ v.lines | sum(attribute="freight") | money }}</span></div>
       {% endif %}
       <div class="kv"><span>Delivery address</span><span>{{ t.city or "unknown" }}{% if t.state %}, {{ t.state }}{% endif %}</span></div>
-      {% if v.evidence %}<div class="kv"><span>Files</span><span>{% for e in v.evidence %}{{ e.file_name }}{% if not loop.last %}, {% endif %}{% endfor %}</span></div>{% endif %}
+      {% if v.evidence %}<div class="kv"><span>Photos from the customer</span><span>{{ v.evidence | length }}</span></div>{{ photo_list(v.evidence) }}{% endif %}
     </div>
 
     <div class="card">

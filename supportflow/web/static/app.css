@@ -181,3 +181,7 @@ pre.sql { margin: 0; background: var(--input); border: 1px solid var(--surface-2
 .pol-ref { color: inherit; text-decoration: underline dotted; text-underline-offset: 2px; }
 :target { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card blockquote { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; }
+.photos { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.photo { display: flex; flex-direction: column; gap: 4px; width: 132px; color: inherit; text-decoration: none; }
+.photo img { width: 132px; height: 132px; object-fit: cover; border-radius: 8px; border: 1px solid var(--surface-2); background: var(--input); }
+.photo:hover img, .photo:focus-visible img { border-color: var(--accent); }

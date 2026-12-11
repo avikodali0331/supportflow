@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import badge, csrf_field %}
+{% from "macros.html" import badge, csrf_field, photo_list %}
 {% block title %}Ticket T-{{ t.ticket_id }}{% endblock %}
 {% block content %}
 {% set products = v.items | map(attribute="product") | list or v.lines | map(attribute="product") | list %}
@@ -82,7 +82,7 @@
     <div class="card">
       <h2>Your request</h2>
       {% if v.request_text %}<p class="soft" style="white-space: pre-wrap">{{ v.request_text }}</p>{% endif %}
-      {% if v.evidence %}<div class="small muted">Files: {% for e in v.evidence %}{{ e.file_name }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+      {% if v.evidence %}{{ photo_list(v.evidence) }}{% endif %}
     </div>
     {% endif %}
 

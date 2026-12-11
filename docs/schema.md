@@ -24,6 +24,7 @@ erDiagram
     order_items ||--o{ ticket_items : "refunded via"
     support_tickets ||--o{ ticket_notes : has
     support_tickets ||--o{ ticket_evidence : has
+    ticket_evidence ||--o| ticket_evidence_files : "stored as"
     support_tickets ||--o{ refund_transactions : "paid by"
     support_tickets ||--o| ticket_embeddings : "embedded as"
     support_tickets ||--o{ audit_events : "logged in"
@@ -144,6 +145,12 @@ erDiagram
         text file_name
         integer size_bytes
     }
+    ticket_evidence_files {
+        integer evidence_id PK
+        bytea image
+        integer width
+        integer height
+    }
     refund_transactions {
         integer transaction_id PK
         integer ticket_id FK
@@ -218,7 +225,8 @@ left out of the diagram for readability.
 | `support_tickets` | 20,139 | Generated requests (~2% of orders), each decided by the real rules engine |
 | `ticket_items` | 13,746 | Lines covered by each refund-type request |
 | `ticket_notes` | 50,863 | Customer request text, customer-facing reasons, AI summaries, agent notes, agent questions (`agent_message`) and customer replies |
-| `ticket_evidence` | 8,070 | Photo metadata on damage claims and disputes |
+| `ticket_evidence` | 8,070 | Photo records on damage claims and disputes: kind, file name, type and size |
+| `ticket_evidence_files` | grows with use | The photo itself for uploads on the live site: a JPEG the app made (at most 1600 px, a few hundred KB, camera metadata removed). Kept apart from `ticket_evidence` so listing evidence never reads image bytes; the generated history has none |
 | `refund_transactions` | 7,247 | One per approved refund, plus failed attempts and retries |
 | `ticket_embeddings` | ~20,000 | Gemini embeddings of request text (later stage) |
 | `audit_events` | 60,839 | About three events per ticket |

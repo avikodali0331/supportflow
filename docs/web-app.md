@@ -19,6 +19,7 @@ from when the database was built.
 | `app.py` | `create_app()`: connection pool, sessions, routers, error pages, security headers, `/healthz` |
 | `deps.py` | Signed-in user, role checks, CSRF, `db` connection per request, `render()` |
 | `queries.py` | Every page's SQL, as named constants, so the benchmark can `EXPLAIN` exactly what the pages run |
+| `photos.py` | `shrink()`: every uploaded photo is decoded and saved again as a JPEG of at most 1600 px, which keeps it small and drops camera metadata (GPS); a photo it can't read (HEIC) keeps only its record |
 | `format.py` | Jinja filters: money (R$), dates relative to the demo date, labels for intents, reasons and statuses |
 | `views/common.py` | Loading a ticket with its notes, evidence, events and payouts; the ticket timeline; paying an approved refund |
 | `views/auth.py` | Sign in, sign out |
@@ -39,9 +40,10 @@ from when the database was built.
 | customer | `/orders` | Orders | Keyset pagination, 10 per page, each order's latest ticket |
 | customer | `/orders/{id}/help` | Request | Offers only the request types that fit the order's state (`rules.request_types`: damage, return and "delivered but not received" after delivery; "not delivered" before it). "Read my message" asks Gemini to fill in the form; a type the order isn't ready for, or an item that is on another of the customer's orders, is explained instead of filled in. The customer can change anything before sending |
 | customer | `/chat` | Question | Chat assistant. Requests and handoffs appear as cards built from the database, sent only when the customer presses the button; the side panel shows each tool call with its arguments and result |
-| customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, photo upload while evidence is pending, reply to an agent |
+| customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, previews of the photos sent, photo upload while evidence is pending, reply to an agent |
+| all signed in | `/evidence/{id}/photo` | none | A stored photo, served as the JPEG the app made. Only the ticket's customer, agents and managers; anyone else gets 404 |
 | agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason; below them, customer replies on tickets that aren't escalated and haven't been answered |
-| agent | `/agent/tickets/{id}` | Workspace | Order facts, customer history, the chat that led to the ticket, rule checks, AI summary, similar past tickets (pgvector), decision form |
+| agent | `/agent/tickets/{id}` | Workspace | Order facts and the customer's photos, customer history, the chat that led to the ticket, rule checks, AI summary, similar past tickets (pgvector), decision form |
 | manager | `/manager/policies/{code}` | Policies | Save a new version; resolve the POL-08 vs POL-01 holiday conflict |
 | agent, manager | `/audit` | Audit | Filters (ticket or order number, outcome, policy, rules or agent), keyset pagination, 25 per page |
 | agent, manager | `/audit/tickets/{id}` | Trace | The five steps of a decision, with the SQL that ran and the policy versions it used |

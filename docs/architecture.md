@@ -42,7 +42,7 @@ measured read-only, never changed (see `docs/scale-report.md`).
 |---|---|---|
 | Commerce | `customers`, `orders` (primary, 1M+), `order_items`, `products`, `categories` | Integer surrogate keys, narrow rows. Olist hex IDs kept only for the real rows. `categories.policy_class` drives POL-06 / POL-09. |
 | Identity | `app_users`, `customer_verification` | Customers and staff (agent, manager) with roles; seeded demo logins. |
-| Support | `conversations`, `messages`, `support_tickets`, `ticket_evidence` | Long text lives in its own tables so large tables stay narrow; evidence is metadata only. |
+| Support | `conversations`, `messages`, `support_tickets`, `ticket_evidence` | Long text lives in its own tables so large tables stay narrow; photos are kept as small JPEG copies in their own table (`ticket_evidence_files`). |
 | Refunds | `ticket_items`, `refund_transactions` | Approved amount per line; approval is separate from payment, and a unique idempotency key per attempt stops duplicate payouts. |
 | Policy | `policies`, `policy_versions`, `policy_precedence` | Windows and limits are data, so a manager's edit changes engine behavior. |
 | Vectors | `policy_embeddings`, `ticket_embeddings` | `vector(768)` for policies, `halfvec(768)` for tickets; exact search (no HNSW, see `docs/scale-report.md`). |

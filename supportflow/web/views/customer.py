@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 import psycopg
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 from supportflow import clock
 from supportflow.ai import CallContext, fast_model, read_request
@@ -16,6 +16,7 @@ from supportflow.decisions import (EvidenceFile, InvalidState, NewRequest, NotAl
 from supportflow.holidays import in_holiday_period
 from supportflow.rules import REMEDIES, request_types
 
+from .. import photos
 from .. import queries as q
 from ..deps import User, check_csrf, db, flash, render, require, safe_path
 from .common import (after_decision, cursor, find_ticket, keyset, load_ticket, one, policies_for, policy_params, rows,
@@ -177,13 +178,15 @@ def _same_item(mentioned: str | None, product: str) -> bool:
 def _photo(upload: UploadFile | None, kind: str) -> EvidenceFile | None:
     if upload is None or not upload.filename:
         return None
-    size = upload.size if upload.size is not None else len(upload.file.read())
     if upload.content_type not in PHOTO_TYPES:
         raise ValueError(f"{upload.filename} isn't a photo (JPEG, PNG, WebP, HEIC or GIF).")
-    if size > MAX_PHOTO_BYTES:
+    raw = upload.file.read(MAX_PHOTO_BYTES + 1)
+    if (upload.size or 0) > MAX_PHOTO_BYTES or len(raw) > MAX_PHOTO_BYTES:
         raise ValueError(f"{upload.filename} is larger than 10 MB.")
-    # Only the metadata is kept: the database never stores image bytes (see docs/schema.md).
-    return EvidenceFile(kind, upload.filename[:200], upload.content_type, size)
+    # The database keeps a shrunk JPEG copy (see photos.py); a photo it can't read (HEIC) keeps only its record.
+    copy = photos.shrink(raw)
+    return EvidenceFile(kind, upload.filename[:200], upload.content_type, len(raw),
+                        copy.data if copy else None, copy.width if copy else None, copy.height if copy else None)
 
 
 def _photos(damage: UploadFile | None, packaging: UploadFile | None,
@@ -277,6 +280,16 @@ def upload_evidence(request: Request, ticket_id: int, damage_photo: UploadFile |
     after_decision(request, conn, result)
     flash(request, "Photos received. Your request was checked again.")
     return RedirectResponse(f"/tickets/{ticket_id}", status_code=303)
+
+
+@router.get("/evidence/{evidence_id}/photo")
+def evidence_photo(evidence_id: int, user: User = require(), conn: psycopg.Connection = Depends(db)):
+    """A stored photo: the customer who sent it, and agents and managers, may see it; anyone else gets 404."""
+    found = one(conn, q.EVIDENCE_IMAGE, evidence_id=evidence_id)
+    if found is None or (user.role == "customer" and found["customer_id"] != user.customer_id):
+        raise NotFound(f"photo {evidence_id}")
+    return Response(bytes(found["image"]), media_type="image/jpeg",
+                    headers={"Cache-Control": "private, max-age=86400"})   # a stored photo never changes
 
 
 @router.post("/tickets/{ticket_id}/reply", dependencies=CSRF)

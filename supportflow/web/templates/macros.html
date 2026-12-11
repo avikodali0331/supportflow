@@ -38,3 +38,16 @@
 </table>
 </div>
 {%- endmacro %}
+
+{# The photos on a ticket: a preview of each stored copy (click for full size), and the file name of any
+   photo with no copy (one the app couldn't read, such as HEIC, or the generated history). #}
+{% macro photo_list(evidence) -%}
+{% set kinds = {"damage_photo": "Damage", "packaging_photo": "Packaging", "delivery_description": "Delivery", "other": "Photo"} %}
+{% set shown = evidence | selectattr("has_image") | list %}{% set named = evidence | rejectattr("has_image") | list %}
+{% if shown %}<div class="photos">{% for e in shown %}
+  <a class="photo" href="/evidence/{{ e.evidence_id }}/photo" target="_blank" rel="noopener" title="Open {{ e.file_name }} full size">
+    <img src="/evidence/{{ e.evidence_id }}/photo" alt="{{ kinds.get(e.kind, 'Photo') }} photo: {{ e.file_name }}" loading="lazy">
+    <span class="small muted">{{ kinds.get(e.kind, "Photo") }}</span></a>
+{% endfor %}</div>{% endif %}
+{% if named %}<div class="small muted">{% if shown %}Also sent, name only{% else %}Files{% endif %}: {% for e in named %}{{ e.file_name }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+{%- endmacro %}

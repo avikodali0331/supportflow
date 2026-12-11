@@ -112,8 +112,17 @@ WHERE n.ticket_id = %(ticket_id)s ORDER BY n.created_at, n.note_id
 """
 
 TICKET_EVIDENCE = """
-SELECT kind, file_name, content_type, size_bytes, uploaded_at FROM ticket_evidence
-WHERE ticket_id = %(ticket_id)s ORDER BY uploaded_at, evidence_id
+SELECT e.evidence_id, e.kind, e.file_name, e.content_type, e.size_bytes, e.uploaded_at,
+       f.evidence_id IS NOT NULL AS has_image
+FROM ticket_evidence e LEFT JOIN ticket_evidence_files f USING (evidence_id)
+WHERE e.ticket_id = %(ticket_id)s ORDER BY e.uploaded_at, e.evidence_id
+"""
+
+# One stored photo, with the customer it belongs to (the page checks who may see it).
+EVIDENCE_IMAGE = """
+SELECT f.image, t.customer_id
+FROM ticket_evidence_files f JOIN ticket_evidence e USING (evidence_id) JOIN support_tickets t USING (ticket_id)
+WHERE f.evidence_id = %(evidence_id)s
 """
 
 TICKET_EVENTS = """

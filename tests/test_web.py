@@ -6,16 +6,19 @@ at the end change shared policy rows and put them back.
 
 from __future__ import annotations
 
+import io
 import re
 import secrets
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from psycopg.types.json import Jsonb
 
 from supportflow.ai import FakeLLM, Reply, ToolCall
 from supportflow.decisions import NewRequest, submit
 from supportflow.security import hash_password
+from supportflow.web import photos
 from supportflow.web.app import create_app
 
 from .helpers import customer, order, staff
@@ -175,6 +178,59 @@ def test_damage_without_photos_waits_then_uploads_decide(client, conn):
     assert "Your refund of R$ 389.90 was issued" in page and "cracked.jpg" in page
     sizes = conn.execute("SELECT kind, size_bytes FROM ticket_evidence WHERE ticket_id = %s ORDER BY kind", (tid,)).fetchall()
     assert sizes == [("damage_photo", 2002), ("packaging_photo", 1002)]
+
+
+def _jpeg(width: int, height: int, **save) -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (width, height), (200, 40, 40)).save(out, "JPEG", **save)
+    return out.getvalue()
+
+
+def test_uploaded_photos_are_stored_shrunk_and_shown_only_to_the_right_people(client, conn):
+    cid, uid = customer_user(conn)
+    oid = order(conn, "damage_electronics_day14", cid)
+    login(client, conn, uid)
+    tid = ticket_from(post(client, f"/orders/{oid}/help", {
+        "intent": "damage", "message": "Cracked ear cup", "lines": "1", "remedy": "refund", "key": "dmg2",
+        "accurate": "true"}, page=f"/orders/{oid}/help"))
+    camera = Image.Exif()
+    camera[0x0110] = "Test camera"                                    # EXIF "Model"
+    big = _jpeg(3000, 2000, exif=camera.tobytes())
+    post(client, f"/tickets/{tid}/evidence", page=f"/tickets/{tid}", files={
+        "damage_photo": ("cracked.jpg", big, "image/jpeg"),
+        "packaging_photo": ("box.heic", b"not decodable here", "image/heic")})
+
+    stored = conn.execute("""SELECT e.evidence_id, e.size_bytes, f.width, f.height, octet_length(f.image)
+                             FROM ticket_evidence e JOIN ticket_evidence_files f USING (evidence_id)
+                             WHERE e.ticket_id = %s""", (tid,)).fetchall()
+    assert len(stored) == 1                                           # the HEIC keeps only its record
+    eid, size, width, height, kept = stored[0]
+    assert (size, width, height) == (len(big), 1600, 1067) and kept < len(big)
+
+    page = client.get(f"/tickets/{tid}").text
+    assert f'src="/evidence/{eid}/photo"' in page and "Also sent, name only: box.heic" in page
+    photo = client.get(f"/evidence/{eid}/photo")
+    assert photo.status_code == 200 and photo.headers["content-type"] == "image/jpeg"
+    with Image.open(io.BytesIO(photo.content)) as img:
+        assert img.size == (1600, 1067) and not img.getexif()        # no camera metadata kept
+
+    _, other_uid = customer_user(conn)
+    login(client, conn, other_uid)
+    assert client.get(f"/evidence/{eid}/photo").status_code == 404
+    login(client, conn, staff(conn, "agent"))
+    assert client.get(f"/evidence/{eid}/photo").status_code == 200
+    assert f'src="/evidence/{eid}/photo"' in client.get(f"/agent/tickets/{tid}").text
+    assert client.get("/evidence/999999999/photo").status_code == 404
+
+
+def test_shrink_flattens_transparency_and_refuses_what_it_cannot_read():
+    out = io.BytesIO()
+    Image.new("RGBA", (40, 30), (0, 0, 0, 0)).save(out, "PNG")
+    copy = photos.shrink(out.getvalue())
+    assert (copy.width, copy.height) == (40, 30)
+    with Image.open(io.BytesIO(copy.data)) as img:
+        assert img.format == "JPEG" and img.getpixel((5, 5))[0] > 240   # white, not black
+    assert photos.shrink(b"\xff\xd8 not really a jpeg") is None
 
 
 def test_verification_button_rechecks_a_waiting_refund(client, conn):

@@ -16,7 +16,7 @@ session, never from the language model or the request body.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
 
@@ -56,6 +56,9 @@ class EvidenceFile:
     file_name: str
     content_type: str | None = None
     size_bytes: int | None = None
+    image: bytes | None = field(default=None, repr=False)   # the stored copy (JPEG), when the photo could be read
+    width: int | None = None
+    height: int | None = None
 
 
 @dataclass(frozen=True)
@@ -486,10 +489,14 @@ def _new_payout(conn, ticket_id: int, attempt: int, amount: Decimal, now: dateti
 
 def _insert_evidence(conn, ticket_id: int, files: tuple[EvidenceFile, ...], now: datetime) -> None:
     for f in files:
-        conn.execute("""
+        evidence_id = conn.execute("""
             INSERT INTO ticket_evidence (ticket_id, kind, file_name, content_type, size_bytes, uploaded_at)
-            VALUES (%s, %s, %s, %s, %s, %s)""",
-            (ticket_id, f.kind, f.file_name, f.content_type, f.size_bytes, now))
+            VALUES (%s, %s, %s, %s, %s, %s) RETURNING evidence_id""",
+            (ticket_id, f.kind, f.file_name, f.content_type, f.size_bytes, now)).fetchone()[0]
+        if f.image:
+            conn.execute("""
+                INSERT INTO ticket_evidence_files (evidence_id, image, width, height) VALUES (%s, %s, %s, %s)""",
+                (evidence_id, f.image, f.width, f.height))
 
 
 def _note(conn, ticket_id: int, kind: str, body: str, author: int | None, now: datetime) -> None:

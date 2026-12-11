@@ -14,6 +14,7 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 jinja2>=3.1
 python-multipart>=0.0.9   # form posts and photo uploads
+pillow>=10.0              # shrinks uploaded photos before they are stored
 itsdangerous>=2.1         # signed session cookie
 psycopg-pool>=3.2
 
