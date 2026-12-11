@@ -12,7 +12,8 @@ from fastapi.responses import RedirectResponse
 
 from supportflow.security import verify_password
 
-from ..deps import User, check_csrf, current_user, db, render, safe_path
+from .. import queries as q
+from ..deps import CSRF, User, current_user, db, render, safe_path
 
 router = APIRouter()
 
@@ -42,9 +43,7 @@ def _throttled(key: str) -> bool:
 
 def class_accounts(conn: psycopg.Connection) -> list[tuple[str, str]]:
     """(name, email) of every demo customer account except the presenter's."""
-    return conn.execute("""SELECT display_name, email FROM app_users
-                           WHERE role = 'customer' AND lower(email) <> %s ORDER BY display_name""",
-                        (PRESENTER_EMAIL,)).fetchall()
+    return conn.execute(q.CLASS_ACCOUNTS, {"presenter": PRESENTER_EMAIL}).fetchall()
 
 
 def _login_page(request: Request, conn: psycopg.Connection, status: int = 200, **kw):
@@ -63,14 +62,13 @@ def login_page(request: Request, next: str | None = None, conn: psycopg.Connecti
     return _login_page(request, conn, next=safe_path(next), email="")
 
 
-@router.post("/login", dependencies=[Depends(check_csrf)])
+@router.post("/login", dependencies=CSRF)
 def login(request: Request, email: str = Form(""), password: str = Form(""), next: str | None = Form(None),
           conn: psycopg.Connection = Depends(db)):
     client = request.client.host if request.client else "?"
     if _throttled(client):
         raise HTTPException(429, "Too many failed sign-ins. Wait a few minutes and try again.")
-    row = conn.execute("""SELECT user_id, role::text, display_name, customer_id, password_hash FROM app_users
-                          WHERE lower(email) = lower(%s) ORDER BY user_id LIMIT 1""", (email.strip(),)).fetchone()
+    row = conn.execute(q.SIGN_IN, {"email": email.strip()}).fetchone()
     if row is None or not verify_password(password, row[4]):
         _failures[client].append(time.monotonic())
         return _login_page(request, conn, 401, next=safe_path(next), email=email,
@@ -81,7 +79,7 @@ def login(request: Request, email: str = Form(""), password: str = Form(""), nex
     return RedirectResponse(safe_path(next, user.home), status_code=303)
 
 
-@router.post("/logout", dependencies=[Depends(check_csrf)])
+@router.post("/logout", dependencies=CSRF)
 def logout(request: Request):
     request.session.clear()
     return RedirectResponse("/login", status_code=303)

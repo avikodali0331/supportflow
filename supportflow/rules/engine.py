@@ -42,7 +42,7 @@ EVIDENCE_NAMES = {"damage_photo": "a photo of the damage",
                   "packaging_photo": "a photo of the outer packaging",
                   "delivery_description": "details of where you checked and a photo of the delivery area"}
 CLASS_NAMES = {"perishable": "perishable goods", "custom": "personalized items",
-               "digital": "digital products", "gift_card": "gift cards"}
+               "digital": "digital products", "gift_card": "gift cards", "electronics": "electronics"}
 
 
 # --------------------------------------------------------------------------- helpers
@@ -122,6 +122,8 @@ class _Evaluation:
         self.add(Check("route", "Route by request type", (), f"intent = {intent}", "info",
                        cited=False))
         if intent == "other":
+            if self.order is not None and not self.check_owner():    # never link someone else's order
+                return self.finish()
             self.add(Check("scope", "Request type", (), "not a status, return, damage or delivery "
                            "request", "escalate", "OUT_OF_SCOPE",
                            "This request isn't one the assistant can decide, so an agent will "
@@ -269,7 +271,7 @@ class _Evaluation:
                            "agent will check rather than guess (POL-06)."))
             return False
         if blocked:
-            kinds = sorted({CLASS_NAMES[ln.policy_class] for ln in blocked})
+            kinds = sorted({CLASS_NAMES.get(ln.policy_class, ln.policy_class) for ln in blocked})
             one = len(blocked) == 1
             self.add(Check("category", "Category rules", ("POL-06", "POL-01"),
                            f"{self.names(blocked)}: {', '.join(kinds)}", "deny",
@@ -426,7 +428,9 @@ class _Evaluation:
     def evidence_check(self, policy: str, required: list[str], label: str, ok_text: str) -> None:
         missing = [kind for kind in required if kind not in self.req.evidence]
         if missing:
-            self.respond_by = self.respond_by or self.now + timedelta(days=7)
+            # POL-02 gives no deadline for photos; the engine uses POL-05's verification deadline.
+            days = self.pol.params("POL-05")["verification_deadline_days"]
+            self.respond_by = self.respond_by or self.now + timedelta(days=days)
             need = " and ".join(EVIDENCE_NAMES.get(k, k) for k in missing)
             self.add(Check("evidence", label, (policy,), f"missing: {', '.join(missing)}",
                            "evidence_pending", "EVIDENCE_MISSING",

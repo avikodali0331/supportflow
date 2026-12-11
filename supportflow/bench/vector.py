@@ -23,6 +23,8 @@ import psycopg
 from supportflow import config, db
 from supportflow.ai.embeddings import copy_embeddings
 
+from .run import mb, require_scratch_copy
+
 SAMPLES = 30
 K = 5
 
@@ -71,19 +73,17 @@ def build_wordings(conn: psycopg.Connection) -> dict:
     conn.execute("ANALYZE bench_wordings")
     rows, size = conn.execute("""SELECT (SELECT count(*) FROM bench_wordings),
                                         pg_relation_size('bench_wordings_hnsw')""").fetchone()
-    return dict(wordings=rows, wording_hnsw_build_s=round(build, 2), wording_hnsw_mb=round(size / 1048576, 2))
+    return dict(wordings=rows, wording_hnsw_build_s=round(build, 2), wording_hnsw_mb=mb(size))
 
 
 def run(url: str, label: str, log=print) -> tuple[list[dict], dict]:
     """Returns one row per method, and facts about the data (copied vectors, index builds)."""
-    if url == config.database_url():
-        raise SystemExit("the vector benchmark replaces ticket_embeddings; point --url at a benchmark copy")
+    require_scratch_copy(url)             # it replaces ticket_embeddings
     facts: dict = {}
     with db.connect(url) as conn:
         facts |= load_vectors(config.database_url(), conn, log)
         facts |= build_wordings(conn)
-        facts["hnsw_mb"] = round(conn.execute("SELECT pg_relation_size('ticket_embeddings_hnsw')").fetchone()[0]
-                                 / 1048576, 2)
+        facts["hnsw_mb"] = mb(conn.execute("SELECT pg_relation_size('ticket_embeddings_hnsw')").fetchone()[0])
         sample = conn.execute("""SELECT ticket_id, embedding::text FROM ticket_embeddings
                                  ORDER BY md5(ticket_id::text) LIMIT %s""", (SAMPLES,)).fetchall()
         methods = {
@@ -118,5 +118,7 @@ def run(url: str, label: str, log=print) -> tuple[list[dict], dict]:
                              queries_with_full_recall=sum(r == 1.0 for r in recalls),
                              queries_with_too_few_rows=short))
             log(f"  {name:14} {rows[-1]['median_ms']:8.2f} ms  recall@5 {rows[-1]['recall_at_5']:.3f}")
+        # Leave the copy as the app ships it (exact scan, no HNSW), so the sizes measured next are the app's.
         conn.execute("DROP TABLE bench_wordings")
+        conn.execute("DROP INDEX ticket_embeddings_hnsw")
     return rows, facts

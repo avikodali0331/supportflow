@@ -36,7 +36,7 @@ class Case:
     lock: bool = False             # takes a row lock: run inside a rolled-back transaction
 
 
-def audit(ctx: dict, **kw) -> dict:
+def audit(**kw) -> dict:
     base = dict(actions=DECISIONS, agent_outcome=None, policy=None, by=None, number=None,
                 before_ts=None, before_id=None, limit=26)
     return base | kw
@@ -69,18 +69,18 @@ CASES: list[Case] = [
     Case("similar_tickets", "Agent workspace", SIMILAR_TICKETS_SQL,
          lambda c: dict(ticket_id=c["embedded_ticket"], k=4), "exact pgvector scan, grouped by wording"),
     # manager
-    Case("audit_log", "Audit log", q.AUDIT_LOG, lambda c: audit(c), "newest 25 decisions"),
-    Case("audit_log_policy", "Audit log", q.AUDIT_LOG, lambda c: audit(c, policy="POL-09"),
+    Case("audit_log", "Audit log", q.AUDIT_LOG, lambda c: audit(), "newest 25 decisions"),
+    Case("audit_log_policy", "Audit log", q.AUDIT_LOG, lambda c: audit(policy="POL-09"),
          "filtered to POL-09"),
-    Case("audit_log_agents", "Audit log", q.AUDIT_LOG, lambda c: audit(c, by="agent"),
+    Case("audit_log_agents", "Audit log", q.AUDIT_LOG, lambda c: audit(by="agent"),
          "filtered to agent decisions"),
-    Case("audit_log_number", "Audit log", q.AUDIT_LOG, lambda c: audit(c, number=c["busy_order"]),
+    Case("audit_log_number", "Audit log", q.AUDIT_LOG, lambda c: audit(number=c["busy_order"]),
          "search by order number"),
     Case("audit_log_deep", "Audit log", q.AUDIT_LOG,
-         lambda c: audit(c, before_ts=c["deep_cursor"][0], before_id=c["deep_cursor"][1]),
+         lambda c: audit(before_ts=c["deep_cursor"][0], before_id=c["deep_cursor"][1]),
          "page near the oldest decisions, keyset cursor"),
     Case("audit_log_deep_offset", "(not used)", AUDIT_LOG_OFFSET,
-         lambda c: audit(c, offset=c["deep_offset"]), "the same page with OFFSET, for comparison"),
+         lambda c: audit(offset=c["deep_offset"]), "the same page with OFFSET, for comparison"),
     Case("audit_summary", "Audit log", q.AUDIT_SUMMARY,
          lambda c: dict(since=clock.now() - timedelta(days=7))),
     Case("active_policies", "Policies", q.ACTIVE_POLICIES, lambda c: {}),
@@ -108,7 +108,7 @@ def pick(conn: psycopg.Connection) -> dict:
     ctx["ticket_customer"] = one("""SELECT customer_id FROM support_tickets GROUP BY customer_id
                                     ORDER BY count(*) DESC, customer_id LIMIT 1""")[0]
     ctx["busy_order"], ctx["busy_order_customer"] = one(
-        """SELECT order_id, customer_id FROM support_tickets GROUP BY order_id, customer_id
+        """SELECT order_id, customer_id FROM support_tickets WHERE order_id IS NOT NULL GROUP BY order_id, customer_id
            ORDER BY count(*) DESC, order_id LIMIT 1""")
     ctx["busy_ticket"] = one("""SELECT ticket_id FROM audit_events GROUP BY ticket_id
                                 ORDER BY count(*) DESC, ticket_id LIMIT 1""")[0]

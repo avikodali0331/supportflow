@@ -140,7 +140,7 @@
       <div class="kv"><span>Other tickets</span><span>{{ customer.tickets }}</span></div>
       <div class="kv"><span>Earlier refunds</span><span>{{ customer.refunds }}{% if customer.refunds %} ({{ customer.refunded_total | money }}){% endif %}</span></div>
       <div class="kv"><span>Earlier delivery disputes</span><span>{{ customer.disputes }}</span></div>
-      <div class="kv"><span>Email and phone</span><span>{% if verification and verification.email_verified_at and verification.phone_confirmed_at %}Verified{% elif verification and verification.email_verified_at %}Email only{% else %}Not verified{% endif %}</span></div>
+      <div class="kv"><span>Email and phone</span><span>{% if verification and verification.email_verified_at and verification.phone_confirmed_at %}Verified{% elif verification and verification.email_verified_at %}Email only{% elif verification and verification.phone_confirmed_at %}Phone only{% else %}Not verified{% endif %}</span></div>
     </div>
 
     <div class="card">

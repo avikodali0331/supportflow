@@ -30,7 +30,7 @@ SYNTHETIC_SALES_WEIGHT = 8.0
 class Catalog:
     categories: pd.DataFrame  # key, name_source, name_en, policy_class, is_synthetic, nouns
     products: pd.DataFrame    # key, category_key, name, olist_product_id, base_price,
-                              # base_freight, sales_weight
+                              # base_freight, sales_weight, fixed_price (gift cards sell at face value)
 
 
 def load_categories(seed_path: Path, olist_category_names: set[str]) -> pd.DataFrame:
@@ -70,6 +70,7 @@ def build(rng: np.random.Generator, seed_path: Path, olist_products: pd.DataFram
         "base_price": olist_products["mean_price"].to_numpy(),
         "base_freight": olist_products["mean_freight"].to_numpy(),
         "sales_weight": olist_products["sales"].to_numpy(dtype=float),
+        "fixed_price": False,
     })
 
     # Synthetic products for the three synthetic categories.
@@ -90,6 +91,7 @@ def build(rng: np.random.Generator, seed_path: Path, olist_products: pd.DataFram
                 "olist_product_id": None, "base_price": price,
                 "base_freight": round(float(rng.uniform(*freight_range)), 2),
                 "sales_weight": SYNTHETIC_SALES_WEIGHT,
+                "fixed_price": price_range is None,
             })
             next_key += 1
     synthetic_part = pd.DataFrame(rows).astype({"category_key": "Int64"})

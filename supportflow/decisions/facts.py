@@ -49,13 +49,15 @@ WHERE oi.order_id = %(order_id)s
 ORDER BY oi.line_no"""
 
 
-# Earlier tickets on the order, with the lines each covered (POL-04, POL-06).
+# The owner's other tickets on the order, with the lines each covered (POL-02's one damage claim, POL-04).
 PRIOR_TICKETS_SQL = """SELECT t.ticket_id, t.intent::text AS intent, t.status::text AS status,
        t.outcome::text AS outcome, t.created_at, t.refund_kind::text AS refund_kind,
        t.refund_amount, t.decided_at,
        array(SELECT ti.line_no FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS lines
 FROM support_tickets t
 WHERE t.order_id = %(order_id)s AND t.ticket_id IS DISTINCT FROM %(exclude)s::integer
+  -- the order owner's own tickets: a stranger's refused request doesn't count against them
+  AND t.customer_id = (SELECT customer_id FROM orders WHERE order_id = %(order_id)s)
 ORDER BY t.created_at, t.ticket_id"""
 
 # The rules engine's latest decision on a ticket (agent decisions cite its policies).

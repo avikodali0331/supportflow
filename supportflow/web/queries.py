@@ -2,10 +2,29 @@
 
 Kept in one place so the scale benchmark can EXPLAIN exactly what the pages execute
 (`supportflow/bench`). Parameters are named (%(name)s); each page passes a dict.
-Every customer-facing query filters on the signed-in customer's ID from the session.
+Customer pages first find the order or ticket with the signed-in customer's ID from the session
+(ORDER_FOR_CUSTOMER, `common.find_ticket`); the queries for its lines, notes and photos then
+filter by that order or ticket.
+"""
+
+# --------------------------------------------------------------------------- sign-in
+
+SIGN_IN = """
+SELECT user_id, role::text, display_name, customer_id, password_hash FROM app_users
+WHERE lower(email) = lower(%(email)s) ORDER BY user_id LIMIT 1
+"""
+
+# The sign-in page's list of demo customer accounts, without the presenter's.
+CLASS_ACCOUNTS = """
+SELECT display_name, email FROM app_users
+WHERE role = 'customer' AND lower(email) <> %(presenter)s ORDER BY display_name
 """
 
 # --------------------------------------------------------------------------- customer
+
+# The items on ticket t's order, in line order.
+PRODUCTS = """(SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
+        FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id)"""
 
 # An agent asked something on ticket t that the customer hasn't answered yet.
 AWAITING_REPLY = """(t.status <> 'resolved' AND coalesce((SELECT max(note_id) FROM ticket_notes n
@@ -42,8 +61,7 @@ LIMIT %(limit)s
 CUSTOMER_TICKETS = """
 SELECT t.ticket_id, t.order_id, t.intent::text AS intent, t.status::text AS status, t.outcome::text AS outcome,
        t.remedy_granted::text AS remedy_granted, t.refund_amount, t.created_at, t.channel,
-       (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
-        FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products,
+       """ + PRODUCTS + """ AS products,
        """ + AWAITING_REPLY + """ AS awaiting_reply
 FROM support_tickets t
 WHERE t.customer_id = %(customer_id)s
@@ -142,8 +160,7 @@ FROM refund_transactions WHERE ticket_id = %(ticket_id)s ORDER BY attempt
 QUEUE = """
 SELECT t.ticket_id, t.created_at, t.order_id, t.intent::text AS intent, t.escalation_code,
        c.full_name AS customer, esc.created_at AS escalated_at, esc.governing_policy_code, esc.policy_codes,
-       (SELECT string_agg(p.name, ', ' ORDER BY oi.line_no)
-        FROM order_items oi JOIN products p USING (product_id) WHERE oi.order_id = t.order_id) AS products,
+       """ + PRODUCTS + """ AS products,
        (SELECT sum(requested_amount) FROM ticket_items ti WHERE ti.ticket_id = t.ticket_id) AS amount,
        -- For staff: the rule checks that escalated it (worded by format.queue_reason),
        -- not the sentence the customer was shown.
@@ -328,6 +345,11 @@ SELECT count(*) FILTER (WHERE status = 'resolved' AND decided_by IS NULL) AS by_
        (SELECT count(*) FROM policy_embeddings) AS policy_vectors,
        (SELECT count(*) FROM ticket_embeddings) AS ticket_vectors
 FROM support_tickets
+"""
+
+# A chat proposal's ticket, for the card that replaces its Submit button.
+TICKET_STATE = """
+SELECT status::text, outcome::text, intent::text FROM support_tickets WHERE ticket_id = %(ticket_id)s
 """
 
 HOW_MODEL_CALLS = """

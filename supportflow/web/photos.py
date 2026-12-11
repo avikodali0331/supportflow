@@ -30,20 +30,20 @@ def shrink(raw: bytes) -> Shrunk | None:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(raw)) as img:
-                img.draft("RGB", (MAX_SIDE, MAX_SIDE))      # JPEGs decode straight at a smaller size
-                img = ImageOps.exif_transpose(img)           # phone photos: turn them the right way up
-                img.thumbnail((MAX_SIDE, MAX_SIDE))
-                if img.mode in ("RGBA", "LA", "P"):
-                    img = img.convert("RGBA")
-                    flat = Image.new("RGB", img.size, "white")   # transparent parts become white, not black
-                    flat.paste(img, mask=img.getchannel("A"))
-                    img = flat
-                elif img.mode != "RGB":
-                    img = img.convert("RGB")
-                out = io.BytesIO()
-                img.save(out, "JPEG", quality=QUALITY, optimize=True)
-                return Shrunk(out.getvalue(), img.width, img.height)
+            with Image.open(io.BytesIO(raw)) as source:
+                source.draft("RGB", (MAX_SIDE, MAX_SIDE))   # JPEGs decode straight at a smaller size
+                img = ImageOps.exif_transpose(source)        # phone photos: turn them the right way up
+            img.thumbnail((MAX_SIDE, MAX_SIDE))
+            if img.mode in ("RGBA", "LA", "P"):
+                img = img.convert("RGBA")
+                flat = Image.new("RGB", img.size, "white")   # transparent parts become white, not black
+                flat.paste(img, mask=img.getchannel("A"))
+                img = flat
+            elif img.mode != "RGB":
+                img = img.convert("RGB")
+            out = io.BytesIO()
+            img.save(out, "JPEG", quality=QUALITY, optimize=True)
+            return Shrunk(out.getvalue(), img.width, img.height)
     except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, OSError,
             ValueError, SyntaxError):
         return None

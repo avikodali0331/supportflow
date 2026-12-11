@@ -9,7 +9,7 @@
 --     ~25 MB and slow every insert for no reader.
 --   * orders (status), orders (purchased_at) alone: no page filters all orders by these; the
 --     customer's own orders are always reached through customer_id first.
---   * policy_embeddings: 10 rows (one per active policy); an exact scan beats any vector index.
+--   * policy_embeddings: one row per saved policy version (10 at build time); an exact scan beats any vector index.
 --   * ticket_embeddings (HNSW): similar-ticket search scans exactly. The generated history
 --     repeats wordings, and hundreds of identical vectors break the HNSW graph (recall@5 0.91
 --     at 1M orders, and some queries return too few rows). See docs/scale-report.md.

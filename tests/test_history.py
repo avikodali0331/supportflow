@@ -6,6 +6,7 @@ import csv
 import json
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -73,7 +74,8 @@ def generated():
 def test_nothing_happens_after_as_of_or_before_the_order(generated):
     frames, out = generated
     for table, column in [("support_tickets", "created_at"), ("audit_events", "created_at"),
-                          ("ticket_notes", "created_at"), ("refund_transactions", "completed_at")]:
+                          ("ticket_notes", "created_at"), ("refund_transactions", "created_at"),
+                          ("refund_transactions", "completed_at")]:
         assert not (pd.to_datetime(out[table][column]) > AS_OF).any(), table
     t = out["support_tickets"].merge(frames["orders"][["order_id", "purchased_at"]], on="order_id")
     assert (pd.to_datetime(t["created_at"]) >= t["purchased_at"]).all()
@@ -143,3 +145,10 @@ def test_order_is_seen_as_it_was_at_the_moment():
     assert sim.order_at(order_id, real.delivered_at).status == "delivered"
     early = sim.order_at(order_id, real.purchased_at + timedelta(minutes=1))
     assert early.shipped_at is None and early.status == "invoiced"
+
+
+def test_a_request_without_an_order_has_no_earlier_tickets():
+    """About 30% of "other" requests name no order; the owner-only prior tickets must allow that
+    (the full build found it: a small history has too few such requests to hit it)."""
+    sim = history.History(np.random.default_rng(0), small_frames(), AS_OF, POLICIES)
+    assert sim.priors(SimpleNamespace(order_id=None, ticket_id=1), AS_OF.to_pydatetime()) == ()

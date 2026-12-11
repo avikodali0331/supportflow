@@ -18,6 +18,6 @@ pillow>=10.0              # shrinks uploaded photos before they are stored
 itsdangerous>=2.1         # signed session cookie
 psycopg-pool>=3.2
 
-# Tests
-httpx>=0.27               # FastAPI TestClient
+# Tests, and the benchmark's page loads (FastAPI TestClient)
+httpx>=0.27
 pytest>=8.0

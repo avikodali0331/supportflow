@@ -34,17 +34,18 @@ from when the database was built.
 
 | Role | Path | Mockup | Notes |
 |---|---|---|---|
+| all | `/` | none | Sends a signed-in user to their home page (orders, queue or policies), anyone else to `/login` |
 | all | `/login` | Main | Throttled: 10 failed attempts per 15 minutes per IP |
 | all (public) | `/policies` | Policies | The active policies in full; every policy code on a customer page links here, with the title on hover |
 | all (public) | `/how-it-works` | none | When the language model is used and when it isn't (indexing ahead of time, the form and the chat, the rules engine, the agent's brief), with live counts of decisions, vectors and model calls from the database |
 | customer | `/orders` | Orders | Keyset pagination, 10 per page, each order's latest ticket |
-| customer | `/orders/{id}/help` | Request | Offers only the request types that fit the order's state (`rules.request_types`: damage, return and "delivered but not received" after delivery; "not delivered" before it). "Read my message" asks Gemini to fill in the form; a type the order isn't ready for, or an item that is on another of the customer's orders, is explained instead of filled in. The customer can change anything before sending |
-| customer | `/chat` | Question | Chat assistant. Requests and handoffs appear as cards built from the database, sent only when the customer presses the button; the side panel shows each tool call with its arguments and result |
+| customer | `/orders/{id}/help` | Request | Offers only the request types that fit the order's state (`rules.request_types`: damage, return and "delivered but not received" after delivery; "not delivered" before it). "Fill in the form from my message" (`POST /orders/{id}/help/read`) asks Gemini to fill in the form; a type the order isn't ready for, or an item that is on another of the customer's orders, is explained instead of filled in. The customer can change anything before sending |
+| customer | `/chat` | Question | Chat assistant (`POST /chat/messages`, `/chat/confirm`; `/chat/new` starts a new conversation). Requests and handoffs appear as cards built from the database, sent only when the customer presses the button; the side panel shows each tool call with its arguments and result |
 | customer | `/tickets`, `/tickets/{id}` | Result, Ticket | Decision with reasons, timeline, previews of the photos sent, photo upload while evidence is pending, reply to an agent |
 | all signed in | `/evidence/{id}/photo` | none | A stored photo, served as the JPEG the app made. Only the ticket's customer, agents and managers; anyone else gets 404 |
 | agent | `/agent/queue` | Queue | Escalated tickets, oldest escalation first, filter by reason; below them, customer replies on tickets that aren't escalated and haven't been answered |
-| agent | `/agent/tickets/{id}` | Workspace | Order facts and the customer's photos, customer history, the chat that led to the ticket, rule checks, AI summary, similar past tickets (pgvector), decision form |
-| manager | `/manager/policies/{code}` | Policies | Save a new version; resolve the POL-08 vs POL-01 holiday conflict |
+| agent | `/agent/tickets/{id}` | Workspace | Order facts and the customer's photos, customer history, the chat that led to the ticket, rule checks, AI summary, similar past tickets (pgvector), decision form. `POST .../summary` writes the AI summary again |
+| manager | `/manager/policies`, `/manager/policies/{code}` | Policies | The first opens POL-01. Save a new version; resolve the POL-08 vs POL-01 holiday conflict |
 | agent, manager | `/audit` | Audit | Filters (ticket or order number, outcome, policy, rules or agent), keyset pagination, 25 per page |
 | agent, manager | `/audit/tickets/{id}` | Trace | The five steps of a decision, with the SQL that ran and the policy versions it used |
 
@@ -80,7 +81,8 @@ provider. A failed payout stays on the ticket for a retry; it never undoes the a
 - **CSRF**: every POST needs the session's token, as a hidden `csrf` field or an
   `X-CSRF-Token` header (chat).
 - **Roles**: `require("agent", "manager")` on each route; a wrong role gets a 403 page.
-- **Uploads**: images only, 10 MB at most. Only the metadata is stored (the demo has no file storage).
+- **Uploads**: images only, 10 MB at most. Each photo is stored as a JPEG copy the app makes (at most
+  1600 px, camera metadata removed), and served only to the ticket's customer and to staff.
 - **Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: same-origin`, and a `Content-Security-Policy` that allows scripts only from
   the app itself (`script-src 'self'`; the page scripts are files in `static/`, none inline).

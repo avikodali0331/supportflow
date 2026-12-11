@@ -31,8 +31,6 @@ from supportflow.rules import REMEDIES, Decision, Facts, RefundNotAllowed, Reque
 from .facts import (LATEST_ENGINE_DECISION_SQL, load_policies, lock_order, prior_tickets, user_for_customer,
                     verification)
 
-WAITING = ("evidence_pending", "verification_pending")
-
 
 class ServiceError(Exception):
     """Base class; the web layer maps these to 4xx responses."""
@@ -212,7 +210,9 @@ def record_verification(conn: psycopg.Connection, customer_id: int, *, email: bo
             ORDER BY ticket_id""", (customer_id,))]
         actor = user_for_customer(conn, customer_id)
         for ticket_id in waiting:
-            _recheck(conn, _lock_ticket(conn, ticket_id), "verification_completed", actor, now)
+            ticket = _lock_ticket(conn, ticket_id)
+            if ticket["status"] == "verification_pending":     # unless it moved on since the list was read
+                _recheck(conn, ticket, "verification_completed", actor, now)
     return [load_result(conn, t) for t in waiting]
 
 
@@ -265,8 +265,10 @@ def agent_decide(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, *
             UPDATE support_tickets SET status = 'resolved', outcome = %s, remedy_granted = %s,
                 refund_kind = %s, refund_amount = %s, decided_by = %s, decided_at = %s, respond_by = NULL
             WHERE ticket_id = %s""", (outcome, granted, kind, amount, agent_user_id, now, ticket_id))
-        conn.execute("""UPDATE ticket_items SET approved_amount = CASE WHEN %s THEN requested_amount ELSE 0 END
-                        WHERE ticket_id = %s""", (granted == "refund", ticket_id))
+        # As the engine records it: the refunded amount, 0 when denied, none for a replacement or reshipment.
+        conn.execute("""UPDATE ticket_items SET approved_amount = CASE WHEN %s THEN requested_amount
+                                                                       WHEN %s THEN 0 END
+                        WHERE ticket_id = %s""", (granted == "refund", outcome == "denied", ticket_id))
         if amount is not None:
             _new_payout(conn, ticket_id, 1, amount, now)
 
@@ -312,6 +314,7 @@ def agent_reply(conn: psycopg.Connection, ticket_id: int, agent_user_id: int, me
     waiting for photos or verification). The decision doesn't change; escalated tickets use
     `request_info` or `agent_decide` instead."""
     now = now or clock.now()
+    require_autocommit(conn)
     message = (message or "").strip()
     if not message:
         raise ValueError("write the message for the customer")
@@ -329,6 +332,7 @@ def customer_reply(conn: psycopg.Connection, ticket_id: int, requester_customer_
     """The ticket's owner adds a message for the agents (an answer, or "this looks wrong"), with
     any photos an agent asked for. It doesn't decide the ticket again: the agent does."""
     now = now or clock.now()
+    require_autocommit(conn)
     text = (text or "").strip()
     if not text and not files:
         raise ValueError("Write a message or attach a photo.")
@@ -514,8 +518,3 @@ def _audit(conn, ticket_id: int, action: str, now: datetime, *, actor: int | Non
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
         (ticket_id, now, actor, action, governing, policies or [], versions or [], reasons or [],
          Jsonb(trace) if trace is not None else None))
-
-
-__all__ = ["EvidenceFile", "InvalidState", "NewRequest", "NotAllowed", "NotFound", "ServiceError",
-           "TicketResult", "add_evidence", "agent_decide", "customer_reply", "load_result",
-           "record_verification", "recheck_overdue", "request_info", "submit"]

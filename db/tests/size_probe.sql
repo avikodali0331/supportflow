@@ -1,7 +1,7 @@
 -- Size probe: fills the large tables with 1M orders / ~1.1M items of throwaway data shaped
--- like the real load, builds the indexes, and reports size per table. Used to check the
--- schema fits the free tier BEFORE the real generator exists. Destroys data: run only on a
--- scratch database.
+-- like the real load, builds the indexes, and reports size per table. Written to check the
+-- schema would fit the free tier before the real generator existed (kept as that record; the
+-- build report now gives the real sizes). Destroys data: run only on a scratch database.
 --
 --   psql -v ON_ERROR_STOP=1 -f db/tests/size_probe.sql
 

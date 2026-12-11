@@ -20,14 +20,14 @@
         {% endif %}
         {% for m in messages %}
         <div class="msg {{ 'customer' if m.sender == 'customer' else 'assistant' }}">{{ m.body }}
-          {% for c in m.cards %}{{ ticket_card(c) }}{% endfor %}
-          {% if m.proposal %}{% set p = m.proposal %}<div class="proposal" data-message="{{ p.message_id }}"><strong>{{ p.title }}</strong>
+          {%- for c in m.cards %}{{ ticket_card(c) }}{% endfor %}
+          {%- if m.proposal %}{% set p = m.proposal %}<div class="proposal" data-message="{{ p.message_id }}"><strong>{{ p.title }}</strong>
             <ul class="small soft">{% for d in p.details %}<li>{{ d }}</li>{% endfor %}</ul>
             {% if p.ticket %}{{ ticket_card(p.ticket) }}{% else %}
             {% if p.attest %}<label class="check small"><input type="checkbox" data-attest="item_unused"> <span>The item is unused.</span></label>
             <label class="check small"><input type="checkbox" data-attest="original_packaging"> <span>It's in its original packaging.</span></label>{% endif %}
             <button class="btn small" type="button" data-confirm>{{ p.button }}</button>{% endif %}
-          </div>{% endif %}
+          </div>{% endif -%}
         </div>
         {% endfor %}
       </div>

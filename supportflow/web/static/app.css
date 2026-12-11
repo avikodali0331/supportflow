@@ -117,10 +117,6 @@ legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
 .ticket-link { text-decoration: none; color: var(--text); display: flex; flex-direction: column; gap: 4px; padding: 12px;
   border-radius: 8px; border: 1px solid var(--surface-2); }
 .ticket-link:hover { border-color: var(--line); color: var(--text); }
-.fab { position: fixed; right: 28px; bottom: 28px; display: flex; align-items: center; gap: 10px; background: var(--accent);
-  color: var(--bg); text-decoration: none; font-weight: 700; padding: 14px 20px; border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.45); }
-.fab:hover { color: var(--bg); background: var(--accent-hover); }
 
 /* tables */
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -174,7 +170,6 @@ pre.sql { margin: 0; background: var(--input); border: 1px solid var(--surface-2
 @media (max-width: 640px) {
   .page { padding: 22px 16px 80px; } .top-inner { padding: 12px 16px; } h1 { font-size: 25px; }
   .timeline li { grid-template-columns: 1fr; gap: 2px; } .msg { max-width: 92%; } .who { margin-left: 0; }
-  .fab { right: 16px; bottom: 16px; }
   .wide-only { display: none; }      /* phones: keep the status in view, the ticket page has the rest */
 }
 .side .timeline li { grid-template-columns: 1fr; gap: 0; }

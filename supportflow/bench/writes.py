@@ -98,7 +98,7 @@ def run(url: str, label: str, log=print) -> list[dict]:
         times, lock = [], threading.Lock()
         barrier = threading.Barrier(n)
 
-        def worker(chunk, barrier=barrier):
+        def worker(chunk, barrier=barrier, lock=lock, times=times, n=n):   # bind this round's values
             with db.connect(url) as c:
                 barrier.wait()
                 for oid, cid in chunk:

@@ -83,6 +83,13 @@ async def check_csrf(request: Request) -> None:
         raise HTTPException(403, "Your session expired. Reload the page and try again.")
 
 
+# Shared route dependencies: who may open a page, and the token check every POST route lists.
+CUSTOMER = require("customer")
+STAFF = require("agent", "manager")
+MANAGER = require("manager")
+CSRF = [Depends(check_csrf)]
+
+
 def safe_path(target: str | None, default: str | None = None) -> str | None:
     """`target` if it is a path on this site, else `default` (for redirects taken from a form or URL).
 
@@ -100,6 +107,6 @@ def flash(request: Request, message: str, kind: str = "ok") -> None:
 
 def render(request: Request, template: str, status_code: int = 200, **context):
     context.update(user=current_user(request), csrf=csrf_token(request),
-                   flashes=request.session.pop("flash", []), today=clock.today(), now=clock.now(),
+                   flashes=request.session.pop("flash", []), today=clock.today(),
                    path=request.url.path)
     return templates.TemplateResponse(request, template, context, status_code=status_code)

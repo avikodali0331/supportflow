@@ -20,6 +20,14 @@ log = logging.getLogger("supportflow.web")
 PROVIDER = SimulatedProvider()       # the demo's payment provider (always succeeds)
 
 
+def page(found: list[dict], size: int, ts_key: str, id_key: str) -> tuple[list[dict], str | None]:
+    """One page of a keyset query that fetched `size + 1` rows, and the cursor for the next page (or None)."""
+    if len(found) <= size:
+        return found, None
+    found = found[:size]
+    return found, cursor(found[-1][ts_key], found[-1][id_key])
+
+
 def cursor(ts: datetime, row_id: int) -> str:
     """The keyset cursor for the page after the row (`ts`, `row_id`): 'timestamp|id'."""
     return f"{ts.isoformat()}|{row_id}"
@@ -179,7 +187,7 @@ def timeline(view: TicketView, *, staff: bool = False) -> list[tuple]:
         if p["status"] == "succeeded":
             out.append((p["completed_at"] or p["created_at"], f"Refund of {fmt.money(p['amount'])} issued"))
         elif p["status"] == "failed":
-            out.append((p["completed_at"] or p["created_at"], "Refund attempt failed; it will be retried"))
+            out.append((p["completed_at"] or p["created_at"], "Refund attempt failed; support will try again"))
         else:
             out.append((p["created_at"], f"Refund of {fmt.money(p['amount'])} recorded, payment pending"))
     if staff:
@@ -212,7 +220,7 @@ def pay_refund(conn: psycopg.Connection, result: TicketResult) -> None:
         execute_refund(conn, result.ticket_id, PROVIDER)
     except InvalidState:                       # already paid (an idempotent retry of the same request)
         pass
-    except Exception:                          # the payout row stays pending (decisions.retry_refund)
+    except Exception:                          # the payout row stays pending; execute_refund can run again
         log.exception("payout for ticket %s failed", result.ticket_id)
 
 

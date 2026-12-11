@@ -326,10 +326,14 @@ class History:
         return Verification(email is not None and email <= now, phone is not None and phone <= now)
 
     def priors(self, t: Ticket, now: datetime) -> tuple[PriorTicket, ...]:
-        """Other tickets on the order that exist at `now` (events run in time order, so
-        their state is their state at `now`)."""
+        """The order owner's other tickets on the order that exist at `now` (events run in time
+        order, so their state is their state at `now`), as `facts.prior_tickets` loads them."""
+        if t.order_id is None:
+            return ()
+        owner = self.orders[t.order_id].customer_id
         return tuple(self.tickets[i].prior() for i in self.by_order.get(t.order_id, ())
-                     if i != t.ticket_id and self.tickets[i].created_at <= now)
+                     if i != t.ticket_id and self.tickets[i].created_at <= now
+                     and self.tickets[i].customer_id == owner)
 
     # ------------------------------------------------------------------ events
 
@@ -473,7 +477,9 @@ class History:
                    trace={"attempt": t.payout_attempt, "amount": str(t.refund_amount),
                           "failure_reason": row["failure_reason"]})
         if fails:
-            self.queue_payout(t, now + timedelta(hours=float(self.rng.uniform(12, 36))))
+            retry = now + timedelta(hours=float(self.rng.uniform(12, 36)))
+            if retry <= self.as_of:            # a retry after the as-of moment hasn't happened yet
+                self.queue_payout(t, retry)
 
     # ------------------------------------------------------------------ applying decisions
 

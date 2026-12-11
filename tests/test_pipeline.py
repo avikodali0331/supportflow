@@ -26,7 +26,6 @@ def profile() -> OlistProfile:
         handling_s=rng.integers(3600, 5 * 86400, n),
         transit_s=rng.integers(86400, 20 * 86400, n),
         estimate_days=rng.integers(10, 30, n),
-        status_shares={"delivered": 1.0},
         locations=pd.DataFrame({"city": ["Sao Paulo"], "state": ["SP"]}),
     )
 
@@ -71,7 +70,7 @@ def test_fulfilment_never_happens_after_as_of(profile):
 
 
 def test_same_seed_same_data(profile):
-    products = pd.DataFrame({"key": [0, 1], "sales_weight": [3.0, 1.0],
+    products = pd.DataFrame({"key": [0, 1], "sales_weight": [3.0, 1.0], "fixed_price": False,
                              "base_price": [50.0, 9.9], "base_freight": [5.0, 2.0]})
     run = lambda: synthetic.generate(  # noqa: E731
         np.random.default_rng(42), profile, products, 3_000, np.arange(50), 200,
@@ -90,12 +89,15 @@ def test_every_new_customer_gets_an_order():
 
 def test_items_have_contiguous_line_numbers(profile):
     rng = np.random.default_rng(3)
-    products = pd.DataFrame({"key": [0, 1, 2], "sales_weight": [10.0, 1.0, 1.0],
+    products = pd.DataFrame({"key": [0, 1, 2], "sales_weight": [10.0, 1.0, 1.0], "fixed_price": [False, False, True],
                              "base_price": [100.0, 20.0, 5.0], "base_freight": [10.0, 5.0, 1.0]})
     items = synthetic.generate_items(rng, profile, np.arange(500), products)
     for _, lines in items.groupby("order_key"):
         assert list(lines["line_no"]) == list(range(1, len(lines) + 1))
     assert (items["price"] > 0).all() and (items["freight"] >= 0).all()
+    # Prices vary by order, except a gift card's: it always sells at its face value.
+    assert items.loc[items["product_key"] == 0, "price"].nunique() > 1
+    assert set(items.loc[items["product_key"] == 2, "price"]) == {5.0}
 
 
 def test_sampling_keeps_whole_customers_and_demo_orders():

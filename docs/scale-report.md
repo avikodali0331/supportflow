@@ -56,6 +56,13 @@ volume changes. Support tickets are about 2% of orders: 243, 2,063 and 20,139.
 | audit events | 712 | 6,187 | 60,928 |
 | database size | 22 MB | 58 MB | 432 MB |
 
+These are the databases the benchmark measured. The 1M size includes a 22 MB HNSW index the
+vector section built and, until a fix, left behind; the app's own database has no HNSW index and
+is about 410 MB (409 MB on Neon). Generator changes after the benchmark (the 30 class accounts,
+then fixes to the ticket history) move a fresh build's support counts by about 1%: the
+December 10 rebuild with `--seed 42` had 20,205 tickets and 61,232 audit events. Load times for each scale are in
+`docs/data-pipeline.md`.
+
 **Parameters.** Each query runs with the worst realistic values at its scale, chosen by
 `supportflow/bench/cases.py`: the customer with the most orders, the ticket with the most
 audit events, the order with the most tickets, and a page of the audit log 50 rows from
@@ -346,17 +353,19 @@ customer's ticket is a 404, staff pages are a 403).
 
 ```
 # one database per scale, same seed (about 2 minutes in total)
-createdb supportflow_10k   # likewise supportflow_100k, supportflow_1m
-DATABASE_URL=postgresql://postgres@127.0.0.1:5433/supportflow_10k \
-  .venv/Scripts/python -m supportflow.data build --scale 10k --seed 42
+docker exec supportflow-pg createdb -U postgres supportflow_10k   # likewise _100k, _1m
+# put the copy's URL in an environment variable (bash: export; PowerShell: $env:BENCH_10K = "...")
+export BENCH_10K=postgresql://postgres@127.0.0.1:5433/supportflow_10k
+.venv/Scripts/python -m supportflow.data build --scale 10k --seed 42 --database-env BENCH_10K
 
 # all sections, about 3 minutes at 1M
 .venv/Scripts/python -m supportflow.bench run --url postgresql://postgres@127.0.0.1:5433/supportflow_10k --label 10k
 .venv/Scripts/python -m supportflow.bench report        # rewrites docs/scale/tables.md
 ```
 
-The vector section copies ticket vectors from the app's database by text (no Gemini calls),
-so run `python -m supportflow.ai embed --tickets` there first. At 10K and 100K some generated
+The vector section copies ticket vectors from the app's own database (`DATABASE_URL`, the full
+build) by text, with no Gemini calls, so run `python -m supportflow.ai embed --tickets` on that
+database first (about 10K distinct texts, a few minutes of free-tier calls). At 10K and 100K some generated
 texts don't occur in the full database, so 166 of 243 and 1,282 of 2,063 tickets have a
 vector; at 1M all of them do. The harness refuses to run its write tests or build candidate
 indexes on the app's own `DATABASE_URL`.

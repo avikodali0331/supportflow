@@ -110,7 +110,8 @@ Each customer message runs one `ChatAgent.respond` turn:
    conversation from the database. Nothing is kept in memory between requests, so the app
    can run several workers and restart without losing a chat.
 2. Call Gemini with the tools below. Automatic function calling is off, so the server runs
-   each tool itself and decides what the model sees. The loop stops after 6 model calls.
+   each tool itself and decides what the model sees. The loop stops after 6 model calls (a
+   proposal can add one more, with no tools, to answer a question asked beside it).
 3. When the model calls `submit_request` or `talk_to_agent`, the turn ends with a fixed
    reply and a **proposal** (below). Anything else the model wanted to say is discarded.
 4. Otherwise the model wrote the reply, and it is fact-checked first (below).
@@ -169,10 +170,10 @@ the server enforces them:
 |---|---|
 | A customer only sees their own data | Every query filters on the customer ID from the session. No tool takes a customer ID; passing one is rejected as a bad argument (`test_tools_only_see_the_signed_in_customer`). Another customer's conversation ID raises `PermissionError`. |
 | Nothing happens without the customer | Tools only propose; tickets come from the customer's button (`/chat/confirm`), and only for their own proposals (404 otherwise). |
-| Pressing twice makes one ticket | The idempotency key is `chat:{conversation}:{order}:{type}:{lines}:{remedy}`, so a second press returns the existing ticket. |
+| Pressing twice makes one ticket | The idempotency key is `chat:{conversation}:{order}:{type}:{lines}:{remedy}` (a handoff: `chat:{conversation}:agent`, plus `:{order}` when it names one), stored per customer, so a second press returns the existing ticket. |
 | Unknown tools and bad arguments are harmless | Arguments are validated by the tool's Pydantic model first; a failure comes back to the model as `{"error": ...}` and nothing runs. |
 | Photos are never sent through the chat | The assistant tells the customer to upload them on the ticket page (`add_evidence`). |
-| The model has a limited budget | 6 model calls per turn. After that the customer gets a fixed "tell me more or use the form" reply. |
+| The model has a limited budget | 6 model calls per turn (7 when a proposal also answers a question). After that the customer gets a fixed "tell me more or use the form" reply. |
 | The model being down doesn't break the chat | Any API error, after retries on 429 and 5xx, gives a fixed reply pointing to the request form. |
 
 ### Fact check: every reply comes from the database
@@ -232,7 +233,7 @@ the form. The reading only pre-fills the form; the customer confirms it before s
 
 | Table | Rows | Index | Used by |
 |---|---|---|---|
-| `policy_embeddings` | 10 (one per active version) | none (an exact scan of 10 rows beats any index) | `search_policies` |
+| `policy_embeddings` | one per saved version (10 at build time) | none (an exact scan of a few rows beats any index) | `search_policies`; it falls back to keywords until every active version has a vector |
 | `ticket_embeddings` | 20,141 at full scale (one per ticket with request text), `halfvec(768)` | none: exact scan (see below) | `similar_tickets` (agent workspace) |
 
 - Vectors are normalized to unit length, so similarity is `1 - (a <=> b)`.
@@ -254,7 +255,7 @@ the form. The reading only pre-fills the form; the customer confirms it before s
     1.5 KB and stays in the row: 32 MB instead of 81 MB, and the scan is 3x faster with the
     same nearest tickets.
   - **Same request type only**, which agents want anyway and which reads fewer vectors.
-  Together: about 140 ms became 5-20 ms at 1M orders.
+  Together: about 141 ms became 23 ms at 1M orders (`docs/scale-report.md`).
 - Keyword fallback: word overlap with light stemming and a short synonym list ("broken" →
   damaged, "christmas" → holiday, "headphones" → electronics). It finds the right policy in
   the top 3 for every question in `test_keyword_fallback_finds_the_right_policy`.

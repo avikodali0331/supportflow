@@ -24,10 +24,9 @@ INTENT_PHRASE = {"order_status": "a question about order status", "return": "a r
 REMEDIES = {"refund": "Refund", "replacement": "Replacement", "reshipment": "Reshipment"}
 ESCALATIONS = {
     "DELIVERY_DISPUTE": "Disputed delivery", "AUTO_APPROVAL_LIMIT": "Above automatic limit",
-    "EVIDENCE_MISSING": "Evidence missing", "POLICY_CONFLICT": "Policy conflict",
-    "REPEAT_REQUEST_REVIEW": "Repeat refund", "VERIFICATION_REQUIRED": "Verification",
-    "MISSING_REQUIRED_DATA": "Missing data", "OUT_OF_SCOPE": "Needs a person",
-    "PRIOR_DAMAGE_CLAIM": "Earlier damage claim", "NON_RETURNABLE_CATEGORY": "Category unknown",
+    "POLICY_CONFLICT": "Policy conflict", "REPEAT_REQUEST_REVIEW": "Repeat refund",
+    "VERIFICATION_REQUIRED": "Verification", "MISSING_REQUIRED_DATA": "Missing data",
+    "OUT_OF_SCOPE": "Needs a person", "PRIOR_DAMAGE_CLAIM": "Earlier damage claim",
 }
 REASONS = {
     "WITHIN_RETURN_WINDOW": "within the time limit", "RETURN_WINDOW_EXPIRED": "past the time limit",
@@ -39,8 +38,6 @@ REASONS = {
     "UNAUTHORIZED_REQUESTER": "not the order's owner", "AUTO_APPROVAL_LIMIT": "above the automatic limit",
     "STATUS_ONLY": "status answer", "OUT_OF_SCOPE": "outside the rules",
 }
-STATUS = {"open": "Open", "evidence_pending": "Waiting for photos", "verification_pending": "Waiting for verification",
-          "escalated": "With an agent", "resolved": "Resolved"}
 
 
 def money(value) -> str:
@@ -106,7 +103,7 @@ def ticket_badge(status: str, outcome: str | None, intent: str | None = None) ->
         return {"approved": ("Approved", "ok"), "denied": ("Denied", "bad"),
                 "answered": ("Answered", "info")}.get(outcome or "", ("Resolved", "neutral"))
     return {"escalated": ("With an agent", "warn"), "evidence_pending": ("Needs photos", "warn"),
-            "verification_pending": ("Needs verification", "warn")}.get(status, (STATUS.get(status, status), "neutral"))
+            "verification_pending": ("Needs verification", "warn")}.get(status, ("Open", "neutral"))
 
 
 def order_request_badge(o: dict) -> tuple[str, str] | None:
@@ -237,7 +234,7 @@ def install(env) -> None:
     env.filters.update(money=money, day=day, when=when, clock_time=clock_time,
                        days_ago=days_ago, waited=waited, intent=lambda c: INTENTS.get(c, c),
                        remedy=lambda c: REMEDIES.get(c, c or ""), escalation=lambda c: ESCALATIONS.get(c, c or ""),
-                       status=lambda c: STATUS.get(c, c), reason=lambda c: REASONS.get(c, c),
+                       reason=lambda c: REASONS.get(c, c),
                        pols=policy_links, lower_first=lower_first, found=found_words,
                        audit_event=lambda a: AUDIT_EVENTS.get(a, a))
     env.globals.update(queue_reason=queue_reason, ticket_badge=ticket_badge, order_state=order_state,

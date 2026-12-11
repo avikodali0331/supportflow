@@ -1,7 +1,7 @@
 """Embeddings in PostgreSQL with pgvector: policy search and similar past tickets.
 
-- Policy versions are embedded once, when created (`embed_policies`). Ten rows: an exact
-  scan is faster than any index, so policy_embeddings has none.
+- Policy versions are embedded once, when created (`embed_policies`). One row per version
+  (ten at build time): an exact scan is faster than any index, so policy_embeddings has none.
 - Ticket request texts are embedded in batches (`embed_tickets`), resumable: only tickets
   without an embedding for the current model are sent.
 - `similar_tickets` scans ticket_embeddings exactly, over tickets of the same request type,
@@ -109,11 +109,14 @@ LIMIT %(k)s"""
 
 def search_policies(conn: psycopg.Connection, llm: LLM | None, question: str, k: int = 3,
                     ctx: CallContext | None = None) -> list[PolicyHit]:
-    """The k active policies closest to the question (vector search, keyword fallback)."""
+    """The k active policies closest to the question: vector search once every active policy has
+    a vector (a version whose embedding failed would otherwise drop out), else keywords."""
     model = embed_model()
-    has_vectors = conn.execute("SELECT EXISTS (SELECT 1 FROM policy_embeddings WHERE model = %s)",
-                               (model,)).fetchone()[0]
-    if llm is not None and has_vectors:
+    all_indexed = conn.execute("""
+        SELECT NOT EXISTS (SELECT 1 FROM policy_versions v WHERE v.is_active AND NOT EXISTS (
+            SELECT 1 FROM policy_embeddings e WHERE e.policy_version_id = v.policy_version_id AND e.model = %s))""",
+        (model,)).fetchone()[0]
+    if llm is not None and all_indexed:
         try:
             [q] = llm.embed(ctx or CallContext("embedding", conn), [question], task="RETRIEVAL_QUERY")
             rows = conn.execute(POLICY_SEARCH_SQL, {"q": vector_literal(q), "model": model, "k": k}).fetchall()
@@ -151,6 +154,12 @@ def keyword_policies(conn: psycopg.Connection, question: str, k: int = 3) -> lis
 
 # --------------------------------------------------------------------------- tickets
 
+# Each ticket's request text: its first customer_request note (later ones are evidence details).
+TICKET_TEXTS_SQL = """
+SELECT t.ticket_id, n.body FROM support_tickets t
+JOIN LATERAL (SELECT body FROM ticket_notes WHERE ticket_id = t.ticket_id AND kind = 'customer_request'
+              ORDER BY note_id LIMIT 1) n ON true"""
+
 
 def embed_tickets(conn: psycopg.Connection, llm: LLM, *, limit: int | None = None,
                   pause_on_error: float = 30.0, max_errors: int = 5, progress=print) -> int:
@@ -161,10 +170,7 @@ def embed_tickets(conn: psycopg.Connection, llm: LLM, *, limit: int | None = Non
     """
     model = embed_model()
     rows = conn.execute("""
-        SELECT t.ticket_id, n.body
-        FROM support_tickets t
-        JOIN LATERAL (SELECT body FROM ticket_notes WHERE ticket_id = t.ticket_id
-                      AND kind = 'customer_request' ORDER BY note_id LIMIT 1) n ON true
+        SELECT t.ticket_id, t.body FROM (""" + TICKET_TEXTS_SQL + """) t
         WHERE NOT EXISTS (SELECT 1 FROM ticket_embeddings e WHERE e.ticket_id = t.ticket_id AND e.model = %s)
         ORDER BY t.ticket_id
         LIMIT %s""", (model, limit)).fetchall()
@@ -200,11 +206,6 @@ def embed_tickets(conn: psycopg.Connection, llm: LLM, *, limit: int | None = Non
 
 # --------------------------------------------------------------------------- copying
 
-TICKET_TEXTS_SQL = """
-SELECT t.ticket_id, n.body FROM support_tickets t
-JOIN LATERAL (SELECT body FROM ticket_notes WHERE ticket_id = t.ticket_id AND kind = 'customer_request'
-              ORDER BY note_id LIMIT 1) n ON true"""
-
 
 def copy_embeddings(source: psycopg.Connection, target: psycopg.Connection) -> dict:
     """Give the target database's policies and tickets the vectors their texts have in the source.
@@ -217,9 +218,9 @@ def copy_embeddings(source: psycopg.Connection, target: psycopg.Connection) -> d
         SELECT DISTINCT ON (v.body, e.model) v.body, (e.model, e.embedding::text)
         FROM policy_embeddings e JOIN policy_versions v USING (policy_version_id)""").fetchall())
     tickets = dict(source.execute("""
-        SELECT DISTINCT ON (n.body) n.body, (e.model, e.embedding::text)
-        FROM ticket_embeddings e JOIN ticket_notes n ON n.ticket_id = e.ticket_id AND n.kind = 'customer_request'
-        ORDER BY n.body, e.ticket_id""").fetchall())
+        SELECT DISTINCT ON (t.body) t.body, (e.model, e.embedding::text)
+        FROM ticket_embeddings e JOIN (""" + TICKET_TEXTS_SQL + """) t USING (ticket_id)
+        ORDER BY t.body, e.ticket_id""").fetchall())
     target_policies = target.execute("SELECT policy_version_id, body FROM policy_versions").fetchall()
     target_tickets = target.execute(TICKET_TEXTS_SQL).fetchall()
     p_rows = [(vid, *policies[body]) for vid, body in target_policies if body in policies]

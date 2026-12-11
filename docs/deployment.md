@@ -39,7 +39,10 @@ that need the Neon URL take the *name* of an environment variable (`--database-e
 - The build drops and recreates everything in the target database, so it asks for `--yes`
   on anything that isn't local. The demo accounts get `SUPPORTFLOW_DEMO_PASSWORD` from `.env`.
 - `copy` gives the hosted policies and tickets the vectors their texts already have in the
-  local database (same seed, same texts), so no Gemini calls are needed.
+  local database (same seed, same texts), so no Gemini calls are needed. The local database must
+  be a full build from the same code with its vectors made first (README step 6,
+  `embed --policies --tickets`); otherwise `copy` finds nothing to copy and similar-ticket search
+  on the live site stays empty.
 - Measured: the build took 2 min 16 s (116 s of load, indexes and `VACUUM ANALYZE`) and the
   copy 1 min 32 s, for 10 of 10 policy versions and 20,139 of 20,139 tickets.
 

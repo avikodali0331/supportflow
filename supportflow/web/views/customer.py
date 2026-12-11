@@ -18,13 +18,11 @@ from supportflow.rules import REMEDIES, request_types
 
 from .. import photos
 from .. import queries as q
-from ..deps import User, check_csrf, db, flash, render, require, safe_path
-from .common import (after_decision, cursor, find_ticket, keyset, load_ticket, one, policies_for, policy_params, rows,
+from ..deps import CSRF, CUSTOMER, User, db, flash, render, require, safe_path
+from .common import (after_decision, find_ticket, keyset, load_ticket, one, page, policies_for, policy_params, rows,
                      timeline)
 
 router = APIRouter()
-CUSTOMER = require("customer")
-CSRF = [Depends(check_csrf)]
 PAGE = 10
 MAX_PHOTO_BYTES = 10 * 1024 * 1024
 PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp", "image/heic", "image/gif")
@@ -37,10 +35,8 @@ def orders(request: Request, after: str | None = None, user: User = CUSTOMER, co
     before_ts, before_id = keyset(after)
     found = rows(conn, q.CUSTOMER_ORDERS, customer_id=user.customer_id, before_ts=before_ts, before_id=before_id,
                  limit=PAGE + 1)
-    more = len(found) > PAGE
-    found = found[:PAGE]
-    nxt = cursor(found[-1]["purchased_at"], found[-1]["order_id"]) if more else None
-    return render(request, "customer/orders.html", orders=found, next_cursor=nxt, first_page=after is None,
+    found, nxt = page(found, PAGE, "purchased_at", "order_id")
+    return render(request, "customer/orders.html", orders=found, next_cursor=nxt, first_page=not after,
                   tickets=rows(conn, q.CUSTOMER_TICKETS, customer_id=user.customer_id, limit=5),
                   verification=one(conn, q.CUSTOMER_VERIFICATION, customer_id=user.customer_id),
                   pol05=policy_params(conn, "POL-05"))
@@ -80,15 +76,20 @@ def _form_page(request, conn, order, lines, *, form: dict, reading=None, error=N
                   no_return=_no_return(classes, types, policies))
 
 
+def _param(policies: dict, code: str, key: str):
+    """One setting of an active policy, or None when the policy or the setting is missing."""
+    return (policies.get(code) or {}).get("params", {}).get(key)
+
+
 def _no_return(classes: set[str], types, policies: dict) -> bool:
     """POL-06: every item on the order is in a non-returnable class, so a return can only be denied."""
-    blocked = set((policies.get("POL-06") or {}).get("params", {}).get("non_returnable_classes") or ())
+    blocked = set(_param(policies, "POL-06", "non_returnable_classes") or ())
     return "return" in types and bool(classes) and classes <= blocked
 
 
 def _lost_from(order, types, policies: dict) -> dict:
     """POL-03: before this day a missing package isn't lost yet, so the form doesn't offer the claim."""
-    after = (policies.get("POL-03") or {}).get("params", {}).get("lost_after_days")
+    after = _param(policies, "POL-03", "lost_after_days")
     est = order.get("estimated_delivery_date")
     if "lost_shipment" not in types or after is None or est is None or clock.today() >= est + timedelta(days=after):
         return {"lost_from": None, "lost_after": after}
@@ -101,7 +102,7 @@ def _deadlines(order, classes: set[str], types, policies: dict, holiday: bool) -
     if not order["delivered_at"]:
         return []
     delivered = order["delivered_at"].astimezone(clock.BUSINESS_ZONE).date()
-    param = lambda code, key: (policies.get(code) or {}).get("params", {}).get(key)
+    param = lambda code, key: _param(policies, code, key)
     electronics = "electronics" in classes
     out = []
     if "damage" in types:

@@ -18,11 +18,10 @@ from supportflow.ai.agent import CONFIRMED, find_proposal, proposal_ticket
 
 from .. import format as fmt
 from .. import queries as q
-from ..deps import User, check_csrf, db, render, require
+from ..deps import CSRF, CUSTOMER, User, db, render
 from .common import after_decision, rows
 
 router = APIRouter()
-CUSTOMER = require("customer")
 MAX_MESSAGE = 2000
 # Tool calls whose result is a ticket: confirmations, and the seeded history's chat tickets.
 TICKET_TOOLS = (CONFIRMED, "submit_request", "talk_to_agent")
@@ -57,9 +56,7 @@ def proposal_card(conn: psycopg.Connection, user: User, conversation_id: int, me
             "attest": proposal.get("request_type") == "return", "ticket": None}
     ticket_id = proposal_ticket(conn, user.customer_id, conversation_id, proposal)
     if ticket_id is not None:
-        status, outcome, intent = conn.execute(
-            "SELECT status::text, outcome::text, intent::text FROM support_tickets WHERE ticket_id = %s",
-            (ticket_id,)).fetchone()
+        status, outcome, intent = conn.execute(q.TICKET_STATE, {"ticket_id": ticket_id}).fetchone()
         label, css = fmt.ticket_badge(status, outcome, intent)
         card["ticket"] = {"ticket_id": ticket_id, "label": label, "css": css}
     return card
@@ -80,7 +77,7 @@ def chat_page(request: Request, user: User = CUSTOMER, conn: psycopg.Connection 
                   activity=json.dumps(activity, default=str).replace("<", "\\u003c"))
 
 
-@router.post("/chat/messages", dependencies=[Depends(check_csrf)])
+@router.post("/chat/messages", dependencies=CSRF)
 def send(request: Request, payload: dict = Body(...), user: User = CUSTOMER, conn: psycopg.Connection = Depends(db)):
     text = str(payload.get("message", "")).strip()
     if not text:
@@ -98,7 +95,7 @@ def send(request: Request, payload: dict = Body(...), user: User = CUSTOMER, con
             "tool_calls": json.loads(json.dumps(reply.tool_calls, default=str))}
 
 
-@router.post("/chat/confirm", dependencies=[Depends(check_csrf)])
+@router.post("/chat/confirm", dependencies=CSRF)
 def confirm(request: Request, payload: dict = Body(...), user: User = CUSTOMER,
             conn: psycopg.Connection = Depends(db)):
     """The customer pressed Submit (or Send to an agent) on a proposal card."""
@@ -107,14 +104,14 @@ def confirm(request: Request, payload: dict = Body(...), user: User = CUSTOMER,
         reply = agent.confirm(int(payload.get("message_id")), item_unused=payload.get("item_unused") is True,
                               original_packaging=payload.get("original_packaging") is True)
     except (LookupError, TypeError, ValueError):
-        raise HTTPException(404, "There's no request to confirm.")
+        raise HTTPException(404, "There's no request to confirm.") from None
     if reply.ticket.created:
         after_decision(request, conn, reply.ticket)
     return {"text": reply.text, "cards": ticket_cards(reply.tool_calls),
             "tool_calls": json.loads(json.dumps(reply.tool_calls, default=str))}
 
 
-@router.post("/chat/new", dependencies=[Depends(check_csrf)])
+@router.post("/chat/new", dependencies=CSRF)
 def new_conversation(request: Request, user: User = CUSTOMER):
     request.session.pop("conversation_id", None)
     return RedirectResponse("/chat", status_code=303)

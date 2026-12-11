@@ -29,15 +29,18 @@ EVIDENCE_KINDS = {"damage_photo", "packaging_photo", "delivery_description"}
 # category) already goes to an agent under POL-06, so neither is offered.
 LIST_CHOICES = {"non_returnable_classes": POLICY_CLASSES - {"standard", "unknown"},
                 "required_evidence": EVIDENCE_KINDS}
+# Settings the engine doesn't read as a number: a line can only be refunded once (POL-04), so an
+# order can never take a second full refund whatever this says. Kept, but not editable.
+FIXED_PARAMS = {"max_full_refunds"}
+# The precedence scopes the engine consults. The others in the seed (damage, non_returnable,
+# delivered_disputed) record rules the engine applies in code, so changing them would change nothing.
+ENGINE_SCOPES = {"holiday_return", "electronics_return", "electronics_damage"}
 MONTH_DAY = re.compile(r"^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$")
 
 
 @dataclass
 class PolicyChange:
-    code: str
     description: str
-    policy_version_id: int | None = None
-    version: int | None = None
     rechecked: list[TicketResult] = field(default_factory=list)
 
 
@@ -49,6 +52,11 @@ def validate_params(current: dict, new: dict) -> dict:
     clean = {}
     for key, old in current.items():
         value = new[key]
+        if key in FIXED_PARAMS:
+            if str(value) != str(old):
+                raise ValueError(f"{key} can't be changed")
+            clean[key] = old
+            continue
         if isinstance(old, bool):
             if not isinstance(value, bool):
                 raise ValueError(f"{key} must be yes or no")
@@ -79,7 +87,7 @@ def validate_params(current: dict, new: dict) -> dict:
 
 
 def save_policy_version(conn: psycopg.Connection, code: str, manager_user_id: int, *, body: str,
-                        params: dict, now: datetime | None = None, recheck: bool = True) -> PolicyChange:
+                        params: dict, now: datetime | None = None) -> PolicyChange:
     """Create version N+1 of a policy and make it the active one."""
     now = now or clock.now()
     require_autocommit(conn)
@@ -95,27 +103,31 @@ def save_policy_version(conn: psycopg.Connection, code: str, manager_user_id: in
         current = conn.execute("""SELECT policy_version_id, version, body, params FROM policy_versions
                                   WHERE policy_id = %s AND is_active""", (policy_id,)).fetchone()
         clean = validate_params(current[3], params)
-        if code == "POL-08":           # the holiday extension can't end before POL-01's window does
-            standard = conn.execute("""SELECT (v.params->>'window_days')::int FROM policy_versions v
-                                       JOIN policies p USING (policy_id) WHERE p.code = 'POL-01' AND v.is_active""").fetchone()
-            if standard and clean["window_days"] < standard[0]:
-                raise ValueError(f"the holiday window can't be shorter than POL-01's {standard[0]}-day window")
+        # The holiday extension (POL-08) can't end before the standard window (POL-01) does.
+        if code in ("POL-01", "POL-08"):
+            other = "POL-08" if code == "POL-01" else "POL-01"
+            theirs = conn.execute("""SELECT (v.params->>'window_days')::int FROM policy_versions v
+                                     JOIN policies p USING (policy_id) WHERE p.code = %s AND v.is_active""",
+                                  (other,)).fetchone()
+            if theirs and theirs[0] is not None:
+                standard, holiday = (clean["window_days"], theirs[0]) if code == "POL-01" else (theirs[0], clean["window_days"])
+                if holiday < standard:
+                    raise ValueError(f"the holiday window ({holiday} days, POL-08) can't be shorter than the "
+                                     f"standard window ({standard} days, POL-01)")
         if body == current[2] and clean == current[3]:
             raise InvalidState("nothing changed")
         conn.execute("UPDATE policy_versions SET is_active = false WHERE policy_version_id = %s", (current[0],))
-        new_id, version = conn.execute("""
+        version = conn.execute("""
             INSERT INTO policy_versions (policy_id, version, body, params, is_active, created_by, created_at)
-            VALUES (%s, %s, %s, %s, true, %s, %s) RETURNING policy_version_id, version""",
-            (policy_id, current[1] + 1, body, Jsonb(clean), manager_user_id, now)).fetchone()
-    change = PolicyChange(code, f"{code} version {version}", new_id, version)
-    if recheck:
-        change.rechecked = recheck_open(conn, [code], f"policy_version:{code}:v{version}", manager_user_id, now)
+            VALUES (%s, %s, %s, %s, true, %s, %s) RETURNING version""",
+            (policy_id, current[1] + 1, body, Jsonb(clean), manager_user_id, now)).fetchone()[0]
+    change = PolicyChange(f"{code} version {version}")
+    change.rechecked = recheck_open(conn, [code], f"policy_version:{code}:v{version}", manager_user_id, now)
     return change
 
 
 def set_precedence(conn: psycopg.Connection, policy: str, over: str, scope: str, resolution: str,
-                   manager_user_id: int, *, note: str | None = None, now: datetime | None = None,
-                   recheck: bool = True) -> PolicyChange:
+                   manager_user_id: int, *, note: str | None = None, now: datetime | None = None) -> PolicyChange:
     """Replace the active rule between two policies in an existing scope.
 
     resolution 'prefer': `policy` governs over `over`. 'escalate': no winner; such cases go
@@ -125,6 +137,8 @@ def set_precedence(conn: psycopg.Connection, policy: str, over: str, scope: str,
     require_autocommit(conn)
     if resolution not in ("prefer", "escalate"):
         raise ValueError("resolution must be prefer or escalate")
+    if scope not in ENGINE_SCOPES:
+        raise ValueError(f"the {scope} rule is fixed")
     with conn.transaction():
         _require_role(conn, manager_user_id, ("manager",), "only managers can change policies")
         ids = dict(conn.execute("SELECT code, policy_id FROM policies WHERE code = ANY(%s)",
@@ -147,10 +161,9 @@ def set_precedence(conn: psycopg.Connection, policy: str, over: str, scope: str,
             VALUES (%s, %s, %s, %s, %s, true, %s, %s)""",
             (ids[policy], ids[over], scope, resolution, note, manager_user_id, now))
     what = f"{policy} over {over} ({scope})" if resolution == "prefer" else f"{policy} / {over} to agents ({scope})"
-    change = PolicyChange(policy, what)
-    if recheck:
-        change.rechecked = recheck_open(conn, [policy, over], f"precedence:{policy}:{over}:{scope}:{resolution}",
-                                        manager_user_id, now)
+    change = PolicyChange(what)
+    change.rechecked = recheck_open(conn, [policy, over], f"precedence:{policy}:{over}:{scope}:{resolution}",
+                                    manager_user_id, now)
     return change
 
 

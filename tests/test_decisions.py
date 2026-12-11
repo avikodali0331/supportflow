@@ -19,6 +19,7 @@ from supportflow import db
 from supportflow.decisions import (EvidenceFile, InvalidState, NotAllowed, SimulatedProvider,
                                    add_evidence, agent_decide, execute_refund, recheck_overdue,
                                    record_verification, retry_refund, submit)
+from supportflow.decisions.policy_admin import save_policy_version, set_precedence, validate_params
 
 from .helpers import customer, events, order, request, staff
 from .test_rules import NOW
@@ -102,6 +103,30 @@ def test_other_customers_order_is_denied_without_details(conn):
     assert conn.execute("SELECT count(*) FROM ticket_items WHERE ticket_id = %s", (r.ticket_id,)).fetchone()[0] == 0
     assert conn.execute("SELECT count(*) FROM refund_transactions WHERE ticket_id = %s",
                         (r.ticket_id,)).fetchone()[0] == 0
+
+
+def test_a_strangers_refused_request_doesnt_count_against_the_owner(conn):
+    """POL-02 allows one damage claim per order, and POL-04 reviews repeat requests: both count
+    the owner's own tickets, not a stranger's refused one on the same order."""
+    owner, stranger = customer(conn), customer(conn)
+    oid = order(conn, "damage_electronics_day14", owner)
+    assert submit(conn, request(stranger, oid, "damage", evidence=PHOTOS), now=NOW).outcome == "denied"
+    r = submit(conn, request(owner, oid, "damage", remedy="refund", evidence=PHOTOS), now=NOW)
+    assert (r.status, r.outcome) == ("resolved", "approved")
+
+
+def test_policy_changes_the_engine_would_ignore_are_refused(conn):
+    manager = staff(conn, "manager")
+    body = conn.execute("""SELECT v.body FROM policy_versions v JOIN policies p USING (policy_id)
+                           WHERE p.code = 'POL-01' AND v.is_active""").fetchone()[0]
+    with pytest.raises(ValueError, match="holiday window"):          # POL-08 gives 45 days
+        save_policy_version(conn, "POL-01", manager, body=body,
+                            params={"window_days": 60, "requires_attestation": True})
+    with pytest.raises(ValueError, match="fixed"):                     # applied in code, not looked up
+        set_precedence(conn, "POL-01", "POL-02", "damage", "prefer", manager)
+    with pytest.raises(ValueError, match="can't be changed"):
+        validate_params({"max_full_refunds": 1, "repeat_review_days": 30},
+                        {"max_full_refunds": "2", "repeat_review_days": "30"})
 
 
 def test_status_question_changes_nothing(conn):

@@ -289,13 +289,18 @@ class DemoData:
     verification: pd.DataFrame
     orders: pd.DataFrame
     items: pd.DataFrame
-    products: pd.DataFrame        # new demo products (keys assigned by the caller)
     users: pd.DataFrame           # app_users rows; customer_key for customer accounts
     manifest: pd.DataFrame        # email, scenario, order_key: for tests and docs
     skipped: list[str] = field(default_factory=list)
 
 
-def holiday_purchase_date(as_of: date, days_since_delivery: int = 38) -> tuple[date, date] | None:
+def demo_email(name: str) -> str:
+    """'Mariana Souza' -> mariana.souza@<demo domain>, for customers and staff alike."""
+    first, last = name.split(" ", 1)
+    return f"{slug(first)}.{slug(last)}@{DEMO_DOMAIN}"
+
+
+def holiday_purchase_date(as_of: date, days_since_delivery: int = HOLIDAY_DAYS) -> tuple[date, date] | None:
     """(purchase, delivery) for a holiday-period order delivered `days_since_delivery` ago,
     or None when no holiday period fits (e.g. as of early December)."""
     delivered = as_of - timedelta(days=days_since_delivery)
@@ -318,9 +323,8 @@ def demo_products() -> pd.DataFrame:
 
 
 def build(rng: np.random.Generator, as_of: pd.Timestamp, first_customer_key: int,
-          first_order_key: int, product_key_by_name: dict[str, int],
-          password: str | None = None) -> DemoData:
-    password = password or os.environ.get("SUPPORTFLOW_DEMO_PASSWORD")
+          first_order_key: int, product_key_by_name: dict[str, int]) -> DemoData:
+    password = os.environ.get("SUPPORTFLOW_DEMO_PASSWORD")
     if not password:
         raise RuntimeError("Set SUPPORTFLOW_DEMO_PASSWORD (in .env) to create the demo accounts.")
 
@@ -336,8 +340,7 @@ def build(rng: np.random.Generator, as_of: pd.Timestamp, first_customer_key: int
     order_key = first_order_key
     for i, name in enumerate(DEMO_CUSTOMERS):
         ckey = first_customer_key + i
-        first, last = name.split(" ", 1)
-        email = f"{slug(first)}.{slug(last)}@{DEMO_DOMAIN}"
+        email = demo_email(name)
         created = today - pd.Timedelta(days=400 + i)
         customers.append({"key": ckey, "olist_customer_unique_id": None, "city": "Sao Paulo",
                           "state": "SP", "full_name": name, "email": email,
@@ -379,7 +382,7 @@ def build(rng: np.random.Generator, as_of: pd.Timestamp, first_customer_key: int
                              "product": s.lines[0].product, "demonstrates": s.demonstrates})
             order_key += 1
 
-    users = [{"email": f"{slug(n.split()[0])}.{slug(n.split()[1])}@{DEMO_DOMAIN}", "role": role,
+    users = [{"email": demo_email(n), "role": role,
               "display_name": n, "customer_key": None} for n, role in STAFF]
     users += [{"email": c["email"], "role": "customer", "display_name": c["full_name"],
                "customer_key": c["key"]} for c in customers]
@@ -393,7 +396,6 @@ def build(rng: np.random.Generator, as_of: pd.Timestamp, first_customer_key: int
         verification=pd.DataFrame(verification),
         orders=pd.DataFrame(orders),
         items=pd.DataFrame(items),
-        products=demo_products(),
         users=users_df,
         manifest=pd.DataFrame(manifest),
         skipped=skipped,

@@ -16,12 +16,10 @@ from supportflow.rules import REMEDIES
 
 from .. import format as fmt
 from .. import queries as q
-from ..deps import User, check_csrf, db, flash, render, require
+from ..deps import CSRF, STAFF, User, db, flash, render
 from .common import after_decision, load_ticket, one, rows, timeline
 
 router = APIRouter()
-STAFF = require("agent", "manager")
-CSRF = [Depends(check_csrf)]
 log = logging.getLogger("supportflow.web")
 REMEDY_ACTIONS = ("refund", "replacement", "reshipment")
 ACTIONS = {"ask", "answer", "deny", *REMEDY_ACTIONS}       # the workspace form's choices

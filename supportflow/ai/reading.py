@@ -85,14 +85,11 @@ ESCALATION_WHY = {
     "POLICY_CONFLICT": "two policies give different answers and no precedence rule settles it",
     "DELIVERY_DISPUTE": "the customer disputes a delivery the carrier recorded",
     "MISSING_REQUIRED_DATA": "the request is missing information the policy requires",
-    "EVIDENCE_MISSING": "the required photos never arrived",
     "OUT_OF_SCOPE": "it isn't a request type the rules decide",
     "AUTO_APPROVAL_LIMIT": "the amount is over the automatic approval limit",
-    "REFUND_LIMIT_EXCEEDED": "it would exceed what the order can be refunded",
-    "REPEAT_REQUEST_REVIEW": "the customer had a recent refund, so repeat requests get a review",
+    "REPEAT_REQUEST_REVIEW": "the order had another refund request recently, so repeat requests get a review",
     "VERIFICATION_REQUIRED": "identity verification wasn't completed in time",
     "PRIOR_DAMAGE_CLAIM": "the order already has a damage claim",
-    "UNAUTHORIZED_REQUESTER": "the requester doesn't own the order",
 }
 
 SUMMARY_SYSTEM = """You write a two-sentence summary of an escalated support ticket for a human agent.

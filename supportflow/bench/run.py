@@ -9,8 +9,9 @@ Sections (each can be run alone with --only):
 - pages:    full page loads through the web app (FastAPI TestClient)
 - writes:   decision latency, the duplicate-refund race, and concurrent throughput (commits)
 
-`writes` and the candidate indexes change the database, so the harness refuses to run them
-on the app's own DATABASE_URL.
+`writes`, `vector` (it replaces the ticket vectors) and the candidate indexes change the
+database, so the harness refuses to run them on the app's own DATABASE_URL, and runs `writes`
+and `variants` only on a local copy.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ import psycopg
 from itsdangerous import TimestampSigner
 
 from supportflow import config, db
+from supportflow.data.load import size_report
 
 from .cases import CASES, Case, pick
 
@@ -85,26 +87,22 @@ class Bench:
 
     # ------------------------------------------------------------------ sizes
     def sizes(self) -> None:
-        rows = []
+        """Rows and size of every table, the size of every index (keys and constraints included), and the
+        database's total: the same measurement the loader reports after a build."""
         with self.connect() as conn:
-            tables = conn.execute("""
-                SELECT c.relname, pg_table_size(c.oid), pg_indexes_size(c.oid), pg_total_relation_size(c.oid)
-                FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-                WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY pg_total_relation_size(c.oid) DESC""").fetchall()
-            for name, table, indexes, total in tables:
-                count = conn.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]
-                rows.append(dict(kind="table", name=name, rows=count, table_mb=mb(table), index_mb=mb(indexes),
-                                 total_mb=mb(total)))
-            for name in INDEX_NAMES:
-                size = conn.execute("SELECT pg_relation_size(to_regclass(%s))", (name,)).fetchone()[0]
-                rows.append(dict(kind="index", name=name, rows="", table_mb="", index_mb=mb(size or 0), total_mb=""))
-            total = conn.execute("SELECT pg_database_size(current_database())").fetchone()[0]
-            rows.append(dict(kind="database", name="total", rows="", table_mb="", index_mb="", total_mb=mb(total)))
+            report = size_report(conn)
+        rows = [dict(kind="table", name=t["table"], rows=t["rows"], table_mb=mb(t["data_bytes"]),
+                     index_mb=mb(t["index_bytes"]), total_mb=mb(t["total_bytes"])) for t in report["tables"]]
+        rows += [dict(kind="index", name=i["index"], rows="", table_mb="", index_mb=mb(i["bytes"]), total_mb="")
+                 for i in report["indexes"]]
+        rows.append(dict(kind="database", name="total", rows="", table_mb="", index_mb="",
+                         total_mb=mb(report["database_bytes"])))
         self.write_csv("sizes.csv", rows)
 
     # ------------------------------------------------------------------ cases
     def measure(self, conn, case: Case, reps: int = 3) -> dict:
-        """Median EXPLAIN ANALYZE execution time over `reps`, with the last plan's summary."""
+        """Median EXPLAIN ANALYZE execution time over `reps`, with the last plan's summary. Each run
+        is rolled back (a savepoint inside an open transaction, so its dropped indexes stay dropped)."""
         params = case.params(self.ctx)
         times, plan = [], None
         for _ in range(reps):
@@ -153,7 +151,7 @@ class Bench:
         self.write_csv("cases.csv", rows)
 
     # ------------------------------------------------------------------ variants
-    def variants(self, candidates: bool = True) -> None:
+    def variants(self) -> None:
         rows = []
         with self.connect() as conn:
             self.context(conn)
@@ -168,30 +166,16 @@ class Bench:
                     for d in drops:
                         conn.execute(f"DROP INDEX IF EXISTS {d}")
                     for c in cases:
-                        m = self.measure_in_txn(conn, c)
+                        m = self.measure(conn, c)
                         rows.append(dict(variant="without", index=name, index_mb="", build_s="", case=c.name, **m))
                         if name == "ALL":
-                            plans[c.name] = self.plan_in_txn(conn, c)
+                            plans[c.name] = (f"-- {c.name}, scale {self.label}, WITHOUT the indexes in "
+                                             f"db/indexes.sql\n\n" + self.plan_text(conn, c))
                 self.log(f"  without {name}")
             for case_name, text in plans.items():
                 (self.dir / "plans" / f"{case_name}.no_indexes.txt").write_text(text + "\n", encoding="utf-8")
-            if candidates:
-                rows += self.candidates(conn, cases)
+            rows += self.candidates(conn, cases)
         self.write_csv("variants.csv", rows)
-
-    def measure_in_txn(self, conn, case: Case, reps: int = 3) -> dict:
-        """Like measure(), inside an already-open transaction (row locks are released at rollback)."""
-        params, times, plan = case.params(self.ctx), [], None
-        for _ in range(reps):
-            plan = conn.execute("EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) " + case.sql, params).fetchone()[0][0]
-            times.append(plan["Execution Time"])
-        return dict(exec_ms=round(statistics.median(times), 3), plan_ms=round(plan["Planning Time"], 3),
-                    **summarize(plan["Plan"]))
-
-    def plan_in_txn(self, conn, case: Case) -> str:
-        lines = conn.execute("EXPLAIN (ANALYZE, BUFFERS) " + case.sql, case.params(self.ctx)).fetchall()
-        return f"-- {case.name}, scale {self.label}, WITHOUT the indexes in db/indexes.sql\n\n" + \
-            "\n".join(r[0] for r in lines)
 
     def candidates(self, conn, cases: list[Case]) -> list[dict]:
         """Create each candidate for real (an index built in the same transaction can be invisible

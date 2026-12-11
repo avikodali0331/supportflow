@@ -41,7 +41,6 @@ class OlistProfile:
     handling_s: np.ndarray              # purchase -> carrier handoff (seconds), per delivered order
     transit_s: np.ndarray               # carrier handoff -> delivery (seconds), same orders
     estimate_days: np.ndarray           # purchase date -> estimated delivery date (days), same orders
-    status_shares: dict[str, float]     # Olist's order status mix
     locations: pd.DataFrame             # (city, state) of every Olist customer, to sample from
 
 
@@ -178,6 +177,5 @@ def _profile(raw_orders: pd.DataFrame, raw_items: pd.DataFrame,
         handling_s=((shipped - purchased)[ok].dt.total_seconds()).to_numpy(dtype=np.int64),
         transit_s=((delivered - shipped)[ok].dt.total_seconds()).to_numpy(dtype=np.int64),
         estimate_days=((estimated.dt.normalize() - purchased.dt.normalize())[ok].dt.days).to_numpy(),
-        status_shares=raw_orders["order_status"].value_counts(normalize=True).to_dict(),
         locations=customers[["city", "state"]].reset_index(drop=True),
     )

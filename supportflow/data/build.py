@@ -10,8 +10,9 @@ Stages (each one is timed; the timings go into the build report):
   5. assemble   pick the rows for this scale, assign final IDs, names and verification
   6. history    ~2% of orders get support requests, decided by the rules engine
   7. load       reset the schema and COPY every table
-  8. index      build performance indexes (skip with --no-indexes), VACUUM ANALYZE
-  9. report     row counts, sizes per table and index, realism statistics
+  8. index      build performance indexes (skip with --no-indexes)
+  9. analyze    VACUUM ANALYZE, so the planner has statistics
+ 10. report     row counts, sizes per table and index, realism statistics
 
 The same seed and as-of date always produce the same data. Gemini embeddings are added by a
 later stage.

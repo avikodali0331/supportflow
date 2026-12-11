@@ -535,7 +535,7 @@ def test_a_database_built_before_a_setting_was_retired_still_saves(client, conn)
         assert "param_base_window_days" not in client.get("/manager/policies/POL-08").text
         form = {"body": body, "param_window_days": "20", "param_period_start": "thanksgiving", "param_period_end": "12-31"}
         post(client, "/manager/policies/POL-08", form, page="/manager/policies/POL-08")
-        assert "shorter than POL-01&#39;s 30-day window" in client.get("/manager/policies/POL-08").text
+        assert "can&#39;t be shorter than the standard window (30 days, POL-01)" in client.get("/manager/policies/POL-08").text
         post(client, "/manager/policies/POL-08", dict(form, param_window_days="50"), page="/manager/policies/POL-08")
         saved = conn.execute(active).fetchone()[2]
         assert saved["window_days"] == 50 and saved["base_window_days"] == 30

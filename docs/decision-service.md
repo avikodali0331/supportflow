@@ -17,8 +17,8 @@ not at all, so there is never a refund without a decided ticket and an audit ent
 | `agent_reply` | agent or manager | answers a customer's reply on a ticket that isn't escalated: `agent_message` note only; the decision doesn't change (an escalated ticket uses `request_info` or `agent_decide`) |
 | `customer_reply` | the ticket's customer | the customer's answer, as a `customer_reply` note |
 | `save_policy_version` (`policy_admin.py`) | manager | deactivates the active version, inserts the new one (settings validated against the old ones), re-checks open tickets that cited the policy |
-| `set_precedence` (`policy_admin.py`) | manager | replaces the precedence rule for an existing scope (for example POL-08 vs POL-01 for holiday returns) and re-checks open tickets that cited either policy |
-| `execute_refund` / `retry_refund` | payout worker | payout result and `refund_executed` / `refund_failed` events; a new attempt after a failure |
+| `set_precedence` (`policy_admin.py`) | manager | replaces the precedence rule for a scope the engine reads (POL-08 vs POL-01 for holiday returns, or POL-09's two electronics rules) and re-checks open tickets that cited either policy |
+| `execute_refund` / `retry_refund` | the web app pays right after an approval (`execute_refund`); `retry_refund` is for a payout worker (none runs: the demo's simulated provider always succeeds) | payout result and `refund_executed` / `refund_failed` events; a new attempt after a failure |
 
 Identity always comes from the server session (`requester_customer_id`, `agent_user_id`),
 never from the language model or the request body.

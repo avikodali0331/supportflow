@@ -48,6 +48,7 @@ Requires Python 3.12 and Docker.
      -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=supportflow pgvector/pgvector:pg17
    ```
 
+   (The `\` continues the line in bash; in PowerShell use a backtick, or put it on one line.)
    Use `127.0.0.1`, not `localhost`, in connection strings: on Windows `localhost` tries
    IPv6 first and every connection stalls.
 
@@ -57,10 +58,10 @@ Requires Python 3.12 and Docker.
    from Google AI Studio; everything else works without one (see `docs/ai-layer.md`).
 
 4. Data: download the Olist Brazilian E-Commerce dataset from Kaggle
-   (https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) and unzip its nine CSV files
-   into `data/raw/`. Raw and generated data are never committed.
+   (https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) and unzip its CSV files
+   into `data/raw/` (the build reads the customers, orders, order items and products files). Raw and generated data are never committed.
 
-5. Build the database (drops and recreates everything; about 40 seconds at full scale):
+5. Build the database (drops and recreates everything; about a minute at full scale on a laptop):
 
    ```
    .venv/Scripts/python -m supportflow.data build --scale full
@@ -89,12 +90,17 @@ Open http://127.0.0.1:8000 and sign in with a demo account listed on the sign-in
 
 ```
 .venv/Scripts/python -m pytest -q
-psql -h 127.0.0.1 -p 5433 -U postgres -d <empty database> -v ON_ERROR_STOP=1 \
-  -f db/schema.sql -f db/indexes.sql -f db/tests/constraints.sql
+
+# database constraint tests, in a throwaway database (prints "ok 1" to "ok 18")
+docker exec supportflow-pg createdb -U postgres constraints_check
+cat db/schema.sql db/indexes.sql db/tests/constraints.sql | docker exec -i supportflow-pg psql -q -U postgres -d constraints_check -v ON_ERROR_STOP=1
+docker exec supportflow-pg dropdb -U postgres constraints_check
 ```
 
+(In PowerShell, use `Get-Content db/schema.sql, db/indexes.sql, db/tests/constraints.sql` in place of `cat ...`.)
+
 Live Gemini tests run only with `SUPPORTFLOW_LIVE_AI=1` (a few free-tier calls).
-The decision service and AI tests create and drop their own `supportflow_test` database next to
-`DATABASE_URL` (or `TEST_DATABASE_URL`); they are skipped when PostgreSQL isn't running.
-The constraint tests need an empty database with the schema applied (they insert fixed IDs
-and roll back).
+The tests that need PostgreSQL (decision service, AI, web, benchmark) create and drop their own
+`supportflow_test` database next to `DATABASE_URL` (or `TEST_DATABASE_URL`); they are skipped
+when PostgreSQL isn't running. The constraint tests insert fixed IDs and roll back, so they need
+an empty database with the schema applied, as above.

@@ -15,17 +15,14 @@ from supportflow.ai import embed_model, embed_policies, search_policies
 from supportflow.ai.embeddings import POLICY_SEARCH_SQL
 from supportflow.decisions import InvalidState, NotAllowed, NotFound, save_policy_version, set_precedence
 from supportflow.decisions.facts import LOCK_ORDER_SQL, ORDER_LINES_SQL
-from supportflow.decisions.policy_admin import LIST_CHOICES
+from supportflow.decisions.policy_admin import FIXED_PARAMS, LIST_CHOICES
 
 from .. import format as fmt
 from .. import queries as q
-from ..deps import User, check_csrf, db, flash, render, require
-from .common import cursor, keyset, load_ticket, one, pay_refund, policy_params, rows, timeline
+from ..deps import CSRF, MANAGER, STAFF, User, db, flash, render
+from .common import keyset, load_ticket, one, page, pay_refund, policy_params, rows
 
 router = APIRouter()
-MANAGER = require("manager")
-STAFF = require("agent", "manager")
-CSRF = [Depends(check_csrf)]
 log = logging.getLogger("supportflow.web")
 
 PARAM_LABELS = {
@@ -56,12 +53,17 @@ def option_label(value: str) -> str:
     return OPTION_LABELS.get(value, value.replace("_", " "))
 
 
+def _ordered(params: dict) -> dict:
+    """jsonb doesn't keep key order: a policy's settings in the fixed, readable order of PARAM_LABELS."""
+    order = list(PARAM_LABELS)
+    return dict(sorted(params.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order)))
+
+
 def describe_settings(params: dict, code: str = "") -> list[str]:
     """A policy version's settings in words, for the version history ("Return window: 45 days")."""
     labels = param_labels(code)
     out = []
-    order = list(PARAM_LABELS)
-    for key, value in sorted(params.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99):
+    for key, value in _ordered(params).items():
         if key in RETIRED_PARAMS:
             continue
         label = re.sub(r" \((days|R\$|MM-DD.*)\)$", "", labels.get(key, key.replace("_", " ").capitalize()))
@@ -69,7 +71,7 @@ def describe_settings(params: dict, code: str = "") -> list[str]:
             text = "yes" if value else "no"
         elif isinstance(value, list):
             text = ", ".join(option_label(str(v)).lower() for v in value) or "none"
-        elif key.endswith("_days") or key == "window_days":
+        elif key.endswith("_days"):
             text = f"{value} day{'s' if value != 1 else ''}"
         elif "R$" in labels.get(key, ""):
             text = fmt.money(value)
@@ -89,9 +91,9 @@ def _month_day(value: str) -> str:
         return value
 
 
-# Settings a newer seed no longer has, kept as they are on databases built before: POL-08's
-# copy of the standard window (the engine reads POL-01's own window instead).
-RETIRED_PARAMS = {"base_window_days"}
+# Settings the form doesn't offer, kept as they are: POL-08's old copy of the standard window (a
+# newer seed doesn't have it; the engine reads POL-01's own window) and the fixed ones (FIXED_PARAMS).
+RETIRED_PARAMS = {"base_window_days"} | FIXED_PARAMS
 
 # The one conflict the policies leave open: holiday-period returns after POL-01's window
 # but within POL-08's (days 31 to 45 as seeded).
@@ -117,22 +119,20 @@ def policies_home(user: User = MANAGER):
 
 
 @router.get("/manager/policies/{code}")
-def policy_page(request: Request, code: str, error: str | None = None, user: User = MANAGER,
+def policy_page(request: Request, code: str, user: User = MANAGER,
                 conn: psycopg.Connection = Depends(db)):
     policies = rows(conn, q.ACTIVE_POLICIES)
     current = next((p for p in policies if p["code"] == code), None)
     if current is None:
         raise NotFound(code)
-    # jsonb doesn't keep key order: show settings in a fixed, readable order.
-    order = list(PARAM_LABELS)
-    current["params"] = dict(sorted(current["params"].items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99))
+    current["params"] = _ordered(current["params"])
     precedence = rows(conn, q.PRECEDENCE, all=False)
     rule = next((r for r in precedence if r["scope"] == CONFLICT["scope"]), None)
     waiting = [r["ticket_id"] for r in rows(conn, q.CONFLICT_WAITING)]
     return render(request, "manager/policies.html", policies=policies, p=current, precedence=precedence,
                   history=[dict(h, settings=describe_settings(h["params"], code)) for h in rows(conn, q.POLICY_HISTORY, code=code)], conflict_rule=rule, waiting=waiting,
                   show_conflict=code in (CONFLICT["a"], CONFLICT["b"]), windows=_windows(conn),
-                  error=error, labels=param_labels(code), retired=RETIRED_PARAMS,
+                  labels=param_labels(code), retired=RETIRED_PARAMS,
                   choices={k: sorted(v, key=option_label) for k, v in LIST_CHOICES.items()},
                   option_label=option_label,
                   conflicted={CONFLICT["a"], CONFLICT["b"]} if rule and rule["resolution"] == "escalate" else set())
@@ -244,9 +244,7 @@ def audit(request: Request, number: str = "", outcome: str = "", policy: str = "
                   number=int(wanted.group(1)) if wanted else None,
                   before_ts=before_ts, before_id=before_id, limit=PAGE + 1)
     found = rows(conn, q.AUDIT_LOG, **params)
-    more = len(found) > PAGE
-    found = found[:PAGE]
-    nxt = cursor(found[-1]["created_at"], found[-1]["event_id"]) if more else None
+    found, nxt = page(found, PAGE, "created_at", "event_id")
     filters = dict(number=number, outcome=outcome, policy=policy, by=by)
     return render(request, "manager/audit.html", events=found, next_cursor=nxt, filters=filters,
                   first_page=not after, codes=[r["code"] for r in rows(conn, q.ACTIVE_POLICIES)],
@@ -268,5 +266,5 @@ def trace(request: Request, ticket_id: int, user: User = STAFF, conn: psycopg.Co
     versions = rows(conn, q.POLICY_VERSIONS_BY_ID, ids=list(decision["policy_version_ids"]) if decision else [])
     return render(request, "manager/trace.html", v=view, t=view.ticket, decision=decision, classified=classified,
                   matches=matches, method=method, precedence=precedence, versions=versions,
-                  history=timeline(view, staff=True), lock_sql=LOCK_ORDER_SQL, lines_sql=ORDER_LINES_SQL,
+                  lock_sql=LOCK_ORDER_SQL, lines_sql=ORDER_LINES_SQL,
                   search_sql=POLICY_SEARCH_SQL, embed_model=embed_model())

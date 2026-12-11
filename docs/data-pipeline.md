@@ -12,6 +12,8 @@ python -m supportflow.data build --scale full --seed 42 --as-of 2027-01-20
 | `--seed` | Random seed. Same seed and as-of date give the same rows. |
 | `--as-of` | The demo's "today" (default: the demo date, 2027-01-20). Nothing is purchased, shipped or delivered after 09:00 that day; demo orders are dated relative to it. |
 | `--no-indexes` | Skip `db/indexes.sql`, for before/after benchmarks |
+| `--no-history` | Skip the support history (tickets, notes, audit events): commerce data only |
+| `--database-env` | Build the database named by this environment variable (for example `NEON_DATABASE_URL`) instead of `DATABASE_URL` |
 | `--yes` | Required to rebuild a database that is not on this machine (for example Neon), because the build drops the public schema |
 
 ### Why a fixed demo date

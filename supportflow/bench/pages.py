@@ -18,16 +18,14 @@ from supportflow import db
 from supportflow.web.app import create_app
 from supportflow.web.views.common import cursor
 
-from .cases import pick
 from .run import percentile, session_cookie
 
 RUNS = 10
 
 
-def run(url: str, label: str, ctx: dict | None = None, log=print) -> list[dict]:
+def run(url: str, label: str, ctx: dict, log=print) -> list[dict]:
     key = secrets.token_urlsafe(32)
     with db.connect(url) as conn:
-        ctx = ctx or pick(conn)
         staff = dict(conn.execute("""SELECT role::text, min(user_id) FROM app_users
                                      WHERE role IN ('agent', 'manager') GROUP BY role""").fetchall())
         owner = lambda tid: conn.execute("SELECT customer_id FROM support_tickets WHERE ticket_id = %s",  # noqa: E731

@@ -123,7 +123,7 @@ def fulfil(rng: np.random.Generator, profile: OlistProfile, purchased: np.ndarra
     shipped[never_shipped] = NAT
     delivered[never_shipped] = NAT
 
-    # Lost: handed to the carrier, scanned for 1-5 more days, never delivered.
+    # Lost: handed to the carrier, scanned for 1-6 more days, never delivered.
     delivered[lost] = NAT
     status[lost] = "shipped"
     last_tracking[lost] = shipped[lost] + (rng.uniform(1, 6, int(lost.sum())) * 86400).astype("timedelta64[s]")
@@ -170,8 +170,10 @@ def generate_items(rng: np.random.Generator, profile: OlistProfile, order_keys: 
     product = np.where((line_no == 1) | (rng.random(total) < P_REPEAT_LINE), first, other)
 
     # Prices vary +-5% per order (promotions), identical for the same product within an order.
+    # Gift cards always sell at their face value.
     by_key = products.set_index("key")
     price_noise = np.repeat(rng.uniform(0.95, 1.05, n_orders), per_order)
+    price_noise = np.where(by_key["fixed_price"].reindex(product).to_numpy(dtype=bool), 1.0, price_noise)
     freight_noise = np.repeat(rng.uniform(0.9, 1.1, n_orders), per_order)
     price = np.maximum(np.round(by_key["base_price"].reindex(product).to_numpy() * price_noise, 2), 0.85)
     freight = np.round(by_key["base_freight"].reindex(product).to_numpy() * freight_noise, 2)

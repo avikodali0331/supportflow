@@ -37,7 +37,7 @@
           <p>I couldn't tell what kind of request this is. Please choose below.</p>
           {% elif reading.elsewhere %}
           {% set other = reading.elsewhere %}
-          <p>You mentioned the {{ reading.item_mentioned }}, but this order is for the {{ lines | map(attribute="product") | map("lower_first") | join(", ") }}. Order #{{ other.order_id }} has the {{ other.product | lower }}: <a href="/orders/{{ other.order_id }}/help">get help with order #{{ other.order_id }}</a>, or choose below if this is the right order.</p>
+          <p>You mentioned the {{ reading.item_mentioned }}, but this order is for the {{ lines | map(attribute="product") | map("lower_first") | join(", ") }}. Order #{{ other.order_id }} has the {{ other.product | lower_first }}: <a href="/orders/{{ other.order_id }}/help">get help with order #{{ other.order_id }}</a>, or choose below if this is the right order.</p>
           {% elif reading.intent not in types %}
           <p>This reads as {{ INTENT_PHRASE[reading.intent] }}, but {% if order.status in ("canceled", "unavailable") %}this order was {{ "canceled" if order.status == "canceled" else "marked unavailable" }}{% else %}this order hasn't been delivered yet{% if order.estimated_delivery_date %} (expected {{ order.estimated_delivery_date | day }}){% endif %}, and that can only be requested once it arrives{% endif %}. Please choose below.</p>
           {% else %}
@@ -83,7 +83,7 @@
       <div class="card" data-intents="damage">
         <fieldset>
           <legend>Photos of the damage and the outer packaging</legend>
-          <p class="hint">Both are needed for a damage claim ({{ 'POL-02' | pols }}). Only the file name and size are kept in this demo.</p>
+          <p class="hint">Both are needed for a damage claim ({{ 'POL-02' | pols }}). Only you and the support team can see them.</p>
           <label>Photo of the damage <input type="file" name="damage_photo" accept="image/*"></label>
           <label>Photo of the outer box or packaging <input type="file" name="packaging_photo" accept="image/*"></label>
         </fieldset>

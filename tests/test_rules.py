@@ -125,6 +125,7 @@ CASES = [
     ("history_planner", dict(intent="return", requester=STRANGER, **returning()), "deny", "POL-05",
      "UNAUTHORIZED_REQUESTER"),
     ("history_planner", dict(intent="other"), "escalate", None, "OUT_OF_SCOPE"),
+    ("history_planner", dict(intent="other", requester=STRANGER), "deny", "POL-05", "UNAUTHORIZED_REQUESTER"),
 ]
 
 
@@ -358,3 +359,24 @@ def test_lost_shipment_on_order_without_items_goes_to_an_agent():
     order = replace(scenario_order("lost_shipment"), lines=())
     d = decide(facts("x", "lost_shipment", order=order), POLICIES)
     assert (d.outcome, d.escalation_code, d.refund_amount) == ("escalate", "MISSING_REQUIRED_DATA", None)
+
+
+def with_params(code: str, **changes) -> PolicySet:
+    """The seed policies with a manager's new version of `code`."""
+    old = POLICIES.versions[code]
+    return replace(POLICIES, versions={**POLICIES.versions, code: replace(old, version_id=old.version_id + 100,
+                                                                            params={**old.params, **changes})})
+
+
+def test_a_manager_can_mark_electronics_non_returnable():
+    """The policy form offers electronics as a non-returnable class; the engine must name it, not crash."""
+    blocked = [*POLICIES.params("POL-06")["non_returnable_classes"], "electronics"]
+    d = decide(facts("damage_electronics_day14", "return", **returning()), with_params("POL-06", non_returnable_classes=blocked))
+    assert (d.outcome, d.reason_codes[0]) == ("deny", "NON_RETURNABLE_CATEGORY")
+    assert any("electronics" in e for e in d.explanations)
+
+
+def test_the_photo_deadline_follows_pol05s_setting():
+    d = decide(facts("damage_no_photos", "damage", evidence=frozenset({"damage_photo"})),
+               with_params("POL-05", verification_deadline_days=3))
+    assert d.outcome == "evidence_pending" and d.respond_by == NOW + timedelta(days=3)

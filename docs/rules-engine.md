@@ -63,12 +63,17 @@ only its denials: it is final, so it doesn't also ask for photos or mention an a
 | `damage` | delivered with a date; window (POL-02 7 days, POL-09 14 for electronics); both photos (POL-02); no earlier damage claim (POL-02); R$ 500 automatic limit (POL-02); then refund checks for a refund remedy |
 | `lost_shipment` | tracking shows delivered? then it is a dispute (POL-10 over POL-03); otherwise 15 days past the estimate (POL-03); then refund checks for a refund remedy |
 | `disputed_delivery` | not delivered per tracking? then it is a lost-shipment claim; otherwise details and a delivery-area photo, then always an agent (POL-10, never refunded automatically) |
-| `other` | an agent (`OUT_OF_SCOPE`) |
+| `other` | requester owns the order, if one is named (POL-05); then an agent (`OUT_OF_SCOPE`) |
 | refund checks | no full refund before, no line refunded twice, total within item prices, freight excluded (POL-04); another refund request in the last 30 days goes to an agent (POL-04); over R$ 1,000 needs email and phone verified (POL-05) |
 
 Every number (windows, limits, thresholds, required evidence, the holiday period) comes from
 the policy version's `params`. A manager saving a new version changes decisions without a
-code change; `test_new_policy_version_changes_the_decision` proves it.
+code change; `test_new_policy_version_changes_the_decision` proves it. One setting is fixed:
+POL-04's `max_full_refunds` stays 1, because a line can be refunded only once, so a second full
+refund could never pass anyway (the policy form doesn't offer it).
+
+Only the earlier tickets of the order's owner count (POL-02's one damage claim, POL-04's repeat
+review). A stranger's refused request on the same order doesn't count against the owner.
 
 ## Precedence
 
@@ -80,6 +85,10 @@ code change; `test_new_policy_version_changes_the_decision` proves it.
 | POL-06 over POL-01 (non-returnable) | perishable goods, personalized items, digital products and gift cards can't be returned; damage claims still allowed |
 | POL-10 over POL-03 (delivered, disputed) | a "never arrived" claim on a delivered order goes to an agent |
 | POL-08 vs POL-01 (holiday returns, days 31-45) | **escalate** until a manager decides. If the manager saves "POL-08 wins", days 31-45 are approved when the other checks pass; "POL-01 wins" denies them. No rule at all also escalates. |
+
+The engine reads the holiday and the two electronics rules from `policy_precedence`, so a manager
+can change those. The other three record what the engine does in code; `set_precedence` refuses
+to change them, since the change would have no effect.
 
 ## Interpretations the policy text leaves open
 
@@ -94,13 +103,13 @@ These are our choices where the policies are silent. Each one is tested.
 - **One source for the standard window.** POL-08 stores only its own window (45 days) and its
   holiday period; the standard window it extends is read from the active POL-01, so a manager who
   changes POL-01 changes the start of the conflict too. POL-08's window can't be saved shorter
-  than POL-01's.
+  than POL-01's, and POL-01's can't be saved longer than POL-08's.
 - **Holiday extension and electronics.** POL-08 extends the 30-day standard window; it does
   not extend POL-09's 14-day electronics window (POL-09 is the more specific policy).
 - **Return or damage request on an order not yet delivered** gets a status answer (POL-07)
   instead of a denial: nothing is wrong with the request, it is just early.
-- **Evidence deadline.** POL-02 doesn't give one; the engine sets `respond_by` to 7 days,
-  matching POL-05's verification deadline.
+- **Evidence deadline.** POL-02 doesn't give one; the engine sets `respond_by` from POL-05's
+  verification deadline (7 days), so both deadlines move together.
 - **"A second refund request within 30 days"** (POL-04) counts any earlier return, damage,
   lost-shipment or disputed-delivery ticket on the order created in the last 30 days.
 - **Lost-shipment approvals have no reason code**: none of the schema's codes describes

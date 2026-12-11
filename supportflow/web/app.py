@@ -1,7 +1,8 @@
 """The SupportFlow web app: FastAPI + Jinja, raw SQL through a psycopg connection pool.
 
 Run locally:  .venv/Scripts/python -m supportflow.web          (http://127.0.0.1:8000)
-On Render:    uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT
+On Render:    uvicorn supportflow.web.app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'
+              (render.yaml; the proxy flags give the login throttle each visitor's own IP)
 """
 
 from __future__ import annotations

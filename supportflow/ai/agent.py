@@ -26,6 +26,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any, Callable, Literal, get_args
 
 import psycopg
@@ -35,6 +36,7 @@ from supportflow import clock
 from supportflow.decisions import NewRequest, ServiceError, TicketResult, check_remedy, submit
 from supportflow.db import require_autocommit
 from supportflow.rules import Intent, Remedy
+from supportflow.rules.engine import long_date, money
 
 from .embeddings import search_policies
 from .grounding import ISO_DATE, MONTH_DAY, build_evidence, unsupported_claims
@@ -514,7 +516,7 @@ def decision_message(t: TicketResult) -> str:
         return (f"You already have this request open ({ref}), so I didn't send it again. "
                 "Anything new can go in a reply on the ticket page.")
     if t.status == "resolved" and t.outcome == "approved":
-        head = (f"Good news: your refund of R$ {t.refund_amount:,.2f} is approved ({ref})."
+        head = (f"Good news: your refund of {money(t.refund_amount)} is approved ({ref})."
                 if t.refund_amount is not None
                 else f"Good news: your {t.remedy_granted or 'request'} is approved ({ref}).")
     elif t.status == "resolved" and t.outcome == "denied":
@@ -543,8 +545,9 @@ def find_proposal(tool_calls: list[dict] | None) -> dict | None:
 def proposal_key(conversation_id: int, proposal: dict) -> str:
     """The idempotency key of a confirmed proposal: pressing the button again (or the same
     request proposed again in this conversation) returns the same ticket."""
-    if proposal["kind"] == "agent":
-        return f"chat:{conversation_id}:agent"
+    if proposal["kind"] == "agent":             # one handoff per order (or one without an order)
+        order = proposal.get("order_id")
+        return f"chat:{conversation_id}:agent" + (f":{order}" if order else "")
     lines = ",".join(map(str, proposal["line_numbers"]))
     return f"chat:{conversation_id}:{proposal['order_id']}:{proposal['request_type']}:{lines}:{proposal['remedy'] or ''}"
 
@@ -577,7 +580,7 @@ def spell_dates(text: str, today: date) -> str:
             d = date(int(m[1]), int(m[2]), int(m[3]))
         except ValueError:
             return m[0]
-        return f"{d:%B} {d.day}" + ("" if d.year == today.year else f", {d.year}")
+        return long_date(d, today)
     text = WEEKDAY_BEFORE_DATE.sub("", ISO_DATE.sub(spelled, text))
     return YEAR_AFTER_DATE.sub(lambda m: m[1] if int(m[4]) == today.year else m[0], text)
 
@@ -591,7 +594,7 @@ def records_reply(log: list[dict]) -> str:
         if call["name"] == "get_order" and "items" in r:
             dates = ", ".join(f"{k.replace('_', ' ')} {r[k]}" for k in ("purchased", "shipped", "delivered",
                                                                         "estimated_delivery") if r.get(k))
-            items = ", ".join(f"{i['product']} (R$ {i['price']})" for i in r["items"])
+            items = ", ".join(f"{i['product']} ({money(Decimal(i['price']))})" for i in r["items"])
             lines.append(f"Order {r['order_id']}: {r['status']}; {dates}. Items: {items}.")
         elif call["name"] == "find_my_orders":
             lines += [f"Order {o['order_id']} ({o['purchased']}): {', '.join(o['items'])}, {o['status']}."

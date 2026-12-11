@@ -163,7 +163,7 @@ erDiagram
     ticket_embeddings {
         integer ticket_id PK,FK
         text model
-        vector embedding
+        halfvec embedding
     }
     audit_events {
         bigint event_id PK
@@ -214,7 +214,7 @@ left out of the diagram for readability.
 |---|---:|---|
 | `orders` (primary) | ~1,000,000 | 99,441 Olist orders + ~900K generated with Olist's timing, delivery-lag and status distributions |
 | `order_items` | ~1,100,000 | 112,650 Olist items + generated (items per order follows Olist: 89% have one) |
-| `customers` | ~200,000 | 96,096 Olist unique customers + generated, with heavier repeat buying than Olist |
+| `customers` | 250,000 | 96,096 Olist unique customers + generated, with heavier repeat buying than Olist |
 | `customer_verification` | ~40,000 | Generated for a subset of customers |
 | `products` | ~33,000 | 32,951 Olist products (names generated per category) + a few synthetic gift-card, personalized and digital products |
 | `categories` | ~76 | Olist's 73 categories (71 translated, 2 translated by us) + 3 synthetic; policy class hand-mapped |
@@ -252,7 +252,7 @@ to roughly 450 MB, within Neon's 1 GB free plan.
 
 The real full build (see `docs/data-pipeline.md`) measured 308.7 MB for the commerce data
 (orders 136 MB, order_items 90 MB, customers 63 MB) and 376.9 MB with the support history
-(audit_events 38 MB, ticket_notes 13 MB, messages 8 MB). Embeddings will add ~60 MB.
+(audit_events 38 MB, ticket_notes 13 MB, messages 8 MB). Embeddings add about 32 MB.
 
 ## Design decisions
 

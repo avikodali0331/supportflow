@@ -21,7 +21,7 @@ the policies.
                      │ google-genai                        │ psycopg 3 (plain SQL)
                 Gemini API                        Neon Postgres + pgvector
                                                        ▲
-           Data pipeline (local): Olist → clean → generate → embed → COPY → index
+           Data pipeline (local): Olist → clean → generate → COPY → index, then embed
            Benchmark harness: 10K / 100K / 1M · EXPLAIN ANALYZE · concurrency tests
 ```
 
@@ -42,7 +42,7 @@ measured read-only, never changed (see `docs/scale-report.md`).
 |---|---|---|
 | Commerce | `customers`, `orders` (primary, 1M+), `order_items`, `products`, `categories` | Integer surrogate keys, narrow rows. Olist hex IDs kept only for the real rows. `categories.policy_class` drives POL-06 / POL-09. |
 | Identity | `app_users`, `customer_verification` | Customers and staff (agent, manager) with roles; seeded demo logins. |
-| Support | `conversations`, `messages`, `support_tickets`, `ticket_evidence` | Long text lives in its own tables so large tables stay narrow; photos are kept as small JPEG copies in their own table (`ticket_evidence_files`). |
+| Support | `conversations`, `messages`, `support_tickets`, `ticket_notes`, `ticket_evidence`, `ticket_evidence_files` | Long text lives in its own tables so large tables stay narrow; photos are kept as small JPEG copies in their own table (`ticket_evidence_files`). |
 | Refunds | `ticket_items`, `refund_transactions` | Approved amount per line; approval is separate from payment, and a unique idempotency key per attempt stops duplicate payouts. |
 | Policy | `policies`, `policy_versions`, `policy_precedence` | Windows and limits are data, so a manager's edit changes engine behavior. |
 | Vectors | `policy_embeddings`, `ticket_embeddings` | `vector(768)` for policies, `halfvec(768)` for tickets; exact search (no HNSW, see `docs/scale-report.md`). |
@@ -61,8 +61,8 @@ amount CHECK constraints, row locks (`FOR UPDATE`) during decisions, append-only
 3. **Synthetic commerce**: customers with power-law repeat ordering, Zipf product popularity, hour/weekday/holiday purchase timing, empirical delivery lags, late and lost shipments.
 4. **Support history**: generated requests are decided by the real rules engine, so the audit log is consistent with policy.
 5. **Demo seeder**: Mariana Souza with every scenario order (19) dated relative to the demo date, and 30 class accounts with the same scenarios on their own products and dates.
-6. **Embeddings**: after the build, `python -m supportflow.ai embed` fills the vector tables (resumable; see `docs/ai-layer.md`).
-7. **Load**: `COPY`, build indexes after loading, `ANALYZE`; logs load time and per-table data/index size.
+6. **Load**: `COPY`, build indexes after loading, `ANALYZE`; logs load time and per-table data/index size.
+7. **Embeddings** (a separate step after the build): `python -m supportflow.ai embed` indexes the policies, and `--tickets` the ticket texts (resumable; see `docs/ai-layer.md`).
 
 ## 3. Rules engine
 
